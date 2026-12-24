@@ -1,7 +1,7 @@
 name: E-invoice rule versions
 
 # Looks every week whether a publisher has released newer rules, and opens an issue when so.
-# It changes nothing by itself, see einvoice/docs/en/updating-rules.md.
+# It changes nothing: in the library's own repository, einvoice/.github/workflows/rules.yml does.
 
 on:
   schedule:
@@ -29,7 +29,11 @@ jobs:
 
       - name: Compare with the publishers
         run: |
-          python3 einvoice/eng/rules-watch.py > report.md
+          new=$(python3 -I einvoice/eng/rules-update.py list)
+          if [ "$new" != "[]" ]; then
+            printf 'Newer versions, by set: `%s`\n\n' "$new" > report.md
+          fi
+          python3 -I einvoice/eng/rules-update.py by-hand >> report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open or update the issue

@@ -1,0 +1,195 @@
+name: Build
+
+# Tests and packs the library. When you publish a release on GitHub, it also sends the packages to
+# nuget.org, after all tests. The set-up and the steps are in docs/en/releasing.md.
+#
+# This file does nothing while the library is a folder of another repository: GitHub reads only the
+# workflows at the root. eng/new-repository.sh makes the repository in which it runs.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  # Never stop a run that may be publishing.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Reading and writing
+            projects: tests/Resibo.Tests tests/Resibo.Pdf.Tests
+          - name: Same API and output as ZUGFeRD-csharp
+            projects: tests/Compat/Compat.Tests
+          - name: Checking
+            projects: tests/Resibo.Engine.Tests tests/Resibo.Validation.Tests
+          # Comparisons that need rule files we may not store are skipped here.
+          - name: Countries
+            projects: tests/Resibo.Countries.Tests
+          - name: Samples and guides
+            projects: samples/Resibo.Samples
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Install fonts
+        # Same widths as Arial, Times New Roman and Courier New, for the PDF files.
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
+
+      - name: Test
+        env:
+          PROJECTS: ${{ matrix.projects }}
+        run: |
+          for project in $PROJECTS; do
+            dotnet test "$project" --configuration Release --logger trx --results-directory test-results
+          done
+
+      - name: Keep the results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ strategy.job-index }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  pack:
+    name: Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Compare the release with the version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          SWITCH: ${{ vars.PUBLISH_TO_NUGET }}
+        run: bash eng/check-release.sh
+
+      - name: Can the rules still be updated by script?
+        run: python3 -I eng/rules-update.py check
+
+      - name: Build every project
+        run: dotnet build Resibo.slnx --configuration Release
+
+      - name: Pack
+        run: |
+          for project in src/*/*.csproj; do
+            dotnet pack "$project" --configuration Release --no-build
+          done
+
+      - name: Check the contents and use the packages in new projects
+        run: bash eng/check-packages.sh
+
+      - name: Switch a program by one line and compare the output
+        run: bash tests/Compat/SampleConsumer/switch.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: artifacts/packages
+          if-no-files-found: error
+
+  windows:
+    name: .NET Framework 4.8
+    needs: pack
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: artifacts/packages
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+
+      # The tests need .NET 8. This program uses the finished packages: it reads, writes and checks.
+      - name: Build a program for .NET Framework
+        run: dotnet build eng/net-framework --configuration Release
+
+      - name: Run it
+        shell: bash
+        run: eng/net-framework/bin/Release/net48/NetFrameworkCheck.exe
+
+  publish:
+    name: Publish to NuGet
+    needs: [test, pack, windows]
+    # The variable is the switch: nothing is published before nuget.org is set up.
+    if: github.event_name == 'release' && vars.PUBLISH_TO_NUGET == 'true' && github.repository == 'BaryoDev/Talaan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Lets the runner mint the OIDC token nuget.org exchanges for a short-lived key. This job runs
+      # no code from the repository: it only uploads the packages that were tested above.
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: packages
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Exchange OIDC token for a short-lived NuGet key
+        id: nuget_login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER || 'arnelirobles' }}
+
+      - name: Publish
+        env:
+          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "::error::No API key returned. Check the trusted publishing policy on nuget.org."
+            exit 1
+          fi
+          # Symbol packages (.snupkg) next to them are sent along.
+          dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

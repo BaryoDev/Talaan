@@ -29,7 +29,7 @@ ALLOWED = re.compile(r"(lib/[\w.]+/Resibo[\w.]*\.(dll|xml)|tools/net8\.0/any/(\w
                      r"|_rels/\.rels|\[Content_Types\]\.xml|package/services/.+)")
 # Rule files that may be redistributed, by their paths in the zip inside the assembly.
 RULE_FOLDERS = {
-    "Resibo.Rules.EN16931.dll": re.compile(r"(1\.3\.\d+|schemas)/"),
+    "Resibo.Rules.EN16931.dll": re.compile(r"(\d+(\.\d+)+|schemas)/"),
     "Resibo.Rules.Germany.dll": re.compile(r"\d{4}-\d\d-\d\d/"),
     "Resibo.Rules.FacturX.dll": re.compile(r"(2\.5\.2_1\.09\.2|2\.6_1\.10\.0)/(xsd/\w+|schematron)/FACTUR-X_[\w-]+\.(xsd|sch|xml)"),
 }

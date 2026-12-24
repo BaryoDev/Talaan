@@ -1,0 +1,121 @@
+name: Rule updates
+
+# Looks every week whether a publisher has released newer rules. For each set of rules it makes the
+# change, runs the tests and opens one pull request, or updates the open one. It never merges.
+# What it cannot change by itself goes into one issue. See docs/en/updating-rules.md.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: rules
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  look:
+    name: Look for newer rules
+    # Forks do not need this.
+    if: github.repository == 'BaryoDev/Talaan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      sets: ${{ steps.list.outputs.sets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare with the publishers
+        id: list
+        run: |
+          sets=$(python3 -I eng/rules-update.py list)
+          echo "$sets" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "sets=$sets" >> "$GITHUB_OUTPUT"
+          mkdir result
+          python3 -I eng/rules-update.py by-hand > result/by-hand.md
+          cat result/by-hand.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rules-by-hand
+          path: result
+          retention-days: 7
+
+  update:
+    name: Update ${{ matrix.set.id }}
+    needs: look
+    if: needs.look.outputs.sets != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # This job works with files from outside, so it can only read, and it keeps no token.
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        set: ${{ fromJSON(needs.look.outputs.sets) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Install fonts
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
+
+      - name: Change the files and run the tests
+        env:
+          SET: ${{ matrix.set.id }}
+        run: python3 -I eng/rules-update.py result "$SET" "$RUNNER_TEMP/result"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rules-${{ matrix.set.id }}
+          path: ${{ runner.temp }}/result
+          if-no-files-found: error
+          retention-days: 7
+
+  propose:
+    name: Open the pull requests
+    needs: [look, update]
+    # Also when the update of one set broke off: the others still get their pull request.
+    if: ${{ !cancelled() && needs.look.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # This job can write. It builds nothing and runs only the script of the default branch.
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The script pushes the branches rules/<set>, and looks who has changed them.
+          persist-credentials: true
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: rules-*
+          path: ${{ runner.temp }}/results
+
+      - name: Open or update pull requests and the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 -I eng/rules-propose.py "$RUNNER_TEMP/results"

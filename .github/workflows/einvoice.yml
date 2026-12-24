@@ -1,10 +1,8 @@
 name: E-invoice
 
-# Builds, tests and packs the e-invoice library in einvoice/. Publishing is switched off until the
-# owner does two things:
-#   1. On nuget.org, add a trusted publishing policy for this repository and the workflow einvoice.yml.
-#   2. In the repository settings, add the variable EINVOICE_PUBLISH with the value true.
-# After that, push the tag einvoice-v<version>, or start this workflow on master with "publish".
+# Builds, tests and packs the e-invoice library in einvoice/. It publishes nothing: the library moves
+# to its own repository (einvoice/eng/new-repository.sh), and einvoice/.github/workflows/build.yml
+# publishes from there.
 
 on:
   pull_request:
@@ -13,25 +11,17 @@ on:
       - ".github/workflows/einvoice.yml"
   push:
     branches: [master]
-    tags: ["einvoice-v*"]
-    # Not applied to tags.
     paths:
       - "einvoice/**"
       - ".github/workflows/einvoice.yml"
   workflow_dispatch:
-    inputs:
-      publish:
-        description: "Publish the version in einvoice/Directory.Build.props to nuget.org"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: einvoice-${{ github.ref }}
-  # Never stop a run that may be publishing.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 env:
   DOTNET_NOLOGO: "true"
@@ -98,8 +88,6 @@ jobs:
     name: Packages
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,20 +99,6 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-
-      - name: Read the version
-        id: version
-        run: |
-          version=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::not a version number: $version"
-            exit 1
-          fi
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "einvoice-v$version" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match the version $version in Directory.Build.props"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Build every project
         run: dotnet build Resibo.slnx --configuration Release
@@ -146,66 +120,3 @@ jobs:
           name: einvoice-packages
           path: einvoice/artifacts/packages
           if-no-files-found: error
-
-  publish:
-    name: Publish to NuGet
-    needs: [test, pack]
-    if: >-
-      vars.EINVOICE_PUBLISH == 'true' && github.repository == 'BaryoDev/Talaan' &&
-      (startsWith(github.ref, 'refs/tags/einvoice-v') ||
-       (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/master'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      # Lets the runner mint the OIDC token nuget.org exchanges for a short-lived key. This job runs
-      # no code from the repository: it only uploads the packages that were tested above.
-      id-token: write
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: einvoice-packages
-          path: packages
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Exchange OIDC token for a short-lived NuGet key
-        id: nuget_login
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
-        with:
-          user: ${{ vars.NUGET_USER || 'arnelirobles' }}
-
-      - name: Publish
-        env:
-          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
-        run: |
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "::error::No API key returned. Check the trusted publishing policy on nuget.org."
-            exit 1
-          fi
-          # Symbol packages (.snupkg) next to them are sent along.
-          dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
-
-  tag:
-    name: Tag the release
-    needs: [pack, publish]
-    # A run that was started by a tag has one already.
-    if: github.ref_type == 'branch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - name: Create the tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: einvoice-v${{ needs.pack.outputs.version }}
-        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"

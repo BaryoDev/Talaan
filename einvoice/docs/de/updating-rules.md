@@ -55,20 +55,63 @@ Regeldateien sind Programme. Geladen werden sollten nur Dateien aus vertrauensw�
 
 ## Wie das Projekt neue Regeln bemerkt
 
-Eine Aufgabe in diesem Repository vergleicht jede Woche die Versionen in `eng/rules-watch.json` mit den
-Veröffentlichungen der Herausgeber. Gibt es etwas Neues, legt sie ein Issue an. Die Regeln ändert sie nicht selbst: Ein
-Mensch oder ein Agent fügt die Dateien hinzu, und vor einer Veröffentlichung vergleichen Tests die Ergebnisse mit dem
-amtlichen Java-Validator. Für ZUGFeRD / Factur-X und UBL.BE gibt es kein öffentliches Repository der
-Herausgeber, sie werden von Hand geprüft.
+Eine Aufgabe in diesem Repository prüft jede Woche, ob die Herausgeber etwas Neueres veröffentlicht haben als die Versionen
+in `eng/rules-watch.json`. Für jeden Regelsatz mit einer neuen Version führt sie die Änderung aus, startet die Tests und
+öffnet einen Pull Request mit dem Ergebnis. Sie führt ihn nie selbst zusammen. Ein Mensch liest das Ergebnis und entscheidet.
+
+| Regeln | Was die Aufgabe ändert |
+| --- | --- |
+| EN 16931, XRechnung | Legt die neuen Dateien neben die älteren Versionen und macht sie zu den aktuellen |
+| Schema FA(3) für Polen | Ersetzt die Dateien, weil die Adresse des Formats gleich bleibt |
+| Peppol | Ergänzt Adresse und Prüfsummen. Die Dateien bleiben beim Herausgeber, die Vorgabe ändert sich nicht |
+| Reform in Frankreich | Ersetzt Adresse und Prüfsummen. Die Dateien bleiben beim Herausgeber |
+| ZUGFeRD und Factur-X | Nichts. Die Aufgabe legt ein Issue an, siehe unten |
+| UBL.BE | Nichts. Es gibt kein öffentliches Repository, das sich beobachten lässt |
+
+Kann die Aufgabe eine Änderung nicht ausführen, etwa weil ein Herausgeber eine Datei verschoben oder eine Lizenz geändert hat,
+steht das in einem Issue mit dem Titel "Rules: something to do by hand".
 
 ## Für die Pflege des Projekts
 
-1. Die unveränderten Dateien in einen neuen Ordner unter `rules` in `src/Resibo.Rules.Germany`,
-   `src/Resibo.Rules.EN16931` oder `src/Resibo.Rules.FacturX` legen. Eine veröffentlichte Version wird nicht
-   überschrieben.
-2. Die Ausgabe in `GermanRules`, `En16931Rules` oder `FacturXRules` eintragen, mit dem Tag, ab dem sie gilt.
-3. `NOTICE.txt` und die Lizenz der neuen Dateien prüfen.
-4. Mit dem amtlichen Validator vergleichen, siehe `eng/oracle`.
-5. Die Version in `eng/rules-watch.json` sowie die Tabellen im README und unter
-   [Länder und Regeln](countries-and-rules.md) ändern, in beiden Sprachen. Ein neuer Ordnername für ZUGFeRD gehört auch
-   in `eng/check-packages.py`.
+### Wenn die Aufgabe einen Pull Request öffnet
+
+1. Das Ergebnis am Anfang lesen: "All tests passed" oder "Something failed".
+2. Die Punkte unter "Before you merge" lesen. Dort steht, was das Skript nicht entscheiden kann, zum Beispiel ab welchem Tag die
+   Regeln gelten.
+3. Die Versionshinweise des Herausgebers lesen.
+4. Den Pull Request schließen und wieder öffnen. Das startet den normalen Build, den GitHub für eine Aufgabe nicht startet.
+5. Mit dem amtlichen Validator vergleichen, siehe `eng/oracle`. Die Tests allein belegen nicht das gleiche Ergebnis für eine neue
+   Version.
+6. Den Pull Request zusammenführen oder schließen. Einen geschlossenen öffnet die Aufgabe für dieselbe Version nicht noch einmal.
+7. Ein Release anlegen, siehe [Veröffentlichen](releasing.md).
+
+Eigene Änderungen gehören in den Zweig des Pull Requests. Die Aufgabe lässt diesen Zweig dann unverändert.
+Meldet GitHub einen Konflikt, etwa nach dem Zusammenführen einer anderen Aktualisierung, unter **Actions** die Aufgabe
+**Rule updates** von Hand starten. Sie führt die Änderung dann auf dem aktuellen Stand neu aus.
+
+### ZUGFeRD und Factur-X von Hand
+
+1. Das neue Paket von [ferd-net.de](https://www.ferd-net.de) holen.
+2. Die Lizenz lesen und den Tag, ab dem die Version gilt.
+3. Die Dateien für XML Schema und Schematron unverändert in einen neuen Ordner unter `src/Resibo.Rules.FacturX/rules` legen. Der
+   Name besteht aus der ZUGFeRD-Version, einem Unterstrich und der Factur-X-Version, zum Beispiel `2.6_1.10.0`. Die Ordner darin
+   heißen wie dort.
+4. Die Beispielrechnungen und die Spezifikation nicht hinzufügen.
+5. Die Version in `FacturXRules.cs` eintragen, mit dem Tag.
+6. Den Ordner in `NOTICE.txt` und in `eng/check-packages.py` eintragen.
+7. Die Prüfsummen der Dateien in `tests/Resibo.Validation.Tests/data/rule-files.sha256` eintragen.
+8. Die Tabellen in beiden README-Dateien und unter [Länder und Regeln](countries-and-rules.md) ändern, in beiden Sprachen.
+9. Den Ordnernamen aus dem Issue unter `names` in `eng/rules-watch.json` ergänzen. Die Aufgabe schließt das Issue dann.
+10. Die Tests ausführen und mit dem amtlichen Validator vergleichen, siehe `eng/oracle`.
+
+### Dieselbe Änderung auf dem eigenen Rechner
+
+`list` zeigt, was neu ist. `apply` führt die Änderung für einen Regelsatz aus. Gelingt sie nicht ganz, ändert das Skript nichts.
+
+```bash
+python3 eng/rules-update.py list
+python3 eng/rules-update.py apply xrechnung
+```
+
+Das Skript findet die Stellen an ihrem Text. Wird eine davon umgeschrieben, schlägt der Build fehl und nennt sie. Dann muss
+`eng/rules-update.py` angepasst werden.

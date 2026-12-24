@@ -5,7 +5,7 @@
 # Usage: eng/rename.sh <NewName>
 #
 # Works on the tree it lies in and changes files in place, so commit first. Afterwards:
-#   dotnet test einvoice/<NewName>.slnx     and     einvoice/web/build.sh, which makes web/dist again
+#   dotnet test <NewName>.slnx     and     web/build.sh, which makes web/dist again
 set -euo pipefail
 
 old=Resibo
@@ -28,9 +28,12 @@ find . -name node_modules -prune -o -type d \( -name bin -o -name obj -o -name T
 rm -rf artifacts
 
 targets=(.)
-for workflow in ../.github/workflows/einvoice.yml ../.github/workflows/einvoice-rules.yml; do
-  [ ! -f "$workflow" ] || targets+=("$workflow")
-done
+# Only while this is a folder of the Talaan repository: its two workflows for this folder.
+if [ "$(git rev-parse --show-prefix 2>/dev/null)" = einvoice/ ]; then
+  for workflow in ../.github/workflows/einvoice.yml ../.github/workflows/einvoice-rules.yml; do
+    [ ! -f "$workflow" ] || targets+=("$workflow")
+  done
+fi
 
 # Official rule files and web/dist are never touched. -I leaves out binary files such as the key.
 export old new
@@ -49,4 +52,4 @@ find . \( -name node_modules -o -name dist -o -name rules -o -name Schemas \) -p
 left="$(grep -rIli --exclude-dir={node_modules,dist,rules,Schemas,.git} -- "$old" "${targets[@]}" || true)"
 left+="$(find . \( -name node_modules -o -name dist \) -prune -o -iname "*$old*" -print)"
 [ -z "$left" ] || { echo "The old name is still in: $left" >&2; exit 1; }
-echo "Renamed to $new. Now run: dotnet test einvoice/$new.slnx, then einvoice/web/build.sh"
+echo "Renamed to $new. Now run: dotnet test $new.slnx, then web/build.sh"

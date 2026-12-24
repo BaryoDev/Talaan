@@ -161,6 +161,7 @@ sind dann für den eigenen Gebrauch bestimmt.
 - [Länder und Regeln](docs/de/countries-and-rules.md)
 - [Regeln aktualisieren](docs/de/updating-rules.md)
 - [Dateien von Fremden](docs/de/hostile-files.md)
+- [Veröffentlichen](docs/de/releasing.md), für die Pflege des Repositorys
 - [Fragen und Antworten](docs/de/faq.md)
 - [Eine Sicherheitslücke melden](SECURITY.md) (englisch)
 

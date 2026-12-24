@@ -19,8 +19,8 @@ werden, kommt `Resibo.Rules.FacturX` hinzu, siehe [Rechnungen prüfen](checking-
 unterstützt wird. `Resibo.Pdf` braucht auf der älteren Plattform .NET Framework 4.6.2. Die Prüfung läuft
 unter .NET 8 oder neuer und überall, wo .NET Standard 2.0 unterstützt wird.
 
-Die Pakete liegen noch nicht auf nuget.org. Sie lassen sich im Ordner `einvoice` bauen; danach wird
-`artifacts/packages` als Paketquelle eingetragen:
+Die Pakete liegen noch nicht auf nuget.org. Sie lassen sich in dem Ordner bauen, in dem
+`Directory.Build.props` liegt; danach wird `artifacts/packages` als Paketquelle eingetragen:
 
 ```bash
 for project in src/*/*.csproj; do dotnet pack "$project" -c Release; done

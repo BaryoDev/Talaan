@@ -19,8 +19,8 @@ it. If you only need one of the two, install only that one. To check ZUGFeRD or 
 .NET Standard 2.0. `Resibo.Pdf` needs .NET Framework 4.6.2 on the older platform. The checker runs on
 .NET 8 or later and everything that supports .NET Standard 2.0.
 
-The packages are not on nuget.org yet. Build them in the folder `einvoice` and add
-`artifacts/packages` as a package source:
+The packages are not on nuget.org yet. Build them in the folder that holds
+`Directory.Build.props`, and add `artifacts/packages` as a package source:
 
 ```bash
 for project in src/*/*.csproj; do dotnet pack "$project" -c Release; done

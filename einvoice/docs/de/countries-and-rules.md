@@ -36,7 +36,7 @@ Zuletzt nachgesehen am 24. Dezember 2026.
 
 `GermanRules.Current` enthält die Szenarien des Validators, den die KoSIT veröffentlicht: XRechnung mit ihrer
 Extension und reine Rechnungen nach EN 16931, jeweils in UBL und CII. Verwendet werden die europäischen Regeln in
-Version 1.3.16, weil die deutsche Ausgabe diese Version nennt, auch wenn 1.3.17 schon erschienen ist.
+der Version, die die deutsche Ausgabe nennt, auch wenn schon eine neuere erschienen ist.
 
 Peppol-Rechnungen und die ZUGFeRD-Profile MINIMUM, BASIC WL, BASIC und EXTENDED gehören nicht dazu. Für sie gibt es kein
 Ergebnis, solange die passenden Regeln nicht hinzugefügt werden.

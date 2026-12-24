@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A small program for .NET Framework 4.8 that uses the finished packages in artifacts/packages.
+    The tests run on .NET 8 only; this shows that the .NET Standard 2.0 part of the packages works
+    on the old platform. Builds everywhere, runs on Windows. See .github/workflows/build.yml.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- The version of this repository, from Directory.Build.props. -->
+    <PackageReference Include="Resibo" Version="$(Version)" />
+    <PackageReference Include="Resibo.Pdf" Version="$(Version)" />
+    <PackageReference Include="Resibo.Rules.Germany" Version="$(Version)" />
+    <PackageReference Include="Resibo.Rules.FacturX" Version="$(Version)" />
+    <PackageReference Include="Resibo.Rules.Poland" Version="$(Version)" />
+  </ItemGroup>
+
+</Project>

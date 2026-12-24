@@ -157,6 +157,7 @@ downloads the files from the publisher to your computer and compares them with a
 - [Countries and rules](docs/en/countries-and-rules.md)
 - [Updating the rules](docs/en/updating-rules.md)
 - [Files from strangers](docs/en/hostile-files.md)
+- [Releasing](docs/en/releasing.md), for the owner of the repository
 - [Questions and answers](docs/en/faq.md)
 - [Reporting a security problem](SECURITY.md)
 

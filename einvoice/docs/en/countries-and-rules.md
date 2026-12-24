@@ -35,8 +35,8 @@ Last looked up on 24 December 2026.
 ## Germany
 
 `GermanRules.Current` holds the scenarios of the checker that KoSIT publishes: XRechnung with its
-extension, and plain EN 16931 invoices, each in UBL and CII. It uses the European rules in version 1.3.16,
-because the German release names that version, although 1.3.17 is out.
+extension, and plain EN 16931 invoices, each in UBL and CII. It uses the version of the
+European rules that the German release names, even when a newer one is out.
 
 Peppol invoices and the ZUGFeRD profiles MINIMUM, BASIC WL, BASIC and EXTENDED are not part of it. They get
 no verdict unless you add the rules for them.
