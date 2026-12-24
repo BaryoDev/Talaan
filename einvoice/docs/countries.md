@@ -19,11 +19,11 @@ Germany is described in the main documentation.
 | Poland | `ksef-fa3` | FA(3) schema 1-0E | yes | proven, except one limit |
 | Poland | `ksef-fa3` | KSeF file checks | yes | unproven |
 | France | `fr-ctc-1.4.0.04` | FNFE-MPE rules 1.4.0.04, flow 2 | no | partly proven |
-| France, Germany | `facturx-2.5.2`, `facturx-2.6` | Factur-X / ZUGFeRD, all profiles | no | partly proven |
+| France, Germany | `facturx-2.5.2`, `facturx-2.6` | Factur-X / ZUGFeRD, all profiles | yes | partly proven |
 | Belgium | `peppol-3.0.22`, `peppol-3.1.0` | Peppol BIS Billing 3 | no | partly proven |
 | Belgium | `ubl.be-1.31` | GLOBALUBL.BE 1.31, third party | no | partly proven |
 
-"No" means the publisher's licence is missing or unclear, so the rule files are not in our packages. They must be on your computer first. `resibo rules fetch peppol-3.0.22` downloads the Peppol files. For the French, Factur-X and UBL.BE sets the same command only says where the files come from and which folder they belong in.
+"No" means the publisher's licence is missing or unclear, so the rule files are not in our packages. They must be on your computer first. `resibo rules fetch peppol-3.0.22` downloads the Peppol files. For the French and UBL.BE sets the same command only says where the files come from and which folder they belong in.
 
 ## Poland
 
@@ -64,7 +64,7 @@ Not covered: life-cycle messages, e-reporting (flow 10), the rules the administr
 
 **Licence**
 
-The repository says Apache-2.0, the file headers say EUPL. That is why the files are not included. For Factur-X 2.6 we found no licence statement at all.
+The repository says Apache-2.0, the file headers say EUPL. That is why the files are not included. The Factur-X rules of `facturx-2.5.2` and `facturx-2.6` are included: FeRD publishes them under Apache-2.0.
 
 **What it was compared with**
 

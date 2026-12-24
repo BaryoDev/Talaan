@@ -17,11 +17,10 @@ public class RuleSetTests
         var folder = Path.Combine(Path.GetTempPath(), "resibo-no-rules");
         foreach (var load in new Func<RuleSet>[]
         {
-            () => FrenchRules.Load(folder), () => FrenchRules.LoadFacturX(folder, "2.5.2"), () => FrenchRules.LoadFacturX(folder, "2.6"),
+            () => FrenchRules.Load(folder),
             () => BelgianRules.LoadUblBe(folder), () => BelgianRules.LoadPeppol(folder),
         })
             StringAssert.Contains(Assert.ThrowsExactly<DirectoryNotFoundException>(() => load()).Message, folder);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => FrenchRules.LoadFacturX(folder, "2.4"));
     }
 
     [TestMethod]
@@ -30,8 +29,6 @@ public class RuleSetTests
     {
         var root = Lab.Require("rules");
         Assert.AreEqual("fr-ctc-1.4.0.04", FrenchRules.Load(root).Id);
-        Assert.AreEqual("facturx-2.5.2", FrenchRules.LoadFacturX(root, "2.5.2").Id);
-        Assert.AreEqual("facturx-2.6", FrenchRules.LoadFacturX(root, "2.6").Id);
         Assert.AreEqual("ubl.be-1.31", BelgianRules.LoadUblBe(root).Id);
         Assert.AreEqual("peppol-3.0.22", BelgianRules.LoadPeppol(root).Id);
         Assert.AreEqual("ksef-fa3", PolishRules.Fa3.Id);

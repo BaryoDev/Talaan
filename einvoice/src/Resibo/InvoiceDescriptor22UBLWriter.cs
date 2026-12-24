@@ -211,7 +211,7 @@ namespace s2industries.ZUGFeRD
             }
 
             // BillingReference, one group for each preceding invoice (BG-3)
-            foreach (InvoiceReferencedDocument invoiceReferencedDocument in this._Descriptor.GetInvoiceReferencedDocuments())
+            foreach (InvoiceReferencedDocument invoiceReferencedDocument in this._Descriptor.GetInvoiceReferencedDocuments().Where((d, i) => (i == 0) || !String.IsNullOrWhiteSpace(d.ID)))
             {
                 _Writer.WriteStartElement("cac", "BillingReference");
                 _Writer.WriteStartElement("cac", "InvoiceDocumentReference", Profile.Extended | Profile.XRechnung1 | Profile.XRechnung);

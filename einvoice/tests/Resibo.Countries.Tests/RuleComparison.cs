@@ -50,7 +50,7 @@ public class RuleComparison
     {
         var references = new[] { ("MINIMUM", "minimum", "MINIMUM"), ("BASIC WL", "basicwl", "BASIC-WL"), ("BASIC", "basic", "BASIC"), ("EN 16931", "en16931", "EN16931"), ("EXTENDED", "extended", "EXTENDED") }
             .Select(p => new Reference("ZUGFeRD / Factur-X " + p.Item1, $"facturx/{folder}/xsd/{p.Item2}/FACTUR-X_{p.Item3}.xsd", new[] { $"facturx/{folder}/xslt/FACTUR-X_{p.Item3}.xslt" }));
-        Compare("facturx-" + version, FrenchRules.LoadFacturX(Lab.Require("rules"), version), references);
+        Compare("facturx-" + version, version == "2.6" ? FacturXRules.Version2_6 : FacturXRules.Version2_5_2, references);
     }
 
     [TestMethod]

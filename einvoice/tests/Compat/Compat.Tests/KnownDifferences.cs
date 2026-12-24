@@ -288,6 +288,7 @@ internal static class KnownDifferences
         {
             Remove("C13 tax number of the seller", ourTransaction.Elements(Ram + "ApplicableHeaderTradeAgreement").Elements(Ram + "SellerTradeParty")
                 .Elements(Ram + "SpecifiedTaxRegistration").Where(r => (string)r.Element(Ram + "ID")?.Attribute("schemeID") == "FC"));
+            RemoveIfEmpty(ourTransaction.Elements(Ram + "ApplicableHeaderTradeAgreement").Elements(Ram + "SellerTradeParty").FirstOrDefault());
         }
         if (profile == "Basic")
         {
@@ -437,7 +438,7 @@ internal static class KnownDifferences
                     }
                 }
                 string text = (string)terms?.Element(Ram + "Description"), ourText = (string)ourTerms?.Element(Ram + "Description");
-                if (text != null && !noLines && ourText?.Contains(text, StringComparison.Ordinal) != true)
+                if (text != null && !noLines && text.Split('\n').Except((ourText ?? "").Split('\n')).Any())
                 {
                     return;
                 }
@@ -638,7 +639,7 @@ internal static class KnownDifferences
             Remove("U17 order number of the seller", ours.Elements(Cac + "OrderReference")
                 .Where(o => (string)o.Element(Cbc + "ID") == "NA" && o.Element(Cbc + "SalesOrderID") != null));
         }
-        Remove("U18 more than one preceding invoice", ours.Elements(Cac + "BillingReference").Skip(1));
+        Remove("U18 more than one preceding invoice", ours.Elements(Cac + "BillingReference").Skip(old.Elements(Cac + "BillingReference").Count()));
         Remove("U19 tax point", ours.Elements(Cbc + "TaxPointDate"));
         XElement period = ours.Element(Cac + "InvoicePeriod");
         Remove("U19 tax point", period?.Elements(Cbc + "DescriptionCode"));
@@ -673,6 +674,11 @@ internal static class KnownDifferences
             Remove("U23 identifiers", ourPlace.Elements(Cbc + "ID").Attributes("schemeID"));
         }
 
+        int fewer = old.Elements(Cac + "PaymentMeans").Count() - ours.Elements(Cac + "PaymentMeans").Count();
+        if (fewer > 0)
+        {
+            Remove("U14 no empty elements", old.Elements(Cac + "PaymentMeans").Where(m => m.Value.Length == 0).Take(fewer));
+        }
         foreach ((XElement means, XElement ourMeans) in old.Elements(Cac + "PaymentMeans").Zip(ours.Elements(Cac + "PaymentMeans")).ToArray())
         {
             Remove("U24 payment means", ourMeans.Elements(Cbc + "PaymentMeansCode").Attributes("name"));

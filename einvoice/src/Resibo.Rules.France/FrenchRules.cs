@@ -4,8 +4,7 @@ using Resibo.Validation.Pipeline;
 namespace Resibo.Rules;
 
 /// <summary>
-/// Rules for French invoices. The publishers' licence statements contradict each other or are
-/// missing, so the rule files are not in this package and must be on the computer already. This
+/// Rules for French invoices. The publisher's licence statements contradict each other, so the rule files are not in this package and must be on the computer already. This
 /// checks one invoice file. What a platform or the tax administration checks later, such as the
 /// directory entry of the buyer, cannot be known offline.
 /// </summary>
@@ -48,7 +47,7 @@ public static class FrenchRules
             }
         }
 
-        Scenario Fx(string profile, string folder, string file) => Cii("France CTC, Factur-X " + profile, FacturXId(profile),
+        Scenario Fx(string profile, string folder, string file) => Cii("France CTC, Factur-X " + profile, profile == "BASIC WL" ? FacturX + "basicwl" : Cen + "#conformant#" + FacturX + "extended",
             Schema(files, $"Factur-X/{folder}/1xsd/Factur-X_{folder}.xsd"), Info("XML Schema Factur-X " + profile, "1.09.2"),
             new SchematronStep(files, $"Factur-X/{folder}/schematron/{file}.sch", Info($"Factur-X {profile} rules", "1.09.2, fixes of " + version)), frenchCii);
 
@@ -61,47 +60,6 @@ public static class FrenchRules
                 .Append(Fx("EXTENDED", "EXTENDED", "FACTUR-X_EXTENDED"))
                 .ToList());
     }
-
-    /// <summary>
-    /// The rules of Factur-X / ZUGFeRD for all five profiles: schema and rules of the profile the
-    /// invoice declares.
-    /// </summary>
-    /// <param name="rulesRoot">Folder that holds facturx/2.5.2_1.09.2 or facturx/2.6_1.10.0.</param>
-    /// <param name="version">ZUGFeRD version: 2.5.2 or 2.6.</param>
-    /// <exception cref="DirectoryNotFoundException">The rule files are not there.</exception>
-    public static RuleSet LoadFacturX(string rulesRoot, string version)
-    {
-        var (french, from) = version switch
-        {
-            "2.5.2" => ("1.09.2", new DateTime(2026, 9, 1)),
-            "2.6" => ("1.10.0", new DateTime(2027, 1, 4)),
-            _ => throw new ArgumentOutOfRangeException(nameof(version), version, "Known versions: 2.5.2, 2.6."),
-        };
-        var files = Folder(rulesRoot, "facturx-" + version, $"facturx/{version}_{french}");
-        var label = $"{version} / {french}";
-
-        Scenario For(string profile, string folder, string file) => Cii($"ZUGFeRD / Factur-X {profile}", FacturXId(profile),
-            Schema(files, $"xsd/{folder}/{file}.xsd"), new RuleSetInfo($"XML Schema ZUGFeRD / Factur-X {profile}", label),
-            new SchematronStep(files, $"schematron/{file}.sch", new RuleSetInfo($"ZUGFeRD / Factur-X {profile} rules", label)));
-
-        return new RuleSet("facturx-" + version, new RuleSetInfo("ZUGFeRD / Factur-X", label) { ValidFrom = from }, new[]
-        {
-            For("MINIMUM", "minimum", "FACTUR-X_MINIMUM"),
-            For("BASIC WL", "basicwl", "FACTUR-X_BASIC-WL"),
-            For("BASIC", "basic", "FACTUR-X_BASIC"),
-            For("EN 16931", "en16931", "FACTUR-X_EN16931"),
-            For("EXTENDED", "extended", "FACTUR-X_EXTENDED"),
-        });
-    }
-
-    private static string FacturXId(string profile) => profile switch
-    {
-        "MINIMUM" => FacturX + "minimum",
-        "BASIC WL" => FacturX + "basicwl",
-        "BASIC" => Cen + "#compliant#" + FacturX + "basic",
-        "EN 16931" => Cen,
-        _ => Cen + "#conformant#" + FacturX + "extended",
-    };
 
     private static RuleFiles Folder(string root, string id, string folder)
     {
