@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: culture independent file extensions.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -48,7 +49,7 @@ namespace s2industries.ZUGFeRD
             if (!String.IsNullOrWhiteSpace(filename))
             {
                 string extension = System.IO.Path.GetExtension(filename);
-                if (!String.IsNullOrWhiteSpace(extension) && _MimeTypes.TryGetValue(extension.ToLower(), out string mimeType))
+                if (!String.IsNullOrWhiteSpace(extension) && _MimeTypes.TryGetValue(extension.ToLowerInvariant(), out string mimeType))
                 {
                     return mimeType;
                 }

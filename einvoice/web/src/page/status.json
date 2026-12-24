@@ -1,0 +1,25 @@
+{
+ "updated": "2026-12-24",
+ "summary": "First working version. German rules are checked. France, Belgium and Poland are being built.",
+ "numbers": [
+  { "value": "338 of 339", "label": "German test files where our library gives the same verdict and the same rule numbers as the official Java checker.", "note": "The one difference is an amount written as minus zero. It is being fixed." },
+  { "value": "406 of 406", "label": "tests of the old ZUGFeRD-csharp package that pass with the replacement.", "note": "For PDF it is 14 of 16, the same as the old package on this machine, which has no Arial font." },
+  { "value": "555 of 555", "label": "files where the official column on this page agrees with the official Java checker.", "note": "This measures the right-hand column, not our library." }
+ ],
+ "works": [
+  "Check German invoices in both formats (CII and UBL), credit notes, and PDF invoices with the data inside.",
+  "Build an invoice with the same code as before, using the new package."
+ ],
+ "notProven": [
+  "These files are public, so passing them is not enough. A separate agent holds a hidden set, and it has not been run yet.",
+  "Output equal to the old package, byte for byte, across many kinds of invoice.",
+  "PDF/A quality of the PDF files we write.",
+  "The rules of France, Belgium and Poland."
+ ],
+ "next": [
+  "Run a very large number of generated invoices through both checkers and explain every difference.",
+  "Add Poland, then France and Belgium.",
+  "Write the guides in English and German."
+ ],
+ "officialColumn": { "files": 555, "same": 555, "date": "2026-12-24" }
+}

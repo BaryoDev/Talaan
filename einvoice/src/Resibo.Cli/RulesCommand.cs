@@ -1,0 +1,78 @@
+using System.Security.Cryptography;
+using Resibo.Rules;
+
+namespace Resibo.Cli;
+
+internal static class RulesCommand
+{
+    public static int Run(Arguments args)
+    {
+        switch (args.Next())
+        {
+            case "list" or null:
+                List();
+                return 0;
+            case "fetch":
+                var yes = args.Flag("--yes");
+                return Fetch(args.Next() ?? throw new CommandException("Name the rule set to fetch: " + string.Join(", ", RuleCatalog.All.Select(c => c.Id))), yes);
+            case var other:
+                throw new CommandException($"Unknown command 'rules {other}'. Use list or fetch.");
+        }
+    }
+
+    private static void List()
+    {
+        Console.WriteLine("auto (default)  chosen by the profile the invoice declares:");
+        foreach (var set in GermanRules.All)
+        {
+            Console.WriteLine($"  {set.Info}, valid from {set.Info.ValidFrom:yyyy-MM-dd}, {set.Info.Licence}");
+            foreach (var name in set.ScenarioNames) Console.WriteLine("    " + name);
+        }
+        Console.WriteLine();
+        Console.WriteLine("For --ruleset:");
+        foreach (var known in RuleSets.All)
+        {
+            var state = known.Bundled ? "bundled"
+                : RuleCatalog.All.FirstOrDefault(c => c.Id == known.Id) is { } entry && entry.IsPresent(RuleSets.CacheFolder) ? "fetched"
+                : $"not here yet, run: resibo rules fetch {known.Id}";
+            Console.WriteLine($"  {known.Id,-15} {known.Description} ({state})");
+        }
+        Console.WriteLine();
+        Console.WriteLine("Fetched rules are kept in " + RuleSets.CacheFolder);
+    }
+
+    private static int Fetch(string id, bool yes)
+    {
+        var entry = RuleCatalog.All.FirstOrDefault(c => c.Id == id)
+            ?? throw new CommandException($"'{id}' cannot be fetched. Available: {string.Join(", ", RuleCatalog.All.Select(c => c.Id))}.");
+        Console.WriteLine($"{entry.Title}");
+        Console.WriteLine($"Publisher: {entry.Publisher}");
+        Console.WriteLine($"Terms: {entry.Terms}");
+        if (!yes)
+        {
+            Console.Write("Download for your own use? [y/N] ");
+            if (Console.ReadLine()?.Trim().ToLowerInvariant() is not ("y" or "yes" or "j" or "ja")) return 2;
+        }
+
+        using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2), MaxResponseContentBufferSize = 50 * 1024 * 1024 };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("resibo");
+        var downloads = new List<(string Path, byte[] Bytes)>();
+        foreach (var file in entry.Files)
+        {
+            var bytes = client.GetByteArrayAsync(entry.BaseUrl + file.Url).GetAwaiter().GetResult();
+            var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+            if (hash != file.Sha256)
+                throw new CommandException($"{file.Url} is not the file this version of resibo knows (sha256 {hash}). Nothing was saved.");
+            downloads.Add((file.Path, bytes));
+        }
+        // Only write once everything has arrived and matches.
+        foreach (var (path, bytes) in downloads)
+        {
+            var target = Path.Combine(RuleSets.CacheFolder, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllBytes(target, bytes);
+        }
+        Console.WriteLine($"{downloads.Count} files saved below {RuleSets.CacheFolder}. Use them with --ruleset {id}.");
+        return 0;
+    }
+}

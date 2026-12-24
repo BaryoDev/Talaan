@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: culture independent profile name.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -195,7 +196,7 @@ namespace s2industries.ZUGFeRD
                 case Profile.Comfort: return "EN 16931";
                 case Profile.XRechnung1:
                 case Profile.XRechnung: return "XRECHNUNG";
-                default: return profile.ToString().ToUpper();
+                default: return profile.ToString().ToUpperInvariant();
             }
         } // !GetXMPName()
 

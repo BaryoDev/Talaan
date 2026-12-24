@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: KeepElementIfEmpty() for elements that the schemas require even without content.
 
 using System;
 using System.Collections.Generic;
@@ -192,6 +193,18 @@ namespace s2industries.ZUGFeRD
                 this.XmlStack.Push(new StackInfo() { Profile = safeProfile, IsVisible = true, Prefix = prefix, LocalName = localName });
             }
         } // !WriteStartElement()
+
+        /// <summary>
+        /// Writes the current element even if no content follows. Elements are normally dropped when they stay empty,
+        /// but the schemas require some of them, for example ApplicableHeaderTradeDelivery.
+        /// </summary>
+        public void KeepElementIfEmpty()
+        {
+            if (_IsNodeVisible())
+            {
+                _FlushPendingStartElements();
+            }
+        } // !KeepElementIfEmpty()
 
         public void WriteEndElement()
         {

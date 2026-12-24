@@ -1,0 +1,146 @@
+using System.Text;
+using System.Xml;
+using Resibo.Validation.Xdm;
+
+namespace Resibo.Validation.Pipeline;
+
+/// <summary>Raised when the input is not an XML document this library is willing to read.</summary>
+internal sealed class UnreadableDocumentException : Exception
+{
+    public UnreadableDocumentException(string message, int? line = null, Exception? inner = null)
+        : base(message, inner) => Line = line;
+
+    public int? Line { get; }
+}
+
+/// <summary>
+/// The bytes or text of one invoice. It can be read several times. DTDs and external entities are
+/// never processed, and size and nesting are limited, because invoices come from strangers.
+/// </summary>
+internal sealed class InvoiceDocument
+{
+    /// <summary>Largest input. Real invoices with attachments stay well below this.</summary>
+    public const int MaxBytes = 200 * 1024 * 1024;
+
+    /// <summary>Deepest element nesting. The deepest official element path has about 15 levels.</summary>
+    public const int MaxDepth = 256;
+
+    private readonly byte[]? _bytes;
+    private readonly string? _text;
+
+    public string RootName { get; private set; } = "";
+    public string RootNamespace { get; private set; } = "";
+
+    /// <summary>
+    /// The declared profile (BT-24): cbc:CustomizationID in UBL, the guideline id in CII.
+    /// </summary>
+    public string? ProfileId { get; private set; }
+
+    /// <summary>The original bytes, or null when the caller passed text.</summary>
+    public byte[]? Bytes { get; private set; }
+
+    private readonly Lazy<XdmDocument> _tree;
+
+    /// <summary>The document as a node tree for the rule engine, built on first use.</summary>
+    public XdmDocument Tree => _tree.Value;
+
+    private InvoiceDocument(byte[]? bytes, string? text)
+    {
+        _bytes = bytes;
+        _text = text;
+        _tree = new Lazy<XdmDocument>(() =>
+        {
+            using var reader = OpenReader();
+            return XdmDocument.Load(reader);
+        });
+    }
+
+    public static InvoiceDocument Read(Stream stream)
+    {
+        using var copy = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (copy.Length + read > MaxBytes)
+                throw new UnreadableDocumentException("The file is larger than the limit of 200 MB.");
+            copy.Write(buffer, 0, read);
+        }
+        return FromBytes(copy.ToArray());
+    }
+
+    public static InvoiceDocument FromBytes(byte[] bytes)
+    {
+        var text = LegacyEncodings.DecodeIfNeeded(bytes);
+        var document = text is null ? new InvoiceDocument(bytes, null) : FromDecoded(text);
+        document.Bytes = bytes;
+        return Scan(document);
+    }
+
+    public static InvoiceDocument FromText(string text)
+    {
+        if (text.Length > MaxBytes) throw new UnreadableDocumentException("The text is larger than the limit.");
+        return Scan(FromDecoded(text.Length > 0 && text[0] == '\uFEFF' ? text.Substring(1) : text));
+    }
+
+    // XML 1.1 differs from 1.0 only in rare characters. System.Xml refuses the version number, the
+    // official validator accepts it, so such a document is read as 1.0.
+    private static InvoiceDocument FromDecoded(string text) =>
+        new(null, LegacyEncodings.WithoutVersion11(text));
+
+    public XmlReader OpenReader()
+    {
+        var settings = new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersInDocument = MaxBytes,
+            CloseInput = true,
+        };
+        return _text is not null
+            ? XmlReader.Create(new StringReader(_text), settings)
+            : XmlReader.Create(new MemoryStream(_bytes!, false), settings);
+    }
+
+    // One cheap pass that proves the document is well-formed and not too deep, so that later code
+    // may walk the tree without guarding against either.
+    private static InvoiceDocument Scan(InvoiceDocument document)
+    {
+        try
+        {
+            using var reader = document.OpenReader();
+            string? parent = null;
+            var wanted = false;
+            while (reader.Read())
+            {
+                if (reader.NodeType == XmlNodeType.Text && wanted)
+                {
+                    document.ProfileId = reader.Value.Trim();
+                    wanted = false;
+                }
+                if (reader.NodeType != XmlNodeType.Element) continue;
+                wanted = document.ProfileId is null && reader.Depth is 1 or 3
+                    && (reader is { Depth: 1, LocalName: "CustomizationID" }
+                        || (reader is { Depth: 3, LocalName: "ID" } && parent == "GuidelineSpecifiedDocumentContextParameter"));
+                if (reader.Depth == 2) parent = reader.LocalName;
+                if (reader.Depth == 0)
+                {
+                    document.RootName = reader.LocalName;
+                    document.RootNamespace = reader.NamespaceURI;
+                }
+                else if (reader.Depth > MaxDepth)
+                    throw new UnreadableDocumentException(
+                        $"Elements are nested deeper than {MaxDepth} levels.", (reader as IXmlLineInfo)?.LineNumber);
+            }
+            return document;
+        }
+        catch (XmlException e)
+        {
+            throw new UnreadableDocumentException(e.Message, e.LineNumber > 0 ? e.LineNumber : null, e);
+        }
+        catch (Exception e) when (e is DecoderFallbackException or ArgumentException or NotSupportedException)
+        {
+            throw new UnreadableDocumentException("The text encoding of the file cannot be read: " + e.Message, 1, e);
+        }
+    }
+}

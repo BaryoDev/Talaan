@@ -1,0 +1,15 @@
+KoSIT XML-Validator Configuration for XRechnung
+Copyright 2020 Koordinierungsstelle für IT-Standards
+
+This product includes software developed by
+Coordination Office for IT-Standards (http://www.xoev.de/).
+
+---
+This package redistributes these files without changes, under the Apache License 2.0 (LICENSE.txt):
+
+rules/2026-08-31/scenarios.xml
+  Validator Configuration XRechnung 3.0.2, release 2026-08-31
+  https://github.com/itplr-kosit/validator-configuration-xrechnung
+rules/2026-08-31/schematron
+  XRechnung Schematron 2.6.0
+  https://github.com/itplr-kosit/xrechnung-schematron

@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: service charges as document level charges for the formats that do not know the group.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -2169,6 +2170,23 @@ namespace s2industries.ZUGFeRD
         /// Gets all logistics service charges
         /// </summary>
         /// <returns>List of service charges</returns>
+        internal IEnumerable<TradeCharge> _GetLogisticsServiceChargesAsTradeCharges()
+        {
+            foreach (ServiceCharge serviceCharge in this.ServiceCharges)
+            {
+                yield return new TradeCharge()
+                {
+                    Currency = this.Currency,
+                    ActualAmount = serviceCharge.Amount,
+                    Reason = serviceCharge.Description,
+                    // BR-38: a charge needs a reason or a reason code
+                    ReasonCode = String.IsNullOrWhiteSpace(serviceCharge.Description) ? ChargeReasonCodes.FreightService : (ChargeReasonCodes?)null,
+                    Tax = serviceCharge.Tax
+                };
+            }
+        } // !_GetLogisticsServiceChargesAsTradeCharges()
+
+
         public List<ServiceCharge> GetLogisticsServiceCharges()
         {
             return this.ServiceCharges;

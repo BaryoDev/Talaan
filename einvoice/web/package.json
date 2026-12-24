@@ -1,0 +1,11 @@
+{
+  "name": "try-it-page",
+  "private": true,
+  "description": "Build tools for the try-it page. Only saxon-js and libxml2-wasm reach the page.",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "libxml2-wasm": "0.7.2",
+    "saxon-js": "2.7.0",
+    "xslt3": "2.7.0"
+  }
+}

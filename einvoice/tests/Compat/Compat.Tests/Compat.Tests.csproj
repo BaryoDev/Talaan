@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <NoWarn>$(NoWarn);MSTEST0001;MSTEST0032</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="MSTest" Version="3.6.3" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <!-- Only downloaded: the API test reads the released assemblies of every target framework. -->
+    <PackageDownload Include="ZUGFeRD-csharp" Version="[18.0.1]" />
+    <PackageDownload Include="ZUGFeRD.PDF-csharp" Version="[18.0.1]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Compat.Old/Compat.Old.csproj" />
+    <ProjectReference Include="../Compat.New/Compat.New.csproj" />
+  </ItemGroup>
+
+  <!-- The API test needs our assemblies for all target frameworks, not only net8.0. -->
+  <Target Name="BuildAllLibraryTargets" BeforeTargets="AssignProjectConfiguration" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="../../../src/Resibo/Resibo.csproj;../../../src/Resibo.Pdf/Resibo.Pdf.csproj" Targets="Build"
+             Properties="Configuration=$(Configuration)" RemoveProperties="TargetFramework" />
+  </Target>
+
+  <Target Name="WritePaths" BeforeTargets="GetAssemblyAttributes">
+    <ItemGroup>
+      <AssemblyMetadata Include="PackageRoot" Value="$(NuGetPackageRoot)" />
+      <AssemblyMetadata Include="EinvoiceRoot" Value="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../..'))" />
+      <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+</Project>

@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: element order and elements that the ZUGFeRD 1.0 schema does not know; see docs/differences-from-zugferd-csharp.md.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -176,12 +177,13 @@ namespace s2industries.ZUGFeRD
                     _Writer.WriteElementString("ram", "TypeCode", document.TypeCode.Value.EnumToString());
                 }
 
+                _Writer.WriteElementString("ram", "ID", document.ID);
+
                 if (document.ReferenceTypeCode.HasValue)
                 {
                     _Writer.WriteElementString("ram", "ReferenceTypeCode", document.ReferenceTypeCode.Value.EnumToString());
                 }
 
-                _Writer.WriteElementString("ram", "ID", document.ID);
                 _Writer.WriteEndElement(); // !ram:AdditionalReferencedDocument
             } // !foreach(document)
 
@@ -237,6 +239,7 @@ namespace s2industries.ZUGFeRD
             _Writer.WriteEndElement(); // !ApplicableSupplyChainTradeDelivery
 
             _Writer.WriteStartElement("ram", "ApplicableSupplyChainTradeSettlement");
+            _Writer.WriteOptionalElementString("ram", "PaymentReference", this._Descriptor.PaymentReference);
             _Writer.WriteElementString("ram", "InvoiceCurrencyCode", this._Descriptor.Currency.EnumToString());
 
             if (_Descriptor.Profile != Profile.Basic)
@@ -247,8 +250,6 @@ namespace s2industries.ZUGFeRD
             {
                 _writeOptionalParty(_Writer, "ram", "PayeeTradeParty", this._Descriptor.Payee);
             }
-
-            _Writer.WriteOptionalElementString("ram", "PaymentReference", this._Descriptor.PaymentReference);
 
             if (!this._Descriptor.AnyCreditorFinancialAccount() && ! this._Descriptor.AnyDebitorFinancialAccount())
             {
@@ -397,7 +398,6 @@ namespace s2industries.ZUGFeRD
                             _writeElementWithAttribute(_Writer, "udt", "DateTimeString", "format", "102", _formatDate(paymentTerms.DueDate.Value));
                             _Writer.WriteEndElement(); // !ram:DueDateDateTime
                         }
-                        _Writer.WriteOptionalElementString("ram", "DirectDebitMandateID", _Descriptor.PaymentMeans?.SEPAMandateReference);
                         if (paymentTerms.PaymentTermsType.HasValue)
                         {
                             if (paymentTerms.PaymentTermsType == PaymentTermsType.Skonto)
@@ -417,12 +417,6 @@ namespace s2industries.ZUGFeRD
                                 _Writer.WriteEndElement(); // !ram:ApplicableTradePaymentPenaltyTerms
                             }
                         }
-                        _Writer.WriteEndElement();
-                    }
-                    if (this._Descriptor.GetTradePaymentTerms().Count == 0 && !string.IsNullOrWhiteSpace(_Descriptor.PaymentMeans?.SEPAMandateReference))
-                    {
-                        _Writer.WriteStartElement("ram", "SpecifiedTradePaymentTerms");
-                        _Writer.WriteOptionalElementString("ram", "DirectDebitMandateID", _Descriptor.PaymentMeans?.SEPAMandateReference);
                         _Writer.WriteEndElement();
                     }
                     break;
@@ -554,7 +548,10 @@ namespace s2industries.ZUGFeRD
                         _Writer.WriteElementString("udt", "Indicator", tradeAllowanceCharge.ChargeIndicator ? "true" : "false");
                         _Writer.WriteEndElement(); // !ram:ChargeIndicator
 
-                        _writeOptionalAmount(_Writer, "ram", "CalculationPercent", tradeAllowanceCharge.ChargePercentage);
+                        if (tradeAllowanceCharge.ChargePercentage.HasValue)
+                        {
+                            _Writer.WriteElementString("ram", "CalculationPercent", _formatDecimal(tradeAllowanceCharge.ChargePercentage.Value));
+                        }
 
                         if (tradeAllowanceCharge.BasisAmount.HasValue)
                         {
@@ -598,6 +595,18 @@ namespace s2industries.ZUGFeRD
                         _writeOptionalParty(_Writer, "ram", "ShipToTradeParty", tradeLineItem.ShipTo);
                     }
 
+                    if (tradeLineItem.ActualDeliveryDate.HasValue)
+                    {
+                        _Writer.WriteStartElement("ram", "ActualDeliverySupplyChainEvent");
+                        _Writer.WriteStartElement("ram", "OccurrenceDateTime");
+                        _Writer.WriteStartElement("udt", "DateTimeString");
+                        _Writer.WriteAttributeString("format", "102");
+                        _Writer.WriteValue(_formatDate(tradeLineItem.ActualDeliveryDate.Value));
+                        _Writer.WriteEndElement(); // !udt:DateTimeString
+                        _Writer.WriteEndElement(); // !OccurrenceDateTime()
+                        _Writer.WriteEndElement(); // !ActualDeliverySupplyChainEvent
+                    }
+
                     if (tradeLineItem.DeliveryNoteReferencedDocument != null)
                     {
                         _Writer.WriteStartElement("ram", "DeliveryNoteReferencedDocument");
@@ -610,18 +619,6 @@ namespace s2industries.ZUGFeRD
                         _Writer.WriteOptionalElementString("ram", "LineID", tradeLineItem.DeliveryNoteReferencedDocument.LineID);
                         _Writer.WriteOptionalElementString("ram", "ID", tradeLineItem.DeliveryNoteReferencedDocument.ID);
                         _Writer.WriteEndElement(); // !ram:DeliveryNoteReferencedDocument
-                    }
-
-                    if (tradeLineItem.ActualDeliveryDate.HasValue)
-                    {
-                        _Writer.WriteStartElement("ram", "ActualDeliverySupplyChainEvent");
-                        _Writer.WriteStartElement("ram", "OccurrenceDateTime");
-                        _Writer.WriteStartElement("udt", "DateTimeString");
-                        _Writer.WriteAttributeString("format", "102");
-                        _Writer.WriteValue(_formatDate(tradeLineItem.ActualDeliveryDate.Value));
-                        _Writer.WriteEndElement(); // !udt:DateTimeString
-                        _Writer.WriteEndElement(); // !OccurrenceDateTime()
-                        _Writer.WriteEndElement(); // !ActualDeliverySupplyChainEvent
                     }
 
                     _Writer.WriteEndElement(); // !ram:SpecifiedSupplyChainTradeDelivery
@@ -948,7 +945,6 @@ namespace s2industries.ZUGFeRD
             }
 
             _Writer.WriteOptionalElementString("ram", "Name", Party.Name);
-            writer.WriteOptionalElementString("ram", "Description", Party.Description, PROFILE_COMFORT_EXTENDED_XRECHNUNG); // BT-33
             _writeOptionalContact(writer, "ram", "DefinedTradeContact", Contact);
             writer.WriteStartElement("ram", "PostalTradeAddress");
             writer.WriteOptionalElementString("ram", "PostcodeCode", Party.Postcode);

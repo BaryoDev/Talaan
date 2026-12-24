@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Resibo.Ksef</RootNamespace>
+    <IsTrimmable Condition="'$(TargetFramework)' == 'net8.0'">true</IsTrimmable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- The code is Apache-2.0. The FA(3) schema files of the Ministry of Finance are MIT. -->
+    <PackageLicenseExpression>Apache-2.0 AND MIT</PackageLicenseExpression>
+    <Description>Polish e-invoices: reads, writes and checks KSeF FA(3) files offline, with the official schema of the Ministry of Finance. Does not send anything to KSeF.</Description>
+    <PackageTags>einvoice;poland;ksef;fa3;e-faktura;validation</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Resibo/Resibo.csproj" />
+    <ProjectReference Include="../Resibo.Validation/Resibo.Validation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Schemas/**/*.xsd" LogicalName="$([System.String]::new('%(RecursiveDir)%(Filename)%(Extension)').Replace('\', '/'))" />
+    <None Include="Schemas/LICENSE.txt" Pack="true" PackagePath="licenses/FA3-schema-MIT.txt" />
+    <InternalsVisibleTo Include="Resibo.Countries.Tests" />
+  </ItemGroup>
+
+</Project>

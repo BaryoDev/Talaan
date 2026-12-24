@@ -1,0 +1,159 @@
+// Opens the built page in Chromium behind a strict content security policy, runs every sample and
+// compares both columns with the verdict the official Java validator gave when the page was built.
+// Runs twice: as a normal page, and in a sandboxed frame with wrong content types for .wasm.
+// Usage: node --test page.test.mjs     (WITHOUT_RULES=1 skips our column)
+import assert from "node:assert/strict";
+import { execSync } from "node:child_process";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { serve } from "./server.mjs";
+
+const { chromium } = createRequire(`${execSync("npm root -g").toString().trim()}/`)("playwright");
+const dist = fileURLToPath(new URL("../dist/", import.meta.url));
+const read = (file) => JSON.parse(fs.readFileSync(dist + file, "utf8"));
+const samples = read("samples/samples.json"), recorded = read("samples/recorded.json").verdicts;
+const withRules = !process.env.WITHOUT_RULES;
+let browser;
+before(async () => { browser = await chromium.launch(); });
+after(() => browser.close());
+
+async function open(port, options, framed) {
+  const server = await serve(dist, port, options);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const problems = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  await page.goto(`http://127.0.0.1:${port}${framed ? "/frame" : "/"}`);
+  if (framed) await page.waitForFunction(() => frames.length === 1);
+  const frame = framed ? page.frames()[1] : page.mainFrame();
+  await frame.waitForSelector("#samples button");
+  return { page, frame, problems, close: async () => { await page.close(); server.close(); } };
+}
+
+// Waits until both columns show an answer, then reads what a person would see.
+async function answers(frame, about) {
+  await frame.waitForFunction((text) => document.getElementById("about").textContent.includes(text)
+    && document.querySelector("#ours .answer") && document.querySelector("#official .answer"), about, { timeout: 90000 });
+  return frame.evaluate(() => ({
+    ours: document.querySelector("#ours .answer").textContent,
+    official: document.querySelector("#official .answer").textContent,
+    ids: [...document.querySelectorAll(".finding h4")].map((h) => h.firstChild.textContent).sort(),
+    different: document.querySelectorAll(".mark.different").length,
+    summary: document.getElementById("summary").textContent,
+  }));
+}
+const word = (accepted) => accepted ? "Accepted" : "Rejected";
+
+for (const [name, port, options, framed] of [["normal page", 8131, {}, false], ["sandboxed frame, wrong content types", 8132, { wrongTypes: true }, true]]) {
+  test(`every sample gives the recorded verdict: ${name}`, { timeout: 300000 }, async (t) => {
+    const { frame, problems, close } = await open(port, options, framed);
+    for (const sample of samples.filter((s) => withRules || s.kind !== "PDF")) {
+      await t.test(sample.id, async () => {
+        await frame.click(`#samples [data-id="${sample.id}"]`);
+        const seen = await answers(frame, sample.about);
+        assert.equal(seen.official, word(recorded[sample.id].accepted));
+        assert.deepEqual(seen.ids, recorded[sample.id].ids);
+        if (withRules) {
+          assert.equal(seen.ours, word(recorded[sample.id].accepted));
+          assert.equal(seen.different, 0, seen.summary);
+        }
+      });
+    }
+    assert.deepEqual(problems, []);
+    await close();
+  });
+}
+
+test("changing the XML updates both answers, and undo brings them back", { timeout: 120000 }, async () => {
+  const { frame, close } = await open(8133, {}, false);
+  await answers(frame, samples[0].about);
+  await frame.fill("#xml", (await frame.inputValue("#xml")).replace("760.41</ram:DuePayableAmount>", "700.00</ram:DuePayableAmount>"));
+  await frame.waitForFunction(() => document.querySelector("#official .answer").textContent === "Rejected", null, { timeout: 30000 });
+  assert.ok((await answers(frame, "changed by you")).ids.includes("BR-CO-16"));
+  await frame.click("#reset");
+  await frame.waitForFunction(() => document.querySelector("#official .answer").textContent === "Accepted", null, { timeout: 30000 });
+  await close();
+});
+
+test("a dropped file is checked, and its text never becomes markup", { timeout: 120000 }, async () => {
+  const { page, frame, close } = await open(8134, {}, false);
+  await answers(frame, samples[0].about);
+  const xml = fs.readFileSync(`${dist}samples/missing-reference.xml`, "utf8")
+    .replace("<cbc:DocumentCurrencyCode>EUR<", "<cbc:DocumentCurrencyCode>&lt;img src=x onerror=document.title='broken'&gt;<");
+  await frame.evaluate((text) => {
+    const data = new DataTransfer();
+    data.items.add(new File([text], "<b>mine</b>.xml", { type: "text/xml" }));
+    dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+  }, xml);
+  const seen = await answers(frame, "<b>mine</b>.xml");
+  assert.equal(seen.official, "Rejected");
+  assert.equal(await page.title(), "E-invoice checker");
+  assert.equal(await frame.locator("#check img, #check b").count(), 0);
+  await close();
+});
+
+test("the form builds invoices that both checkers accept", { timeout: 120000 }, async () => {
+  const { frame, close } = await open(8135, {}, false);
+  await answers(frame, samples[0].about);
+  for (const format of ["CII", "UBL"]) {
+    await frame.selectOption("#form-format", format);
+    await frame.waitForFunction((root) => document.getElementById("form-xml").textContent.includes(root), format === "CII" ? "CrossIndustryInvoice" : "Invoice-2", { timeout: 30000 });
+    await frame.click("#switch form button[type=submit]");
+    const seen = await answers(frame, "Invoice from the form");
+    assert.equal(seen.official, "Accepted", `${format}: ${seen.ids}`);
+    if (withRules) assert.equal(seen.ours, "Accepted");
+  }
+  await close();
+});
+
+for (const width of [360, 720, 1280]) {
+  test(`nothing sticks out at ${width} px and controls are large enough`, { timeout: 120000 }, async () => {
+    const { page, frame, close } = await open(8140 + width % 100, {}, false);
+    await page.setViewportSize({ width, height: 800 });
+    await frame.click('#samples [data-id="wrong-category"]');
+    await answers(frame, "summary says exempt");
+    assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const small = await frame.evaluate(() => [...document.querySelectorAll("button, select, input:not([type=file]), nav a, .button")]
+      .filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent || e.id));
+    assert.deepEqual(small, []);
+    await close();
+  });
+}
+
+test("answers are saved, read back and can be changed", { timeout: 60000 }, async () => {
+  const server = await serve(dist, 8150);
+  const page = await browser.newPage();
+  // Stands in for the page host's database: one earlier answer is already there.
+  await page.addInitScript(() => {
+    const saved = window.savedAnswers = { "answers/home": { choice: "stay", note: "For now", at: "2026-12-24T00:00:00Z" } }, watchers = {};
+    const tell = (path) => watchers[path]?.({ exists: path in saved, data: () => Object.freeze({ ...saved[path] }) });
+    window.claude = { use: async (name) => name !== "db" ? null : { doc: (path) => ({
+      set: async (value) => { saved[path] = JSON.parse(JSON.stringify(value)); tell(path); },
+      onSnapshot: (watch) => { watchers[path] = watch; setTimeout(() => tell(path)); return () => {}; },
+    }) } };
+  });
+  await page.goto("http://127.0.0.1:8150/");
+  const home = page.locator("fieldset", { has: page.locator("#note-home") });
+  await home.locator('[data-choice="stay"][aria-pressed="true"]').waitFor();
+  assert.equal(await page.inputValue("#note-home"), "For now");
+  await home.locator('[data-choice="own-repository"]').click();
+  await page.fill("#note-home", "Changed my mind");
+  await page.waitForFunction(() => window.savedAnswers["answers/home"].note === "Changed my mind", null, { timeout: 5000 });
+  assert.equal(await page.evaluate(() => window.savedAnswers["answers/home"].choice), "own-repository");
+  await home.getByText("Saved. You can change it any time.").waitFor();
+  await page.close(); server.close();
+});
+
+test("files that are not proper XML get a clear answer from both", { timeout: 60000 }, async () => {
+  const { page, frame, close } = await open(8151, {}, false);
+  await answers(frame, samples[0].about);
+  const entities = '<!DOCTYPE a [<!ENTITY b "bbbbbbbbbb"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;">]><a>&c;</a>';
+  for (const [name, text] of [["text.xml", "hello"], ["empty.xml", ""], ["entities.xml", entities], ["deep.xml", "<a>".repeat(20000) + "</a>".repeat(20000)]]) {
+    await page.setInputFiles("#file", { name, mimeType: "text/xml", buffer: Buffer.from(text) });
+    const seen = await answers(frame, name);
+    assert.deepEqual([seen.ours, seen.official], ["Rejected", "Rejected"], name);
+    assert.equal(seen.summary, "Both reject this file. It is not readable XML.");
+  }
+  await close();
+});

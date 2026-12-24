@@ -16,6 +16,8 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: culture independent dates, unrounded quantities, VAT category of comment lines, file handle closed on errors.
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -35,10 +37,11 @@ namespace s2industries.ZUGFeRD
         {
             if (Validate(descriptor, true))
             {
-                FileStream fs = new FileStream(filename, FileMode.Create, FileAccess.Write);
-                Save(descriptor, fs, format, options);
-                fs.Flush();
-                fs.Close();
+                using (FileStream fs = new FileStream(filename, FileMode.Create, FileAccess.Write))
+                {
+                    Save(descriptor, fs, format, options);
+                    fs.Flush();
+                }
             }
         } // !Save()
 
@@ -96,6 +99,41 @@ namespace s2industries.ZUGFeRD
 
 
         /// <summary>
+        /// Comment lines (AddTradeLineCommentItem()) carry the category "O" (not subject to VAT). EN 16931 forbids this category
+        /// next to others and next to the seller's VAT identifier (BR-O-01, BR-O-02), so a single comment made the invoice invalid.
+        /// A line without amount does not change any tax, thus it gets the category of the tax breakdown.
+        /// </summary>
+        /// <returns>The tax to write, null to write the tax of the line</returns>
+        protected Tax _GetTaxOfCommentLine(InvoiceDescriptor descriptor, TradeLineItem tradeLineItem)
+        {
+            if ((tradeLineItem.TaxCategoryCode != TaxCategoryCodes.O) || (tradeLineItem.BilledQuantity != 0) ||
+                (tradeLineItem.NetUnitPrice != 0) || (tradeLineItem.LineTotalAmount.GetValueOrDefault() != 0) ||
+                !(tradeLineItem.AssociatedDocument?.Notes.Count > 0))
+            {
+                return null;
+            }
+
+            List<Tax> taxes = descriptor.GetApplicableTradeTaxes();
+            return taxes.Any(t => t.CategoryCode == TaxCategoryCodes.O) ? null : taxes.FirstOrDefault();
+        } // !_GetTaxOfCommentLine()
+
+
+        /// <summary>
+        /// Same as _formatDecimal(), but a value that needs more decimals keeps them.
+        /// Rounding a quantity breaks the calculation of the line amount (PEPPOL-EN16931-R120).
+        /// </summary>
+        protected string _formatDecimalKeepingPrecision(decimal value, int minNumDecimals)
+        {
+            if (Math.Round(value, minNumDecimals) == value)
+            {
+                return _formatDecimal(value, minNumDecimals);
+            }
+
+            return value.ToString("0.############################", CultureInfo.InvariantCulture);
+        } // !_formatDecimalKeepingPrecision()
+
+
+        /// <summary>
         /// Determines whether a VAT breakdown (BG-23) may carry a VAT exemption reason text (BT-120) or code (BT-121).
         /// EN 16931 forbids both for the categories listed below.
         /// </summary>
@@ -118,14 +156,14 @@ namespace s2industries.ZUGFeRD
         {
             if (formatAs102)
             {
-                return date.ToString("yyyyMMdd");
+                return date.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
             }
             else
             {
                 if (toUBLDate)
-                    return date.ToString("yyyy-MM-dd");
+                    return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-                return date.ToString("yyyy-MM-ddTHH:mm:ss");
+                return date.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
             }
         } // !_formatDate()
     }

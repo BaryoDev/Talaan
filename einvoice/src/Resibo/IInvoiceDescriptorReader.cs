@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: hardened xml loading (no DTD, no external entities, limits for depth and size), file handles closed on errors.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -40,10 +41,10 @@ namespace s2industries.ZUGFeRD
                 throw new FileNotFoundException();
             }
 
-            Stream fs = new FileStream(filename, FileMode.Open, FileAccess.Read);
-            InvoiceDescriptor retval = Load(fs);
-            fs.Close();
-            return retval;
+            using (Stream fs = new FileStream(filename, FileMode.Open, FileAccess.Read))
+            {
+                return Load(fs);
+            }
         } // !Load()
 
 
@@ -54,11 +55,67 @@ namespace s2industries.ZUGFeRD
                 throw new FileNotFoundException();
             }
 
-            Stream fs = new FileStream(filename, FileMode.Open, FileAccess.Read);
-            bool retval = IsReadableByThisReaderVersion(fs);
-            fs.Close();
-            return retval;
+            using (Stream fs = new FileStream(filename, FileMode.Open, FileAccess.Read))
+            {
+                return IsReadableByThisReaderVersion(fs);
+            }
         } // !IsReadableByThisReaderVersion()
+
+
+        /// <summary>
+        /// Loads the xml document of an invoice. Invoices come from strangers, so the document must not
+        /// reference anything outside of itself and must not be able to exhaust stack or memory.
+        /// </summary>
+        /// <exception cref="XmlException">The xml is broken, contains a DTD or exceeds the limits</exception>
+        protected static XmlDocument _LoadXmlDocument(Stream stream)
+        {
+            if (stream.CanSeek && (stream.Length - stream.Position > MAX_DOCUMENT_BYTES))
+            {
+                throw new XmlException($"The invoice is larger than {MAX_DOCUMENT_BYTES} bytes.");
+            }
+
+            XmlDocument doc = new XmlDocument() { XmlResolver = null };
+            using (LimitedXmlReader reader = new LimitedXmlReader(stream, doc.NameTable))
+            {
+                doc.Load(reader);
+            }
+            return doc;
+        } // !_LoadXmlDocument()
+
+
+        private const long MAX_DOCUMENT_BYTES = 512L * 1024 * 1024;
+
+
+        /// <summary>
+        /// XmlDocument reads with the same settings, except for DTDs and the nesting limit.
+        /// </summary>
+        private sealed class LimitedXmlReader : XmlTextReader
+        {
+            // Real invoices have about 15 levels, plus one for each level of UBL sub lines.
+            private const int MAX_DEPTH = 256;
+
+            public LimitedXmlReader(Stream stream, XmlNameTable nameTable) : base(stream, nameTable)
+            {
+                this.DtdProcessing = DtdProcessing.Prohibit;
+                this.XmlResolver = null;
+                this.WhitespaceHandling = WhitespaceHandling.Significant;
+            }
+
+            public override bool Read()
+            {
+                bool retval = base.Read();
+                if (this.Depth > MAX_DEPTH)
+                {
+                    throw new XmlException($"The invoice has more than {MAX_DEPTH} nested xml elements.");
+                }
+                return retval;
+            }
+
+            // The stream belongs to the caller.
+            public override void Close()
+            {
+            }
+        } // !LimitedXmlReader
 
 
         /*

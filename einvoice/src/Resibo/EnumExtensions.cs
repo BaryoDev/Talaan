@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: numeric codes are not mistaken for the position of an enum member.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -99,12 +100,14 @@ namespace s2industries.ZUGFeRD
                 return null;
             }
 
+            bool hasMapping = false;
             // find out if we have custom mapping
             foreach (var field in typeof(T).GetFields())
             {
                 var attribute = field.GetCustomAttribute<EnumStringValueAttribute>();
                 if (attribute != null)
                 {
+                    hasMapping = true;
                     if (attribute.Value.Equals(value, StringComparison.OrdinalIgnoreCase) ||
                         attribute.LegacyValues.Any(v => v.Equals(value, StringComparison.OrdinalIgnoreCase)))
                     {
@@ -116,6 +119,12 @@ namespace s2industries.ZUGFeRD
             // use default behavior if we have no custom mapping
             if (Enum.TryParse(value, true, out T result))
             {
+                // "5" is not the sixth member of the list if the members have codes of their own
+                if (hasMapping && Enum.IsDefined(typeof(T), result) && !String.Equals(result.ToString(), value.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
                 return result;
             }
             else

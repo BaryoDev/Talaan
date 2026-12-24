@@ -1,0 +1,41 @@
+[
+ {
+  "id": "package-name",
+  "title": "What should the package be called?",
+  "why": "{{NAME}} was my working name, but two invoicing products already use it. The three names below are free on NuGet, and a light web search found no clash. Nobody has done a trademark search.",
+  "choices": [
+   { "id": "katibay", "label": "Katibay", "detail": "Filipino for proof or evidence.", "recommended": true },
+   { "id": "kalatas", "label": "Kalatas", "detail": "Filipino for a letter or message." },
+   { "id": "other", "label": "Another name", "detail": "Write it in the note." }
+  ]
+ },
+ {
+  "id": "home",
+  "title": "Where should the code live?",
+  "why": "It is in its own folder on a branch of the Talaan repository now. Nothing in it depends on Talaan, so it can move in one step.",
+  "choices": [
+   { "id": "own-repository", "label": "Its own repository", "detail": "Talaan keeps its one promise, and people find the invoice library more easily.", "recommended": true },
+   { "id": "stay", "label": "Stay in Talaan" }
+  ]
+ },
+ {
+  "id": "nuget",
+  "title": "Who puts it on nuget.org?",
+  "why": "Only you can release, because it needs your nuget.org account. Nothing gets released until you do this.",
+  "choices": [
+   { "id": "automatic", "label": "GitHub does it when I make a release", "detail": "Same trusted publishing setup that Talaan already uses.", "recommended": true },
+   { "id": "by-hand", "label": "I upload the packages myself" },
+   { "id": "later", "label": "Not yet" }
+  ]
+ },
+ {
+  "id": "yearly-updates",
+  "title": "Are you okay with looking after rule updates?",
+  "why": "The official rules change about twice a year. Old rules would slowly give wrong answers. The rules are data files here, so an update is mostly a file swap and a test run.",
+  "choices": [
+   { "id": "pull-request", "label": "Yes, with help", "detail": "A scheduled check opens a pull request. You read the test result and merge.", "recommended": true },
+   { "id": "on-request", "label": "Yes, but only when I ask for it" },
+   { "id": "no", "label": "No", "detail": "Then the README will say which date the rules stop at." }
+  ]
+ }
+]

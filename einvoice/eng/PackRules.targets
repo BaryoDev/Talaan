@@ -1,0 +1,53 @@
+<Project>
+  <!--
+    Packs the folder rules/ of a rules project into one embedded zip named rules.zip. The files go
+    in unmodified, sorted and with a fixed date, so the same input gives the same assembly.
+  -->
+  <UsingTask TaskName="PackRules" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Folder ParameterType="System.String" Required="true" />
+      <Output ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var root = Path.GetFullPath(Folder);
+        var files = Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+            .Select(f => f.Substring(root.Length).TrimStart('/', '\\').Replace('\\', '/'))
+            .OrderBy(f => f, StringComparer.Ordinal);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(Output)));
+        using (var stream = File.Create(Output))
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+            foreach (var file in files)
+            {
+                var entry = zip.CreateEntry(file, CompressionLevel.Optimal);
+                entry.LastWriteTime = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                using (var source = File.OpenRead(Path.Combine(root, file)))
+                using (var target = entry.Open())
+                    source.CopyTo(target);
+            }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <ItemGroup>
+    <RuleFile Include="$(MSBuildProjectDirectory)/rules/**/*" />
+    <None Include="@(RuleFile)" Visible="false" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <RulesZip>$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)rules.zip</RulesZip>
+  </PropertyGroup>
+
+  <Target Name="PackRulesZip" BeforeTargets="DispatchToInnerBuilds;PrepareForBuild" Inputs="@(RuleFile);$(MSBuildThisFileFullPath)" Outputs="$(RulesZip)">
+    <PackRules Folder="$(MSBuildProjectDirectory)/rules" Output="$(RulesZip)" />
+  </Target>
+
+  <Target Name="EmbedRulesZip" DependsOnTargets="PackRulesZip" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <EmbeddedResource Include="$(RulesZip)" LogicalName="rules.zip" />
+    </ItemGroup>
+  </Target>
+</Project>

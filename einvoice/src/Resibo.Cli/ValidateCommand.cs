@@ -1,0 +1,95 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using Resibo.Validation;
+
+namespace Resibo.Cli;
+
+internal static class ValidateCommand
+{
+    public static int Run(Arguments args)
+    {
+        var batch = args.Option("--batch");
+        var output = args.Option("--out");
+        var ruleSet = args.Option("--ruleset");
+        var rules = args.Option("--rules");
+        var threads = args.Option("--threads") is { } t
+            ? int.TryParse(t, out var n) && n > 0 ? n : throw new CommandException("--threads needs a number above 0.")
+            : Environment.ProcessorCount;
+        var german = args.Flag("--german");
+        var files = args.Rest();
+
+        if (batch is not null)
+        {
+            if (files.Count > 0) throw new CommandException("Give either --batch or file names, not both.");
+            return Batch(RuleSets.Create(ruleSet, rules), batch, output ?? throw new CommandException("--batch needs --out <file>."), threads);
+        }
+        if (files.Count == 0) throw new CommandException("Name at least one file to check.");
+
+        var checker = RuleSets.Create(ruleSet, rules);
+        var allValid = true;
+        foreach (var file in files) allValid &= Report.Print(file, Check(checker, file), german);
+        return allValid ? 0 : 1;
+    }
+
+    /// <summary>Never throws for a bad input file: the reason ends up in the result.</summary>
+    private static (CheckResult? Result, string? Error) Check(InvoiceChecker checker, string file)
+    {
+        try
+        {
+            using var stream = new MemoryStream(InvoiceFile.Read(file), false);
+            return (checker.Check(stream), null);
+        }
+        catch (Exception e)
+        {
+            return (null, e is IOException or InvalidDataException or UnauthorizedAccessException ? e.Message : e.GetType().Name + ": " + e.Message);
+        }
+    }
+
+    private static int Batch(InvoiceChecker checker, string list, string output, int threads)
+    {
+        var files = File.ReadAllLines(list).Where(l => l.Length > 0).ToArray();
+        var allValid = true;
+        using var writer = new StreamWriter(output, false, new UTF8Encoding(false));
+        // In slices, so results stay in input order and memory stays small for long lists.
+        foreach (var slice in files.Chunk(Math.Max(64, threads * 16)))
+        {
+            var lines = new string[slice.Length];
+            Parallel.For(0, slice.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, i =>
+            {
+                var (result, error) = Check(checker, slice[i]);
+                if (result?.IsValid != true) Volatile.Write(ref allValid, false);
+                lines[i] = ToJson(slice[i], result, error);
+            });
+            foreach (var line in lines) writer.WriteLine(line);
+        }
+        return allValid ? 0 : 1;
+    }
+
+    private static string ToJson(string file, CheckResult? result, string? error)
+    {
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            json.WriteStartObject();
+            json.WriteString("file", file);
+            json.WriteBoolean("valid", result?.IsValid ?? false);
+            json.WriteString("scenario", result?.Scenario);
+            json.WriteBoolean("schemaValid", result?.SchemaValid ?? false);
+            json.WriteStartArray("findings");
+            foreach (var f in result?.Findings ?? Array.Empty<Finding>())
+            {
+                json.WriteStartObject();
+                json.WriteString("id", f.RuleId);
+                json.WriteString("severity", f.Severity.ToString().ToLowerInvariant());
+                json.WriteString("location", f.Location);
+                json.WriteString("message", f.Message);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+            json.WriteString("error", error ?? result?.Error);
+            json.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+    }
+}

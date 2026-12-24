@@ -1,0 +1,61 @@
+{
+ "validator": "KoSIT Validator 1.6.3",
+ "date": "2026-12-24",
+ "verdicts": {
+  "valid-cii": {
+   "accepted": true,
+   "formatValid": true,
+   "ids": []
+  },
+  "valid-ubl": {
+   "accepted": true,
+   "formatValid": true,
+   "ids": []
+  },
+  "missing-reference": {
+   "accepted": false,
+   "formatValid": true,
+   "ids": [
+    "BR-DE-15"
+   ]
+  },
+  "wrong-vat-sum": {
+   "accepted": false,
+   "formatValid": true,
+   "ids": [
+    "BR-CO-14",
+    "BR-CO-15"
+   ]
+  },
+  "wrong-category": {
+   "accepted": false,
+   "formatValid": true,
+   "ids": [
+    "BR-E-01",
+    "BR-E-08",
+    "BR-E-09",
+    "BR-E-10"
+   ]
+  },
+  "rounding": {
+   "accepted": true,
+   "formatValid": true,
+   "ids": []
+  },
+  "credit-note": {
+   "accepted": true,
+   "formatValid": true,
+   "ids": []
+  },
+  "format-error": {
+   "accepted": false,
+   "formatValid": false,
+   "ids": []
+  },
+  "factur-x": {
+   "accepted": true,
+   "formatValid": true,
+   "ids": []
+  }
+ }
+}

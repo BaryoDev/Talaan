@@ -1,0 +1,11 @@
+[
+ { "id": "valid-cii", "file": "valid-cii.xml", "title": "Correct invoice", "kind": "CII", "about": "Two lines, 19% VAT, sent to a city office." },
+ { "id": "valid-ubl", "file": "valid-ubl.xml", "title": "Correct invoice", "kind": "UBL", "about": "The same kind of invoice in the other XML format." },
+ { "id": "missing-reference", "file": "missing-reference.xml", "title": "Buyer reference missing", "kind": "UBL", "about": "German public offices need it, often as a Leitweg-ID." },
+ { "id": "wrong-vat-sum", "file": "wrong-vat-sum.xml", "title": "Wrong VAT total", "kind": "CII", "about": "The total says 131.41. The breakdown says 121.41." },
+ { "id": "wrong-category", "file": "wrong-category.xml", "title": "Wrong tax category", "kind": "CII", "about": "The lines are taxed at 19%, but the summary says exempt." },
+ { "id": "rounding", "file": "rounding.xml", "title": "Rounding on the edge", "kind": "UBL", "about": "19% of 101.50 is 19.285, right between two cents." },
+ { "id": "credit-note", "file": "credit-note.xml", "title": "Credit note", "kind": "UBL", "about": "One lamp came back." },
+ { "id": "format-error", "file": "format-error.xml", "title": "Format error", "kind": "CII", "about": "One element has a name the format does not know." },
+ { "id": "factur-x", "file": "factur-x.json", "title": "Factur-X", "kind": "PDF", "about": "A PDF with the invoice XML inside. Our library made it." }
+]

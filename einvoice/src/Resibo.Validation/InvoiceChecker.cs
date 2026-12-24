@@ -1,0 +1,82 @@
+using System.Text;
+using Resibo.Validation.Pipeline;
+
+namespace Resibo.Validation;
+
+/// <summary>
+/// Checks invoices against one or more rule sets. Create one and keep it: loading the rules takes
+/// far longer than a check. All members can be called from several threads at once.
+/// </summary>
+public sealed class InvoiceChecker
+{
+    private readonly RuleSet[] _ruleSets;
+
+    /// <summary>
+    /// Creates a checker. For each document the first scenario that matches decides, going
+    /// through the rule sets in the given order.
+    /// </summary>
+    public InvoiceChecker(params RuleSet[] ruleSets)
+    {
+        if (ruleSets is null) throw new ArgumentNullException(nameof(ruleSets));
+        if (ruleSets.Length == 0) throw new ArgumentException("At least one rule set is needed.", nameof(ruleSets));
+        _ruleSets = (RuleSet[])ruleSets.Clone();
+    }
+
+    /// <summary>Checks an XML invoice. The stream is read to its end and not closed.</summary>
+    public CheckResult Check(Stream xml)
+    {
+        if (xml is null) throw new ArgumentNullException(nameof(xml));
+        return Check(() => InvoiceDocument.Read(xml));
+    }
+
+    /// <summary>Checks an XML invoice given as text. An encoding named in the XML is ignored.</summary>
+    public CheckResult Check(string xml)
+    {
+        if (xml is null) throw new ArgumentNullException(nameof(xml));
+        return Check(() => InvoiceDocument.FromText(xml));
+    }
+
+    private CheckResult Check(Func<InvoiceDocument> read)
+    {
+        InvoiceDocument document;
+        try
+        {
+            document = read();
+        }
+        catch (UnreadableDocumentException e)
+        {
+            return new CheckResult
+            {
+                Error = "The file is not a readable XML document.",
+                Findings = new[]
+                {
+                    new Finding("XML", Severity.Fatal, e.Message, null, "XML", e.Line) { IsFormatError = true },
+                },
+            };
+        }
+
+        foreach (var ruleSet in _ruleSets)
+            foreach (var scenario in ruleSet.Scenarios)
+                if (scenario.Matches(document))
+                    return ScenarioRunner.Run(scenario, document, advisory: false);
+
+        var name = document.ProfileId is { Length: > 0 } id ? $"profile '{Describe(id)}'" : $"root element '{document.RootName}' and no profile id";
+        var error = new StringBuilder("No scenario of the loaded rule sets covers a document with ").Append(name).Append('.');
+        var general = _ruleSets.SelectMany(r => r.Scenarios).FirstOrDefault(s => s.IsGeneral && s.RootName == document.RootName);
+        if (general is null) return new CheckResult { Error = error.ToString(), ProfileId = document.ProfileId };
+
+        error.Append(" The findings come from the general EN 16931 rules, are for information only and are not a verdict on this profile.");
+        var result = ScenarioRunner.Run(general, document, advisory: true);
+        result.IsValid = false;
+        result.Scenario = null;
+        result.Error = result.Error is null ? error.ToString() : error.Append(' ').Append(result.Error).ToString();
+        return result;
+    }
+
+    private static string Describe(string profileId)
+    {
+        var known = KnownProfiles.NameOf(profileId);
+        var id = profileId.Length > 200 ? profileId.Substring(0, 200) + "..." : profileId;
+        return known is null ? id : known + " (" + id + ")";
+    }
+}

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Resibo.Validation</RootNamespace>
+    <IsTrimmable Condition="'$(TargetFramework)' == 'net8.0'">true</IsTrimmable>
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>Runs the official e-invoice rule files (XML Schema and Schematron) on an invoice, without Java. Contains no rule files; add a rules package such as Resibo.Rules.Germany.</Description>
+    <PackageTags>einvoice;xrechnung;zugferd;factur-x;en16931;validation;schematron</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Resibo.Validation.Tests" />
+    <InternalsVisibleTo Include="Resibo.Engine.Tests" />
+    <InternalsVisibleTo Include="Resibo.Cli" />
+    <InternalsVisibleTo Include="Resibo.Differential" />
+    <InternalsVisibleTo Include="Resibo.Rules.EN16931" />
+    <InternalsVisibleTo Include="Resibo.Rules.Germany" />
+    <InternalsVisibleTo Include="Resibo.Rules.Poland" />
+    <InternalsVisibleTo Include="Resibo.Rules.France" />
+    <InternalsVisibleTo Include="Resibo.Rules.Belgium" />
+    <InternalsVisibleTo Include="Resibo.Countries.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>E-invoice checker</title>
+<meta name="claude:search" content="A page to try a free .NET e-invoice library. Open or paste an invoice (XRechnung, ZUGFeRD, Factur-X, CII or UBL) and compare the library's answer with the official German rules, side by side. It has sample invoices, an XML editor, a small invoice form, a progress report and four questions for the project owner. The invoice stays in the browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text&display=swap">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header class="top">
+  <h1>Check an e-invoice</h1>
+  <p class="lead">Pick a sample or open your own file. You get two answers: from {{NAME}}, our library, and from the official German rules. Your invoice stays in this browser. It is not sent anywhere.</p>
+  <nav aria-label="On this page">
+    <a href="#check">Check</a>
+    <a href="#switch">Switch from ZUGFeRD-csharp</a>
+    <a href="#progress">Progress</a>
+    <a href="#questions">What I need from you</a>
+  </nav>
+</header>
+
+<main>
+  <section id="check" aria-label="Check an invoice">
+    <div class="picker">
+      <div id="samples" class="samples" role="group" aria-label="Sample invoices"></div>
+      <div class="open">
+        <label class="button" for="file">Open a file</label>
+        <input id="file" type="file" accept=".xml,.pdf,application/xml,text/xml,application/pdf">
+        <span class="quiet">or drop it anywhere on this page. XML or PDF.</span>
+      </div>
+    </div>
+
+    <div class="bench">
+      <div class="results">
+        <p id="about" class="about">Loading the first sample.</p>
+        <p id="summary" class="summary" aria-live="polite">Loading the two checkers.</p>
+        <div class="columns">
+          <section class="verdict" id="ours" aria-labelledby="ours-title">
+            <h2 id="ours-title">{{NAME}}</h2><div class="body"></div>
+          </section>
+          <section class="verdict" id="official" aria-labelledby="official-title">
+            <h2 id="official-title">Official rules</h2><div class="body"></div>
+          </section>
+        </div>
+        <p id="recorded" class="recorded" hidden></p>
+        <div id="findings"></div>
+        <details id="checked">
+          <summary>What was checked, and what was not</summary>
+          <div id="checked-body"></div>
+        </details>
+      </div>
+
+      <div class="editor">
+        <div class="bar">
+          <label for="xml">Invoice XML</label>
+          <button id="reset" type="button" class="plain" hidden>Undo my changes</button>
+          <button id="copy-xml" type="button" class="plain">Copy</button>
+        </div>
+        <textarea id="xml" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="xml-help"></textarea>
+        <p id="xml-help" class="quiet">Change or paste anything. Both answers update after you stop typing.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="switch">
+    <h2>Switch from ZUGFeRD-csharp</h2>
+    <div id="switch-body"></div>
+  </section>
+
+  <section id="progress">
+    <h2>Progress</h2>
+    <div id="progress-body"><p class="quiet">Loading.</p></div>
+  </section>
+
+  <section id="questions">
+    <h2>What I need from you</h2>
+    <div id="questions-body"><p class="quiet">Loading.</p></div>
+  </section>
+</main>
+
+<footer>
+  <p>This page says which rules were checked and what they found. It does not give tax or law advice.</p>
+  <p><a href="licences.txt">Licences of the parts this page uses</a></p>
+</footer>
+
+<script src="dom.js"></script>
+<script src="compare.js"></script>
+<script src="engines.js"></script>
+<script src="checker.js"></script>
+<script src="switch.js"></script>
+<script src="progress.js"></script>
+<script src="questions.js"></script>
+</body>
+</html>

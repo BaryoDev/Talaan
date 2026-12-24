@@ -1,0 +1,132 @@
+using System.Text;
+
+namespace Compat.Tests;
+
+using Output = KeyValuePair<string, byte[]>;
+
+/// <summary>
+/// Runs the released package and our port side by side and compares every output byte for byte.
+/// Where the bytes differ, the documented differences are applied to the released document, and nothing else may be left.
+/// </summary>
+[TestClass]
+public class EquivalenceTests
+{
+    private static string TestData => Path.Combine(Paths.Root, "tests", "Resibo.Tests", "testdata");
+
+    [TestMethod]
+    public void Scenarios()
+    {
+        Compare("scenarios", Old.Runner.FromScenarios(), New.Runner.FromScenarios(), 1000);
+    }
+
+    [TestMethod]
+    public void Files()
+    {
+        string[] files = Directory.GetFiles(TestData, "*.xml", SearchOption.AllDirectories)
+            .Concat(Directory.GetFiles(Path.Combine(Paths.Root, "tests", "Resibo.Pdf.Tests"), "*.pdf"))
+            .OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        Compare("files", Old.Runner.FromFiles(files), New.Runner.FromFiles(files), 500);
+    }
+
+    [TestMethod]
+    public void Helpers()
+    {
+        Compare("helpers", Old.Runner.FromHelpers(), New.Runner.FromHelpers(), 50);
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void RandomInvoices(int block)
+    {
+        const int perBlock = 125;
+        Compare("random " + block, Old.Runner.FromRandom(block * perBlock, perBlock), New.Runner.FromRandom(block * perBlock, perBlock), 4000);
+    }
+
+    [TestMethod]
+    public void InvoicesInsidePdf()
+    {
+        string source = Path.Combine(Paths.Root, "tests", "Resibo.Pdf.Tests", "dummy.pdf");
+        Compare("pdf", Old.Runner.FromPdf(source), New.Runner.FromPdf(source), 60);
+    }
+
+    private static void Compare(string name, IEnumerable<Output> before, IEnumerable<Output> after, int atLeast)
+    {
+        int total = 0, errors = 0, documents = 0, identical = 0, documented = 0, different = 0;
+        byte[] lastDocument = null;
+        StringBuilder report = new StringBuilder();
+        using IEnumerator<Output> right = after.GetEnumerator();
+        foreach (Output left in before)
+        {
+            Assert.IsTrue(right.MoveNext(), "Fewer outputs than the released package, first missing: " + left.Key);
+            Assert.AreEqual(left.Key, right.Current.Key);
+            total++;
+            string oldText = Encoding.UTF8.GetString(left.Value);
+            errors += oldText.StartsWith("EXCEPTION", StringComparison.Ordinal) ? 1 : 0;
+            documents += IsDocument(oldText) ? 1 : 0;
+            byte[] ours = right.Current.Value;
+            if (left.Key.EndsWith("|read", StringComparison.Ordinal))
+            {
+                // Both readers get the released document, so that a difference comes from the reader.
+                ours = New.Runner.Read(lastDocument);
+            }
+            else
+            {
+                lastDocument = left.Value;
+            }
+
+            if (left.Value.AsSpan().SequenceEqual(ours))
+            {
+                identical++;
+                continue;
+            }
+            string newText = Encoding.UTF8.GetString(ours);
+            string first;
+            if (IsDocument(oldText) && IsDocument(newText))
+            {
+                (string before, string after) pair = KnownDifferences.Apply(left.Key, oldText, newText);
+                first = pair.before == pair.after ? null : FirstDifference(pair.before, pair.after);
+            }
+            else
+            {
+                first = KnownDifferences.IsKnown(left.Key, oldText, newText) ? null : FirstDifference(oldText, newText);
+            }
+            if (first == null)
+            {
+                documented++;
+            }
+            else if (++different <= 20)
+            {
+                report.Append(left.Key).Append('\n').Append(first);
+            }
+        }
+        Assert.IsFalse(right.MoveNext(), "More outputs than the released package.");
+        Console.WriteLine(name + ": " + total + " outputs (" + documents + " documents, " + errors + " exceptions), "
+            + identical + " identical, " + documented + " with documented differences, " + different + " different");
+        Console.WriteLine(string.Join("\n", KnownDifferences.Used.Select(u => u.Value + "  " + u.Key)));
+        Assert.AreEqual(0, different, report.ToString());
+        Assert.IsTrue(total >= atLeast, "Only " + total + " outputs compared.");
+        Assert.IsTrue(errors < total, "Nothing but exceptions compared.");
+    }
+
+    private static bool IsDocument(string text)
+    {
+        return text.TrimStart('\uFEFF').StartsWith("<", StringComparison.Ordinal);
+    }
+
+    private static string FirstDifference(string before, string after)
+    {
+        string[] left = before.Split('\n'), right = after.Split('\n');
+        for (int i = 0; i < Math.Max(left.Length, right.Length); i++)
+        {
+            string l = i < left.Length ? left[i] : "(end)", r = i < right.Length ? right[i] : "(end)";
+            if (l != r)
+            {
+                return "  line " + (i + 1) + "\n  released: " + l + "\n  ours:     " + r + "\n";
+            }
+        }
+        return "  same text, different bytes\n";
+    }
+}

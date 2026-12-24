@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <DefineConstants>$(DefineConstants);OLD</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The last release. OLD switches the namespace of the shared files. -->
+    <PackageReference Include="ZUGFeRD-csharp" Version="18.0.1" />
+    <PackageReference Include="ZUGFeRD.PDF-csharp" Version="18.0.1" />
+  </ItemGroup>
+
+</Project>
