@@ -15,7 +15,7 @@ namespace Compat.New;
 public static class RandomInvoice
 {
     /// <summary>
-    /// The codes of the released package. Resibo has more, and both sides need the same invoices.
+    /// The codes of the released package. EveryInvoice has more, and both sides need the same invoices.
     /// "Unknown" is left out: it cannot be saved any more (R12).
     /// </summary>
     public static HashSet<string> Codes = new HashSet<string>(typeof(InvoiceDescriptor).Assembly.GetExportedTypes().Where(t => t.IsEnum)

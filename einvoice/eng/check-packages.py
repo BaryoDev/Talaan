@@ -7,31 +7,31 @@ import sys
 import zipfile
 
 LICENCES = {
-    "Resibo.Rules.EN16931": "EUPL-1.2",
-    "Resibo.Rules.Poland": "Apache-2.0 AND MIT",
-    "Resibo.Cli": "Apache-2.0 AND EUPL-1.2 AND MIT",
+    "EveryInvoice.Rules.EN16931": "EUPL-1.2",
+    "EveryInvoice.Rules.Poland": "Apache-2.0 AND MIT",
+    "EveryInvoice.Cli": "Apache-2.0 AND EUPL-1.2 AND MIT",
 }
 REQUIRED = {
-    "Resibo": ["LICENSE.txt", "NOTICE"],
-    "Resibo.Pdf": ["LICENSE.txt", "NOTICE"],
-    "Resibo.Rules.EN16931": ["LICENSE.txt", "NOTICE.txt"],
-    "Resibo.Rules.Germany": ["LICENSE.txt", "NOTICE.txt"],
-    "Resibo.Rules.FacturX": ["LICENSE.txt", "NOTICE.txt"],
-    "Resibo.Rules.Poland": ["licenses/FA3-schema-MIT.txt"],
-    "Resibo.Cli": ["licenses/Resibo/NOTICE", "licenses/Resibo.Rules.EN16931/LICENSE.txt", "licenses/Resibo.Rules.EN16931/NOTICE.txt",
-                   "licenses/Resibo.Rules.Germany/LICENSE.txt", "licenses/Resibo.Rules.Germany/NOTICE.txt",
-                   "licenses/Resibo.Rules.FacturX/LICENSE.txt", "licenses/Resibo.Rules.FacturX/NOTICE.txt",
-                   "licenses/Resibo.Rules.Poland/FA3-schema-MIT.txt"],
+    "EveryInvoice": ["LICENSE.txt", "NOTICE"],
+    "EveryInvoice.Pdf": ["LICENSE.txt", "NOTICE"],
+    "EveryInvoice.Rules.EN16931": ["LICENSE.txt", "NOTICE.txt"],
+    "EveryInvoice.Rules.Germany": ["LICENSE.txt", "NOTICE.txt"],
+    "EveryInvoice.Rules.FacturX": ["LICENSE.txt", "NOTICE.txt"],
+    "EveryInvoice.Rules.Poland": ["licenses/FA3-schema-MIT.txt"],
+    "EveryInvoice.Cli": ["licenses/EveryInvoice/NOTICE", "licenses/EveryInvoice.Rules.EN16931/LICENSE.txt", "licenses/EveryInvoice.Rules.EN16931/NOTICE.txt",
+                   "licenses/EveryInvoice.Rules.Germany/LICENSE.txt", "licenses/EveryInvoice.Rules.Germany/NOTICE.txt",
+                   "licenses/EveryInvoice.Rules.FacturX/LICENSE.txt", "licenses/EveryInvoice.Rules.FacturX/NOTICE.txt",
+                   "licenses/EveryInvoice.Rules.Poland/FA3-schema-MIT.txt"],
 }
 # Everything a package may contain. Test data, sample invoices, PDF files and rule files outside an assembly are not in here.
-ALLOWED = re.compile(r"(lib/[\w.]+/Resibo[\w.]*\.(dll|xml)|tools/net8\.0/any/(\w[\w.-]*\.(dll|deps\.json|runtimeconfig\.json)|Resibo[\w.]*\.(pdb|xml)|DotnetToolSettings\.xml)"
-                     r"|tools/net8\.0/any/runtimes/.+\.dll|README\.md|LICENSE\.txt|NOTICE(\.txt)?|licenses/[\w./-]+|Resibo[\w.]*\.nuspec"
+ALLOWED = re.compile(r"(lib/[\w.]+/EveryInvoice[\w.]*\.(dll|xml)|tools/net8\.0/any/(\w[\w.-]*\.(dll|deps\.json|runtimeconfig\.json)|EveryInvoice[\w.]*\.(pdb|xml)|DotnetToolSettings\.xml)"
+                     r"|tools/net8\.0/any/runtimes/.+\.dll|README\.md|LICENSE\.txt|NOTICE(\.txt)?|licenses/[\w./-]+|EveryInvoice[\w.]*\.nuspec"
                      r"|_rels/\.rels|\[Content_Types\]\.xml|package/services/.+)")
 # Rule files that may be redistributed, by their paths in the zip inside the assembly.
 RULE_FOLDERS = {
-    "Resibo.Rules.EN16931.dll": re.compile(r"(\d+(\.\d+)+|schemas)/"),
-    "Resibo.Rules.Germany.dll": re.compile(r"\d{4}-\d\d-\d\d/"),
-    "Resibo.Rules.FacturX.dll": re.compile(r"(2\.5\.2_1\.09\.2|2\.6_1\.10\.0)/(xsd/\w+|schematron)/FACTUR-X_[\w-]+\.(xsd|sch|xml)"),
+    "EveryInvoice.Rules.EN16931.dll": re.compile(r"(\d+(\.\d+)+|schemas)/"),
+    "EveryInvoice.Rules.Germany.dll": re.compile(r"\d{4}-\d\d-\d\d/"),
+    "EveryInvoice.Rules.FacturX.dll": re.compile(r"(2\.5\.2_1\.09\.2|2\.6_1\.10\.0)/(xsd/\w+|schematron)/FACTUR-X_[\w-]+\.(xsd|sch|xml)"),
 }
 RESTRICTED = re.compile(r"(PEPPOL-EN16931-(UBL|CII)\.sch|CEN-EN16931-(UBL|CII)\.sch|BR-FR-Flux2-Schematron-\w+\.sch|Factur-X_\w+\.(sch|xsd)|EXTENDED-CTC-FR-\w+\.sch)")
 SCHEMATRON = "http://purl.oclc.org/dsdl/schematron"
@@ -70,7 +70,7 @@ def check(project, path, problems):
             problem("no description")
         for name in names:
             file = name.rsplit("/", 1)[-1]
-            if not (file.startswith("Resibo") and file.endswith(".dll")):
+            if not (file.startswith("EveryInvoice") and file.endswith(".dll")):
                 continue
             assembly = package.read(name)
             rules = rule_files(assembly)
@@ -85,7 +85,7 @@ def check(project, path, problems):
             # A schema or rule file that was embedded as it is, not in the zip.
             if re.search(rb"<(\w+:)?schema[^>]*" + SCHEMATRON.encode(), assembly):
                 problem(f"{file} holds a Schematron file outside the zip")
-            if file.startswith(("Resibo.Rules.France", "Resibo.Rules.Belgium")) and len(assembly) > 100_000:
+            if file.startswith(("EveryInvoice.Rules.France", "EveryInvoice.Rules.Belgium")) and len(assembly) > 100_000:
                 problem(f"{file} has {len(assembly)} bytes, too many for a package without rule files")
 
 

@@ -1,6 +1,6 @@
 using System.Xml;
 
-namespace Resibo.Differential;
+namespace EveryInvoice.Differential;
 
 internal static class Corpus
 {

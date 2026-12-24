@@ -4,9 +4,9 @@
 # Usage: suite.sh <out dir> [mutants per syntax=0] [seed=1] [only rule files matching this]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-lab=${RESIBO_LAB:-/home/user/einvoice-lab}
+lab=${EVERYINVOICE_LAB:-/home/user/einvoice-lab}
 out=$1 mutants=${2:-0} seed=${3:-1} only=${4:-.}
-run() { dotnet "$here/bin/Release/net8.0/Resibo.Differential.dll" "$@"; }
+run() { dotnet "$here/bin/Release/net8.0/EveryInvoice.Differential.dll" "$@"; }
 dotnet build "$here" -c Release -v q -nologo >&2
 if [ ! -d "$out/open" ]; then run collect "$out/open" "$lab"/open/{en16931,xrechnung,peppol,fr,be,facturx} >&2; fi
 for kind in ubl cii; do

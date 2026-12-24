@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json;
 #if HAS_RULES
-using Resibo.Validation;
-using Resibo.Rules;
+using EveryInvoice.Validation;
+using EveryInvoice.Rules;
 #endif
 
 /// <summary>The library's checker, or an honest "not built yet" in a build made with WITHOUT_RULES=1.</summary>

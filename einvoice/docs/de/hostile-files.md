@@ -2,7 +2,7 @@
 
 [English](../en/hostile-files.md) | [Alle Anleitungen](../../README.de.md#anleitungen)
 
-Eine Rechnungsdatei kann jeder schicken. Resibo behandelt deshalb jede Datei so, als stamme sie von einem Angreifer.
+Eine Rechnungsdatei kann jeder schicken. EveryInvoice behandelt deshalb jede Datei so, als stamme sie von einem Angreifer.
 
 ## Was die Bibliothek tut
 

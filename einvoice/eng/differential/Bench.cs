@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using Resibo.Validation.Schematron;
-using Resibo.Validation.Xdm;
+using EveryInvoice.Validation.Schematron;
+using EveryInvoice.Validation.Xdm;
 
-namespace Resibo.Differential;
+namespace EveryInvoice.Differential;
 
 internal static class Bench
 {

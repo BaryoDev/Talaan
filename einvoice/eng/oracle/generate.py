@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates invoices for comparing resibo with the official checkers.
+"""Generates invoices for comparing everyinvoice with the official checkers.
 
   generate.py --out DIR --count N [--seed S] [--first I] [--corpus LIST [--corpus-only]] [--kind valid|mixed|xsd|header]
 

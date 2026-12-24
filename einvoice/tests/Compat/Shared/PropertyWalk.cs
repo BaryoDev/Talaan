@@ -17,7 +17,7 @@ public static class PropertyWalk
     /// <summary>One changed invoice. Value is null if the property was removed.</summary>
     public sealed record Step(string Base, string Path, object Value, Func<InvoiceDescriptor> Build);
 
-    // Set by Save, the other half of a property that exists twice, or only in Resibo.
+    // Set by Save, the other half of a property that exists twice, or only in EveryInvoice.
     private static readonly HashSet<string> Skipped = new HashSet<string> { "Profile", "ChargeIndicator", "ReadProblems", "ThirdPartyPayments" };
 
     // Payment by direct debit and by card exclude each other and a transfer, and service charges change the sums.

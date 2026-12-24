@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace Resibo.Differential;
+namespace EveryInvoice.Differential;
 
 /// <summary>Random XPath expressions over small documents, aware enough of types that most of them have a value.</summary>
 internal sealed class ExpressionGenerator

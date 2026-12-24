@@ -2,7 +2,7 @@
 
 [English](../en/switch-from-zugferd-csharp.md) | [Alle Anleitungen](../../README.de.md#anleitungen)
 
-`Resibo` ersetzt `ZUGFeRD-csharp` 18.0.1, und `Resibo.Pdf` ersetzt `ZUGFeRD.PDF-csharp` 18.0.1. Alle
+`EveryInvoice` ersetzt `ZUGFeRD-csharp` 18.0.1, und `EveryInvoice.Pdf` ersetzt `ZUGFeRD.PDF-csharp` 18.0.1. Alle
 öffentlichen Typen, Member, Standardwerte und Enum-Zahlen sind gleich. Ein Test vergleicht sie für jedes
 Zielframework mit den veröffentlichten Paketen. In den meisten Projekten ändert sich eine Zeile.
 
@@ -12,7 +12,7 @@ Zielframework mit den veröffentlichten Paketen. In den meisten Projekten änder
 <!-- vorher -->
 <PackageReference Include="ZUGFeRD-csharp" Version="18.0.1" />
 <!-- nachher -->
-<PackageReference Include="Resibo" Version="0.1.0-preview.1" />
+<PackageReference Include="EveryInvoice" Version="0.1.0-preview.1" />
 ```
 
 Danach neu bauen. Der Code bleibt, wie er ist, auch `using s2industries.ZUGFeRD;`. Wird die Änderung
@@ -26,10 +26,10 @@ Für Version 16 oder 17 gilt zusätzlich [Von Version 16 oder 17](#von-version-1
 <!-- vorher -->
 <PackageReference Include="ZUGFeRD.PDF-csharp" Version="18.0.1" />
 <!-- nachher -->
-<PackageReference Include="Resibo.Pdf" Version="0.1.0-preview.1" />
+<PackageReference Include="EveryInvoice.Pdf" Version="0.1.0-preview.1" />
 ```
 
-`Resibo.Pdf` bringt `Resibo` mit. Nennt das Projekt beide alten Pakete, werden beide Zeilen geändert. Das alte
+`EveryInvoice.Pdf` bringt `EveryInvoice` mit. Nennt das Projekt beide alten Pakete, werden beide Zeilen geändert. Das alte
 und das neue Paket zusammen lassen sich nicht übersetzen, weil sie dieselben Typnamen enthalten (Fehler CS0433
 oder CS0121).
 
@@ -40,18 +40,18 @@ wird geändert.
 
 ```xml
 <!-- Directory.Packages.props -->
-<PackageVersion Include="Resibo" Version="0.1.0-preview.1" />
+<PackageVersion Include="EveryInvoice" Version="0.1.0-preview.1" />
 ```
 
 ```xml
 <!-- die Projektdatei -->
-<PackageReference Include="Resibo" />
+<PackageReference Include="EveryInvoice" />
 ```
 
 ## Von Version 16 oder 17
 
-`Resibo` hat die öffentlichen Member von 18.0.0 und 18.0.1. Viele Änderungen in 17.x und 18 brechen alten Code, auch
-bei `ZUGFeRD-csharp` selbst. Wir haben für jeden öffentlichen Member von 16.0.0 bis 17.5.0 einen Aufruf gegen `Resibo`
+`EveryInvoice` hat die öffentlichen Member von 18.0.0 und 18.0.1. Viele Änderungen in 17.x und 18 brechen alten Code, auch
+bei `ZUGFeRD-csharp` selbst. Wir haben für jeden öffentlichen Member von 16.0.0 bis 17.5.0 einen Aufruf gegen `EveryInvoice`
 übersetzt. Der Umstieg ist direkt möglich.
 
 Diese alten Member funktionieren wieder. Der Compiler warnt und nennt den neuen Namen:
@@ -109,7 +109,7 @@ Code zur Laufzeit die alte Assembly. Beide können nebeneinander geladen sein, d
 davon sehen. Das alte Paket wird deshalb vor dem Compiler verborgen und bleibt zur Laufzeit erhalten:
 
 ```xml
-<PackageReference Include="Resibo" Version="0.1.0-preview.1" />
+<PackageReference Include="EveryInvoice" Version="0.1.0-preview.1" />
 <PackageReference Include="ZUGFeRD-csharp" Version="18.0.1" ExcludeAssets="compile" />
 ```
 
@@ -124,21 +124,21 @@ Beide Bibliotheken sind signiert, aber nicht mit dem Schlüssel des Originals, d
 | --- | --- |
 | `s2industries.ZUGFeRD` (alt) | `eae19aa9fbd2251d` |
 | `s2industries.ZUGFeRD.PDF` (alt) | `18b03107da61b096` |
-| `Resibo`, `Resibo.Pdf` | `3ebf8c20c92a9a01` |
+| `EveryInvoice`, `EveryInvoice.Pdf` | `3ebf8c20c92a9a01` |
 
 - Programme, die gegen die alte Assembly übersetzt wurden, müssen neu übersetzt werden. Eine Bindungsumleitung
   hilft nicht, weil sie den Namen einer Assembly nicht ändern kann.
 - Bindungsumleitungen für `s2industries.ZUGFeRD` in `app.config` oder `web.config` sind zu entfernen.
-- `Resibo.Validation` und die Regelpakete sind nicht signiert. Ein signiertes Programm unter .NET Framework
+- `EveryInvoice.Validation` und die Regelpakete sind nicht signiert. Ein signiertes Programm unter .NET Framework
   kann sie nicht laden. Unter .NET 8 oder neuer spielt das keine Rolle.
 
 ## Assembly-Namen in Zeichenketten und Skripten
 
-Der Namensraum ist gleich, die Datei heißt aber `Resibo.dll` statt `s2industries.ZUGFeRD.dll`. Namen in
+Der Namensraum ist gleich, die Datei heißt aber `EveryInvoice.dll` statt `s2industries.ZUGFeRD.dll`. Namen in
 Zeichenketten sieht der Compiler nicht. Eine Suche nach `s2industries.ZUGFeRD` lohnt sich hier:
 
 - `Type.GetType("s2industries.ZUGFeRD.InvoiceDescriptor, s2industries.ZUGFeRD")` und `Assembly.Load`. Der Teil
-  nach dem Komma wird zu `Resibo`.
+  nach dem Komma wird zu `EveryInvoice`.
 - Einstellungen von Serialisierern und Dependency-Injection-Containern, die Typnamen speichern.
 - Daten, die mit Typnamen gespeichert wurden, zum Beispiel JSON mit `$type`.
 - PowerShell-Skripte mit `Add-Type -Path`, Installationsprogramme und Listen der auszuliefernden Dateien.
@@ -151,7 +151,7 @@ auch der Verweis in der Projektdatei ändert.
 
 ## Was an der Ausgabe anders ist
 
-Resibo schreibt dasselbe XML wie 18.0.1. Ausnahmen gibt es dort, wo 18.0.1 Dateien schrieb, die die amtlichen
+EveryInvoice schreibt dasselbe XML wie 18.0.1. Ausnahmen gibt es dort, wo 18.0.1 Dateien schrieb, die die amtlichen
 Schemata oder Regeln ablehnen, oder Werte las, die nicht in der Datei stehen. Jede Änderung ist mit ihrem Grund
 unter [Differences from ZUGFeRD-csharp](../differences-from-zugferd-csharp.md) aufgeführt (englisch). Ein Test
 schreibt viele Rechnungen mit beiden Paketen und schlägt bei jeder Abweichung fehl, die dort nicht steht.
@@ -161,5 +161,5 @@ Dateien zu vergleichen. Tests, die ganze XML-Dateien vergleichen, müssen vermut
 
 ## Wenn etwas nicht funktioniert
 
-Eine Abweichung, die nicht in der Liste steht, ist ein Fehler in Resibo. Bitte mit einem kurzen Codebeispiel
+Eine Abweichung, die nicht in der Liste steht, ist ein Fehler in EveryInvoice. Bitte mit einem kurzen Codebeispiel
 melden und vorher echte Namen, Bankverbindungen und Steuernummern entfernen.

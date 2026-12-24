@@ -23,12 +23,12 @@
     <RunAOTCompilation>false</RunAOTCompilation>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(LibraryRoot)/Resibo/Resibo.csproj" />
+    <ProjectReference Include="$(LibraryRoot)/EveryInvoice/EveryInvoice.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(WithRules)' != 'false'">
-    <ProjectReference Include="$(LibraryRoot)/Resibo.Rules.Germany/Resibo.Rules.Germany.csproj" />
-    <ProjectReference Include="$(LibraryRoot)/Resibo.Rules.FacturX/Resibo.Rules.FacturX.csproj" />
-    <ProjectReference Include="$(LibraryRoot)/Resibo.Rules.Poland/Resibo.Rules.Poland.csproj" />
+    <ProjectReference Include="$(LibraryRoot)/EveryInvoice.Rules.Germany/EveryInvoice.Rules.Germany.csproj" />
+    <ProjectReference Include="$(LibraryRoot)/EveryInvoice.Rules.FacturX/EveryInvoice.Rules.FacturX.csproj" />
+    <ProjectReference Include="$(LibraryRoot)/EveryInvoice.Rules.Poland/EveryInvoice.Rules.Poland.csproj" />
   </ItemGroup>
   <PropertyGroup Condition="'$(WithRules)' != 'false'">
     <DefineConstants>$(DefineConstants);HAS_RULES</DefineConstants>

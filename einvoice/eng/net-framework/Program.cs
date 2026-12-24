@@ -3,9 +3,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using PdfSharp.Pdf;
-using Resibo.Ksef;
-using Resibo.Rules;
-using Resibo.Validation;
+using EveryInvoice.Ksef;
+using EveryInvoice.Rules;
+using EveryInvoice.Validation;
 using s2industries.ZUGFeRD;
 using s2industries.ZUGFeRD.PDF;
 

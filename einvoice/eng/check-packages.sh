@@ -19,7 +19,7 @@ cat > "$work/nuget.config" <<XML
 <configuration>
   <packageSources><clear /><add key="local" value="$packages" /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources>
   <packageSourceMapping>
-    <packageSource key="local"><package pattern="Resibo*" /></packageSource>
+    <packageSource key="local"><package pattern="EveryInvoice*" /></packageSource>
     <packageSource key="nuget.org"><package pattern="*" /></packageSource>
   </packageSourceMapping>
 </configuration>
@@ -42,14 +42,14 @@ echo "== a netstandard2.0 library that uses every library package, called by a n
 every=""
 for folder in "$root"/src/*/; do
   name="$(basename "$folder")"
-  [ "$name" = Resibo.Cli ] || every+="$(reference "$name" "$version" "")"
+  [ "$name" = EveryInvoice.Cli ] || every+="$(reference "$name" "$version" "")"
 done
 project Library netstandard2.0 Library "$every"
 cat > "$work/Library/Invoices.cs" <<'CS'
 using System;
 using System.IO;
-using Resibo.Rules;
-using Resibo.Validation;
+using EveryInvoice.Rules;
+using EveryInvoice.Validation;
 using s2industries.ZUGFeRD;
 using s2industries.ZUGFeRD.PDF;
 
@@ -97,11 +97,11 @@ build Direct
 dotnet "$work/Direct/bin/Debug/net8.0/Direct.dll"
 
 echo "== central package management"
-project Central net8.0 Exe '<PackageReference Include="Resibo" />'
+project Central net8.0 Exe '<PackageReference Include="EveryInvoice" />'
 cat > "$work/Central/Directory.Packages.props" <<XML
 <Project>
   <PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup>
-  <ItemGroup><PackageVersion Include="Resibo" Version="$version" /></ItemGroup>
+  <ItemGroup><PackageVersion Include="EveryInvoice" Version="$version" /></ItemGroup>
 </Project>
 XML
 echo 'System.Console.WriteLine(typeof(s2industries.ZUGFeRD.InvoiceDescriptor).Assembly.GetName());' > "$work/Central/Program.cs"
@@ -111,7 +111,7 @@ dotnet "$work/Central/bin/Debug/net8.0/Central.dll"
 echo "== next to a library that still needs ZUGFeRD-csharp, as the switching guide describes"
 project OldLibrary netstandard2.0 Library "$(reference ZUGFeRD-csharp 18.0.1 "")"
 echo 'public static class OldLibrary { public static string Number() => s2industries.ZUGFeRD.InvoiceDescriptor.CreateInvoice("old", System.DateTime.Today, s2industries.ZUGFeRD.CurrencyCodes.EUR).InvoiceNo; }' > "$work/OldLibrary/Old.cs"
-both='<ProjectReference Include="../OldLibrary/OldLibrary.csproj" />'"$(reference Resibo "$version" "")"
+both='<ProjectReference Include="../OldLibrary/OldLibrary.csproj" />'"$(reference EveryInvoice "$version" "")"
 use='System.Console.WriteLine(OldLibrary.Number() + " and " + s2industries.ZUGFeRD.InvoiceDescriptor.CreateInvoice("new", System.DateTime.Today, s2industries.ZUGFeRD.CurrencyCodes.EUR).InvoiceNo);'
 project Conflict net8.0 Exe "$both"
 echo "$use" > "$work/Conflict/Program.cs"
@@ -124,11 +124,11 @@ build SideBySide
 dotnet "$work/SideBySide/bin/Debug/net8.0/SideBySide.dll"
 
 echo "== the command line tool"
-(cd "$work" && dotnet tool install Resibo.Cli --version "$version" --tool-path "$work/tools" --configfile "$work/nuget.config")
-"$work/tools/resibo" rules list > "$work/list.txt"
+(cd "$work" && dotnet tool install EveryInvoice.Cli --version "$version" --tool-path "$work/tools" --configfile "$work/nuget.config")
+"$work/tools/everyinvoice" rules list > "$work/list.txt"
 grep -q xrechnung "$work/list.txt"
 echo '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>' > "$work/empty.xml"
-code=0; "$work/tools/resibo" validate "$work/empty.xml" || code=$?
+code=0; "$work/tools/everyinvoice" validate "$work/empty.xml" || code=$?
 [ "$code" = 1 ]
 
 echo "OK: $(find "$packages" -name "*.$version.nupkg" | wc -l) packages of version $version"

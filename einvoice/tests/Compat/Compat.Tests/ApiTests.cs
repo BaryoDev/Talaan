@@ -20,16 +20,16 @@ public class ApiTests
     };
 
     [TestMethod]
-    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "Resibo", "netstandard2.0")]
-    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "Resibo", "netstandard2.1")]
-    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "Resibo", "net461")]
-    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "Resibo", "net48")]
-    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "Resibo", "net8.0")]
-    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "Resibo.Pdf", "netstandard2.0")]
-    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "Resibo.Pdf", "netstandard2.1")]
-    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "Resibo.Pdf", "net462")]
-    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "Resibo.Pdf", "net48")]
-    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "Resibo.Pdf", "net8.0")]
+    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "EveryInvoice", "netstandard2.0")]
+    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "EveryInvoice", "netstandard2.1")]
+    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "EveryInvoice", "net461")]
+    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "EveryInvoice", "net48")]
+    [DataRow("zugferd-csharp", "s2industries.ZUGFeRD.dll", "EveryInvoice", "net8.0")]
+    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "EveryInvoice.Pdf", "netstandard2.0")]
+    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "EveryInvoice.Pdf", "netstandard2.1")]
+    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "EveryInvoice.Pdf", "net462")]
+    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "EveryInvoice.Pdf", "net48")]
+    [DataRow("zugferd.pdf-csharp", "s2industries.ZUGFeRD.PDF.dll", "EveryInvoice.Pdf", "net8.0")]
     public void NothingPublicWasRemovedOrChanged(string oldPackage, string oldFile, string project, string framework)
     {
         string oldPath = Path.Combine(Paths.PackageRoot, oldPackage, "18.0.1", "lib", framework, oldFile);

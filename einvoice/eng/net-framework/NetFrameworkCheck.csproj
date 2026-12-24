@@ -16,11 +16,11 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <!-- The version of this repository, from Directory.Build.props. -->
-    <PackageReference Include="Resibo" Version="$(Version)" />
-    <PackageReference Include="Resibo.Pdf" Version="$(Version)" />
-    <PackageReference Include="Resibo.Rules.Germany" Version="$(Version)" />
-    <PackageReference Include="Resibo.Rules.FacturX" Version="$(Version)" />
-    <PackageReference Include="Resibo.Rules.Poland" Version="$(Version)" />
+    <PackageReference Include="EveryInvoice" Version="$(Version)" />
+    <PackageReference Include="EveryInvoice.Pdf" Version="$(Version)" />
+    <PackageReference Include="EveryInvoice.Rules.Germany" Version="$(Version)" />
+    <PackageReference Include="EveryInvoice.Rules.FacturX" Version="$(Version)" />
+    <PackageReference Include="EveryInvoice.Rules.Poland" Version="$(Version)" />
   </ItemGroup>
 
 </Project>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes single values for the comparison of value checks: generate_values.py COUNT SEED > in.tsv
 
-Each line is an element name from tests/Resibo.Validation.Tests/data/values.xsd, a tab and the
+Each line is an element name from tests/EveryInvoice.Validation.Tests/data/values.xsd, a tab and the
 text in base64. Most values start from a plausible one and have a few characters changed.
 """
 import base64, random, sys

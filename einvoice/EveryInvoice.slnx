@@ -1,0 +1,27 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EveryInvoice/EveryInvoice.csproj" />
+    <Project Path="src/EveryInvoice.Pdf/EveryInvoice.Pdf.csproj" />
+    <Project Path="src/EveryInvoice.Validation/EveryInvoice.Validation.csproj" />
+    <Project Path="src/EveryInvoice.Rules.EN16931/EveryInvoice.Rules.EN16931.csproj" />
+    <Project Path="src/EveryInvoice.Rules.Germany/EveryInvoice.Rules.Germany.csproj" />
+    <Project Path="src/EveryInvoice.Rules.FacturX/EveryInvoice.Rules.FacturX.csproj" />
+    <Project Path="src/EveryInvoice.Rules.France/EveryInvoice.Rules.France.csproj" />
+    <Project Path="src/EveryInvoice.Rules.Belgium/EveryInvoice.Rules.Belgium.csproj" />
+    <Project Path="src/EveryInvoice.Rules.Poland/EveryInvoice.Rules.Poland.csproj" />
+    <Project Path="src/EveryInvoice.Cli/EveryInvoice.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EveryInvoice.Tests/EveryInvoice.Tests.csproj" />
+    <Project Path="tests/EveryInvoice.Pdf.Tests/EveryInvoice.Pdf.Tests.csproj" />
+    <Project Path="tests/EveryInvoice.Engine.Tests/EveryInvoice.Engine.Tests.csproj" />
+    <Project Path="tests/EveryInvoice.Validation.Tests/EveryInvoice.Validation.Tests.csproj" />
+    <Project Path="tests/EveryInvoice.Countries.Tests/EveryInvoice.Countries.Tests.csproj" />
+    <Project Path="tests/Compat/Compat.Old/Compat.Old.csproj" />
+    <Project Path="tests/Compat/Compat.New/Compat.New.csproj" />
+    <Project Path="tests/Compat/Compat.Tests/Compat.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/EveryInvoice.Samples/EveryInvoice.Samples.csproj" />
+  </Folder>
+</Solution>

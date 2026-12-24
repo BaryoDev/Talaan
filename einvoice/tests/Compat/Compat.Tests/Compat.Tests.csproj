@@ -24,7 +24,7 @@
 
   <!-- The API test needs our assemblies for all target frameworks, not only net8.0. -->
   <Target Name="BuildAllLibraryTargets" BeforeTargets="AssignProjectConfiguration" Condition="'$(DesignTimeBuild)' != 'true'">
-    <MSBuild Projects="../../../src/Resibo/Resibo.csproj;../../../src/Resibo.Pdf/Resibo.Pdf.csproj" Targets="Build"
+    <MSBuild Projects="../../../src/EveryInvoice/EveryInvoice.csproj;../../../src/EveryInvoice.Pdf/EveryInvoice.Pdf.csproj" Targets="Build"
              Properties="Configuration=$(Configuration)" RemoveProperties="TargetFramework" />
   </Target>
 

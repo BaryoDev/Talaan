@@ -11,7 +11,7 @@ import net.sf.saxon.s9api.*;
 
 /**
  * Runs an official checker over many files in one JVM and writes the same JSON lines as
- * "resibo validate --batch".
+ * "everyinvoice validate --batch".
  *
  * kosit   Oracle kosit &lt;configuration dir&gt; &lt;list&gt; &lt;out.jsonl&gt; [threads]
  *         The official KoSIT validator. Severities are those after the scenario's customLevel.

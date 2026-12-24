@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>EveryInvoice.Rules</RootNamespace>
+    <IsTrimmable Condition="'$(TargetFramework)' == 'net8.0'">true</IsTrimmable>
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <Description>The ZUGFeRD / Factur-X schemas and Schematron rules of FeRD and FNFE-MPE for all profiles from MINIMUM to EXTENDED, unmodified, for EveryInvoice.Validation.</Description>
+    <PackageTags>einvoice;zugferd;factur-x;schematron;cii</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EveryInvoice.Validation\EveryInvoice.Validation.csproj" />
+    <InternalsVisibleTo Include="EveryInvoice.Cli" />
+    <InternalsVisibleTo Include="EveryInvoice.Validation.Tests" />
+    <None Include="LICENSE.txt;NOTICE.txt" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <Import Project="..\..\eng\PackRules.targets" />
+
+</Project>

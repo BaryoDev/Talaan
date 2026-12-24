@@ -1,9 +1,0 @@
-$ resibo validate --german no-reference.xml
-no-reference.xml
-  NICHT BESTANDEN nach den unten genannten Regeln
-  Art des Dokuments: EN16931 XRechnung (UBL Invoice)
-  Regelfehler: 1
-    BR-DE-15  [BR-DE-15] Das Element "Buyer reference" (BT-10) muss übermittelt werden.
-      Was tun: Käuferreferenz (BT-10) ergänzen. Öffentliche Auftraggeber geben dafür eine Leitweg-ID vor, sonst genügt eine vom Käufer genannte Referenz.
-      bei Zeile 2 /Invoice
-  Geprüfte Regeln: XML Schema UBL Invoice 2.1; EN 16931 rules (UBL) 1.3.16; XRechnung rules (UBL) 2.6.0

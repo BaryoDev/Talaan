@@ -1,4 +1,4 @@
-# Resibo (working name): architecture and contracts
+# EveryInvoice (working name): architecture and contracts
 
 A free .NET library that reads, writes and checks electronic invoices. Everything lives under
 `einvoice/`, separate from the Talaan spreadsheet package, so it can move to its own repository.
@@ -8,15 +8,15 @@ Nothing here may be referenced from `src/Talaan`, and nothing outside `einvoice/
 
 | Project | Contents | Licence | Dependencies |
 |---|---|---|---|
-| `src/Resibo` | Drop-in port of ZUGFeRD-csharp 18.0.1. Namespace stays `s2industries.ZUGFeRD`; assembly is `Resibo`. | Apache-2.0 | none |
-| `src/Resibo.Pdf` | Drop-in port of ZUGFeRD.PDF-csharp. Namespace stays `s2industries.ZUGFeRD.PDF`. | Apache-2.0 | as the original |
-| `src/Resibo.Validation` | XPath 2.0 engine, Schematron engine, XSD stage, scenarios, public API. No rule files inside. | Apache-2.0 | none |
-| `src/Resibo.Rules.EN16931` | Unmodified official EN 16931 rule files as embedded data | EUPL-1.2 | Resibo.Validation |
-| `src/Resibo.Rules.Germany` | Unmodified official XRechnung rule files | Apache-2.0 | Resibo.Rules.EN16931 |
-| `src/Resibo.Cli` | dotnet tool `resibo` | Apache-2.0 | all |
+| `src/EveryInvoice` | Drop-in port of ZUGFeRD-csharp 18.0.1. Namespace stays `s2industries.ZUGFeRD`; assembly is `EveryInvoice`. | Apache-2.0 | none |
+| `src/EveryInvoice.Pdf` | Drop-in port of ZUGFeRD.PDF-csharp. Namespace stays `s2industries.ZUGFeRD.PDF`. | Apache-2.0 | as the original |
+| `src/EveryInvoice.Validation` | XPath 2.0 engine, Schematron engine, XSD stage, scenarios, public API. No rule files inside. | Apache-2.0 | none |
+| `src/EveryInvoice.Rules.EN16931` | Unmodified official EN 16931 rule files as embedded data | EUPL-1.2 | EveryInvoice.Validation |
+| `src/EveryInvoice.Rules.Germany` | Unmodified official XRechnung rule files | Apache-2.0 | EveryInvoice.Rules.EN16931 |
+| `src/EveryInvoice.Cli` | dotnet tool `everyinvoice` | Apache-2.0 | all |
 
-One-line switch: `ZUGFeRD-csharp` -> `Resibo`, `ZUGFeRD.PDF-csharp` -> `Resibo.Pdf`.
-Targets for Resibo and Resibo.Pdf: same as the originals. Validation: netstandard2.0 and net8.0.
+One-line switch: `ZUGFeRD-csharp` -> `EveryInvoice`, `ZUGFeRD.PDF-csharp` -> `EveryInvoice.Pdf`.
+Targets for EveryInvoice and EveryInvoice.Pdf: same as the originals. Validation: netstandard2.0 and net8.0.
 
 ## Main decision: run the official rules, do not rewrite them
 
@@ -25,15 +25,15 @@ re-typing about a thousand rules in C#, we implement the XPath 2.0 / Schematron 
 files need, and execute the official files themselves. Yearly updates become a data change, and
 rule ids and texts are the official ones by construction. Rule sets that may not be redistributed
 (Peppol, France, Belgium, Poland unless their licence allows it) are fetched by the user with
-`resibo rules fetch <country>` and never bundled.
+`everyinvoice rules fetch <country>` and never bundled.
 
-## Internal seam between the engine and the pipeline (Resibo.Validation, all `internal`)
+## Internal seam between the engine and the pipeline (EveryInvoice.Validation, all `internal`)
 
 ```csharp
-namespace Resibo.Validation.Xdm;         // light, read-only, document-ordered node tree
+namespace EveryInvoice.Validation.Xdm;         // light, read-only, document-ordered node tree
 internal sealed class XdmDocument { static XdmDocument Load(XmlReader reader); }
 
-namespace Resibo.Validation.Schematron;
+namespace EveryInvoice.Validation.Schematron;
 internal sealed class SchematronSchema {
     // 'open' resolves relative hrefs (includes) to streams
     static SchematronSchema Load(string href, Func<string, Stream> open, string? phase = null);
@@ -47,10 +47,10 @@ internal sealed record SchematronFinding(string? Id, string? Flag, string? Role,
                                          string Location, string Message, string Test);
 ```
 
-## Public validation API (Resibo.Validation)
+## Public validation API (EveryInvoice.Validation)
 
 ```csharp
-namespace Resibo.Validation;
+namespace EveryInvoice.Validation;
 public sealed class InvoiceChecker {
     public InvoiceChecker(params RuleSet[] ruleSets);          // e.g. GermanRules.Current
     public CheckResult Check(Stream xml);  public CheckResult Check(string xml);
@@ -67,7 +67,7 @@ public enum Severity { Information, Warning, Error, Fatal }
 
 ## CLI contract (the hidden-set grader depends on it: do not change)
 
-`resibo validate --batch <file-with-one-path-per-line> --out <results.jsonl> [--rules <dir>]`
+`everyinvoice validate --batch <file-with-one-path-per-line> --out <results.jsonl> [--rules <dir>]`
 one JSON object per input line:
 `{"file","valid","scenario","schemaValid","findings":[{"id","severity":"fatal|error|warning|information","location","message"}],"error"}`
 
@@ -76,8 +76,8 @@ reads a folder with a `scenarios.xml` (KoSIT style) or a folder of `.sch` files.
 no format check and no scenarios: every rule file for the syntax of the document runs.
 
 `--ruleset <name>` chooses rules by name. `--rules <dir>` then names the folder of local rule files,
-laid out as `resibo rules fetch` lays them out (`peppol/3.0.22/sch`, `facturx/2.5.2_1.09.2`, `fr`, `be`).
-The Factur-X files come with resibo; a folder that has its own is used instead.
+laid out as `everyinvoice rules fetch` lays them out (`peppol/3.0.22/sch`, `facturx/2.5.2_1.09.2`, `fr`, `be`).
+The Factur-X files come with everyinvoice; a folder that has its own is used instead.
 
 | Name | Runs | `valid` means |
 |---|---|---|
@@ -92,7 +92,7 @@ With a named rule set the rules run even when the format check fails, and severi
 rule files. Rule set names, the JSON fields and exit codes (0 all valid, 1 not all valid, 2 the command
 could not run) do not change within a major version.
 
-`resibo extract --batch <list> --out-dir <dir>` writes the XML embedded in each PDF
+`everyinvoice extract --batch <list> --out-dir <dir>` writes the XML embedded in each PDF
 to `<dir>/<pdf file name>.xml`.
 
 ## Known differences from the official tools
@@ -125,7 +125,7 @@ XlsxSecurityTests.cs` shows the house style for testing this.
 
 `InvoiceChecker.Check` never throws for bad content: the reason is in `CheckResult.Error`. Reading a PDF is
 paid from a budget that grows with its size, so every kind of small file that causes much work is stopped by
-the same check. `EmbeddedInvoice` and the loader in Resibo.Pdf use one rule to choose the invoice in a PDF.
+the same check. `EmbeddedInvoice` and the loader in EveryInvoice.Pdf use one rule to choose the invoice in a PDF.
 
 ## Truthfulness
 

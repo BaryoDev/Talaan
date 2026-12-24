@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gives the library another name: packages, projects, folders, namespaces Resibo.*, the command, the
+# Gives the library another name: packages, projects, folders, namespaces EveryInvoice.*, the command, the
 # guides, the page and the workflows. The namespaces s2industries.ZUGFeRD stay.
 #
 # Usage: eng/rename.sh <NewName>
@@ -8,7 +8,7 @@
 #   dotnet test <NewName>.slnx     and     web/build.sh, which makes web/dist again
 set -euo pipefail
 
-old=Resibo
+old=EveryInvoice
 new="${1:-}"
 if ! [[ "$new" =~ ^[A-Z][A-Za-z0-9]{2,39}$ ]]; then
   echo "Usage: eng/rename.sh <NewName>. The name starts with a capital letter and has only letters and digits." >&2

@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Xml;
-using Resibo.Validation.XPath;
-using Resibo.Validation.Xdm;
+using EveryInvoice.Validation.XPath;
+using EveryInvoice.Validation.Xdm;
 
-namespace Resibo.Differential;
+namespace EveryInvoice.Differential;
 
 internal static class ExpressionComparison
 {

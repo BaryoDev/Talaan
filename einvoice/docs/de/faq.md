@@ -19,7 +19,7 @@ kommerziellen Programmen verwendet werden. Veröffentlichte Versionen bleiben un
 
 ## Wirkt sich die EUPL der europäischen Regeln auf das eigene Programm aus?
 
-`Resibo.Rules.EN16931` enthält die amtlichen Dateien unverändert, unter der EUPL 1.2. Der eigene Code verwendet das Paket
+`EveryInvoice.Rules.EN16931` enthält die amtlichen Dateien unverändert, unter der EUPL 1.2. Der eigene Code verwendet das Paket
 nur. Wird das Paket weitergegeben, gehören Lizenztext und Hinweise dazu. So verstehen wir die Lizenz; eine Rechtsberatung
 ist das nicht.
 
@@ -27,7 +27,7 @@ ist das nicht.
 
 Meist verwendet die andere Prüfung andere Regeln oder eine andere Version. Ein Vergleich von `RulesChecked` mit den Angaben
 des anderen Werkzeugs klärt das. Kommt der amtliche Validator der KoSIT mit derselben Konfiguration zu einem anderen
-Ergebnis, ist das ein Fehler in Resibo. Bitte melden.
+Ergebnis, ist das ein Fehler in EveryInvoice. Bitte melden.
 
 ## Warum gibt es „kein Ergebnis“?
 
@@ -43,20 +43,20 @@ Käuferreferenz (BT-10), im Code `InvoiceDescriptor.ReferenceOrderNo`. Fehlt sie
 
 ## Gibt es Meldungen auf Deutsch?
 
-Die amtlichen Texte der XRechnung-Regeln sind deutsch, die der europäischen Regeln englisch. Resibo übersetzt sie nicht. Zu
+Die amtlichen Texte der XRechnung-Regeln sind deutsch, die der europäischen Regeln englisch. EveryInvoice übersetzt sie nicht. Zu
 häufigen Regeln gibt es kurze Erläuterungen in beiden Sprachen (`Hint` und `HintGerman` oder `--german` auf der
 Kommandozeile).
 
 ## Sind Java, Saxon oder ein Server nötig?
 
 Nein. Die Regeln laufen im eigenen Prozess, und es wird nichts übertragen. Der einzige Befehl, der das Netz benutzt, ist
-`resibo rules fetch`.
+`everyinvoice rules fetch`.
 
 ## Funktionieren Trimming und Native AOT?
 
 Die Prüfung, die europäischen und die deutschen Regeln werden mit eingeschalteten Analysen für Trimming und AOT gebaut. Nicht
-jede Kombination wurde getestet. Für `Resibo` und `Resibo.Pdf` gibt es keine solche Zusage.
+jede Kombination wurde getestet. Für `EveryInvoice` und `EveryInvoice.Pdf` gibt es keine solche Zusage.
 
-## Versendet Resibo Rechnungen?
+## Versendet EveryInvoice Rechnungen?
 
 Nein. Es gibt keinen Peppol-Zugangspunkt, keine Verbindung zu KSeF und keinen E-Mail-Versand.

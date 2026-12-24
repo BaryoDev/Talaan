@@ -2,12 +2,12 @@
 
 [English](../en/updating-rules.md) | [Alle Anleitungen](../../README.de.md#anleitungen)
 
-Die amtlichen Regeln ändern sich etwa ein- bis zweimal im Jahr. In Resibo sind sie Daten und kein Code. Eine
+Die amtlichen Regeln ändern sich etwa ein- bis zweimal im Jahr. In EveryInvoice sind sie Daten und kein Code. Eine
 Aktualisierung ändert daher nicht, wie das eigene Programm die Bibliothek aufruft.
 
 ## Mit einem neuen Paket
 
-`Resibo.Rules.Germany`, `Resibo.Rules.EN16931` und `Resibo.Rules.FacturX` werden aktualisiert wie jedes andere Paket. Ein
+`EveryInvoice.Rules.Germany`, `EveryInvoice.Rules.EN16931` und `EveryInvoice.Rules.FacturX` werden aktualisiert wie jedes andere Paket. Ein
 neues Paket behält ältere Ausgaben, soweit sie noch gebraucht werden. `GermanRules.ForDate` wählt die Ausgabe für einen Tag:
 
 <!-- snippet: choose-rules -->
@@ -41,14 +41,14 @@ wechseln, auch ohne neues Paket, das nächste Mal am 4. Januar 2027. `FacturXRul
   [Konfiguration der KoSIT](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases) aufgebaut.
 - Jeder andere Ordner muss Schematron-Dateien (`.sch`) enthalten.
 
-Der Download der KoSIT enthält übersetzte Regeln (`.xsl`). Resibo braucht deren Quelltext. Dazu werden das
+Der Download der KoSIT enthält übersetzte Regeln (`.xsl`). EveryInvoice braucht deren Quelltext. Dazu werden das
 [XRechnung-Schematron](https://github.com/itplr-kosit/xrechnung-schematron/releases) und die
 [Regeln zu EN 16931](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases) in den Versionen, die in den
 Versionshinweisen stehen, in denselben Ordner entpackt. Der Bericht nennt dann die Namen der Regeldateien und nicht ihre
 Versionen. Diese sollten daher gesondert festgehalten werden.
 
 ```bash
-resibo validate --rules ./xrechnung-new invoice.xml
+everyinvoice validate --rules ./xrechnung-new invoice.xml
 ```
 
 Regeldateien sind Programme. Geladen werden sollten nur Dateien aus vertrauenswürdiger Quelle.
@@ -93,13 +93,13 @@ Meldet GitHub einen Konflikt, etwa nach dem Zusammenführen einer anderen Aktual
 
 1. Das neue Paket von [ferd-net.de](https://www.ferd-net.de) holen.
 2. Die Lizenz lesen und den Tag, ab dem die Version gilt.
-3. Die Dateien für XML Schema und Schematron unverändert in einen neuen Ordner unter `src/Resibo.Rules.FacturX/rules` legen. Der
+3. Die Dateien für XML Schema und Schematron unverändert in einen neuen Ordner unter `src/EveryInvoice.Rules.FacturX/rules` legen. Der
    Name besteht aus der ZUGFeRD-Version, einem Unterstrich und der Factur-X-Version, zum Beispiel `2.6_1.10.0`. Die Ordner darin
    heißen wie dort.
 4. Die Beispielrechnungen und die Spezifikation nicht hinzufügen.
 5. Die Version in `FacturXRules.cs` eintragen, mit dem Tag.
 6. Den Ordner in `NOTICE.txt` und in `eng/check-packages.py` eintragen.
-7. Die Prüfsummen der Dateien in `tests/Resibo.Validation.Tests/data/rule-files.sha256` eintragen.
+7. Die Prüfsummen der Dateien in `tests/EveryInvoice.Validation.Tests/data/rule-files.sha256` eintragen.
 8. Die Tabellen in beiden README-Dateien und unter [Länder und Regeln](countries-and-rules.md) ändern, in beiden Sprachen.
 9. Den Ordnernamen aus dem Issue unter `names` in `eng/rules-watch.json` ergänzen. Die Aufgabe schließt das Issue dann.
 10. Die Tests ausführen und mit dem amtlichen Validator vergleichen, siehe `eng/oracle`.

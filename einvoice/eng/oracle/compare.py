@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compares two result files (one JSON object per line), the official checker's first.
 
-  compare.py official.jsonl resibo.jsonl [--show N]
+  compare.py official.jsonl everyinvoice.jsonl [--show N]
 
 Prints how many files have the same verdict, the same set of rule ids, the same findings (rule,
 severity, place) and the same message texts, then groups the differences by cause.
@@ -25,7 +25,7 @@ def place(path):
 
 
 def rules(r):
-    # A rule without an id is called UNSPECIFIC by KoSIT and by resibo.
+    # A rule without an id is called UNSPECIFIC by KoSIT and by everyinvoice.
     for f in r['findings']: f['id'] = f['id'] or 'UNSPECIFIC'
     return [f for f in r['findings'] if not (f['id'] or '').startswith(('cvc-', 'generic-error'))]
 
@@ -76,7 +76,7 @@ def main():
             groups['scenario %s instead of %s' % (y['scenario'], x['scenario'])].append(name)
         if x['schemaValid'] != y['schemaValid'] and x['scenario'] is not None:
             groups['format check %s instead of %s' % (y['schemaValid'], x['schemaValid'])].append(name)
-        # Without a scenario the official checker stops; resibo goes on for information only.
+        # Without a scenario the official checker stops; everyinvoice goes on for information only.
         if x['scenario'] is None:
             continue
         compared += 1

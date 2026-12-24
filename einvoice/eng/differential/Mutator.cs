@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Xml;
 
-namespace Resibo.Differential;
+namespace EveryInvoice.Differential;
 
 /// <summary>Makes broken invoices out of good ones: a few random changes each, repeatable by seed.</summary>
 internal static class Mutator

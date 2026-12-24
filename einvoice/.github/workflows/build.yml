@@ -36,16 +36,16 @@ jobs:
       matrix:
         include:
           - name: Reading and writing
-            projects: tests/Resibo.Tests tests/Resibo.Pdf.Tests
+            projects: tests/EveryInvoice.Tests tests/EveryInvoice.Pdf.Tests
           - name: Same API and output as ZUGFeRD-csharp
             projects: tests/Compat/Compat.Tests
           - name: Checking
-            projects: tests/Resibo.Engine.Tests tests/Resibo.Validation.Tests
+            projects: tests/EveryInvoice.Engine.Tests tests/EveryInvoice.Validation.Tests
           # Comparisons that need rule files we may not store are skipped here.
           - name: Countries
-            projects: tests/Resibo.Countries.Tests
+            projects: tests/EveryInvoice.Countries.Tests
           - name: Samples and guides
-            projects: samples/Resibo.Samples
+            projects: samples/EveryInvoice.Samples
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,7 +107,7 @@ jobs:
         run: python3 -I eng/rules-update.py check
 
       - name: Build every project
-        run: dotnet build Resibo.slnx --configuration Release
+        run: dotnet build EveryInvoice.slnx --configuration Release
 
       - name: Pack
         run: |

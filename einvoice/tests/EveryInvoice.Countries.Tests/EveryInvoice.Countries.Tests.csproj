@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="4.0.2" />
+    <PackageReference Include="MSTest.TestFramework" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/EveryInvoice.Rules.Poland/EveryInvoice.Rules.Poland.csproj" />
+    <ProjectReference Include="../../src/EveryInvoice.Rules.France/EveryInvoice.Rules.France.csproj" />
+    <ProjectReference Include="../../src/EveryInvoice.Rules.FacturX/EveryInvoice.Rules.FacturX.csproj" />
+    <ProjectReference Include="../../src/EveryInvoice.Rules.Belgium/EveryInvoice.Rules.Belgium.csproj" />
+  </ItemGroup>
+
+</Project>

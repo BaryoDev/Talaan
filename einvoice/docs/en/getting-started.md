@@ -7,16 +7,16 @@ This page creates an invoice, saves it, reads it back and checks it.
 ## Install
 
 ```xml
-<PackageReference Include="Resibo" Version="0.1.0-preview.1" />
-<PackageReference Include="Resibo.Rules.Germany" Version="0.1.0-preview.1" />
+<PackageReference Include="EveryInvoice" Version="0.1.0-preview.1" />
+<PackageReference Include="EveryInvoice.Rules.Germany" Version="0.1.0-preview.1" />
 ```
 
-`Resibo` reads and writes invoices. `Resibo.Rules.Germany` checks them and brings `Resibo.Validation` with
+`EveryInvoice` reads and writes invoices. `EveryInvoice.Rules.Germany` checks them and brings `EveryInvoice.Validation` with
 it. If you only need one of the two, install only that one. To check ZUGFeRD or Factur-X as well, add
-`Resibo.Rules.FacturX`, see [Checking invoices](checking-invoices.md).
+`EveryInvoice.Rules.FacturX`, see [Checking invoices](checking-invoices.md).
 
-`Resibo` runs on .NET 8 or later, .NET Framework 4.6.1 or later, and everything that supports
-.NET Standard 2.0. `Resibo.Pdf` needs .NET Framework 4.6.2 on the older platform. The checker runs on
+`EveryInvoice` runs on .NET 8 or later, .NET Framework 4.6.1 or later, and everything that supports
+.NET Standard 2.0. `EveryInvoice.Pdf` needs .NET Framework 4.6.2 on the older platform. The checker runs on
 .NET 8 or later and everything that supports .NET Standard 2.0.
 
 The packages are not on nuget.org yet. Build them in the folder that holds
@@ -24,7 +24,7 @@ The packages are not on nuget.org yet. Build them in the folder that holds
 
 ```bash
 for project in src/*/*.csproj; do dotnet pack "$project" -c Release; done
-dotnet nuget add source "$PWD/artifacts/packages" --name resibo
+dotnet nuget add source "$PWD/artifacts/packages" --name everyinvoice
 ```
 
 ## Create an invoice
@@ -148,15 +148,15 @@ correction.Save("correction.xml", ZUGFeRDVersion.Version23, Profile.XRechnung, Z
 
 ## On the command line
 
-`Resibo.Cli` is a .NET tool.
+`EveryInvoice.Cli` is a .NET tool.
 
 ```bash
-dotnet tool install --global Resibo.Cli --version 0.1.0-preview.1
+dotnet tool install --global EveryInvoice.Cli --version 0.1.0-preview.1
 ```
 
 <!-- snippet: cli/validate -->
 ```console
-$ resibo validate invoice.xml
+$ everyinvoice validate invoice.xml
 invoice.xml
   PASSED the rules listed below
   Kind of document: EN16931 XRechnung (UBL Invoice)

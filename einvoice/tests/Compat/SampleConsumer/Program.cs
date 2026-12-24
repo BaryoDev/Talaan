@@ -1,4 +1,4 @@
-// A small program as a user of ZUGFeRD-csharp would write it. It does not know Resibo.
+// A small program as a user of ZUGFeRD-csharp would write it. It does not know EveryInvoice.
 using s2industries.ZUGFeRD;
 using s2industries.ZUGFeRD.PDF;
 

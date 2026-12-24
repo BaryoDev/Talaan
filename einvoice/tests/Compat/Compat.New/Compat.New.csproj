@@ -12,8 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../src/Resibo/Resibo.csproj" />
-    <ProjectReference Include="../../../src/Resibo.Pdf/Resibo.Pdf.csproj" />
+    <ProjectReference Include="../../../src/EveryInvoice/EveryInvoice.csproj" />
+    <ProjectReference Include="../../../src/EveryInvoice.Pdf/EveryInvoice.Pdf.csproj" />
   </ItemGroup>
 
 </Project>

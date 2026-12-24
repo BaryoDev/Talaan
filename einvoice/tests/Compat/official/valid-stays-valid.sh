@@ -2,14 +2,14 @@
 # Does the replacement change files that were already valid?
 # Writes the comparison invoices with both packages, checks every pair that differs with the official
 # rules, and prints a table. A pair that was valid before must stay valid.
-#   ZUGFERD_DOCS=<documentation folder of ZUGFeRD-csharp> RESIBO_LAB=<lab, see eng/oracle> valid-stays-valid.sh [work folder] [threads]
+#   ZUGFERD_DOCS=<documentation folder of ZUGFeRD-csharp> EVERYINVOICE_LAB=<lab, see eng/oracle> valid-stays-valid.sh [work folder] [threads]
 # A work folder with pairs/ in it is not exported again, and files that are already checked are skipped.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 docs="${ZUGFERD_DOCS:?folder with zugferd10, zugferdi201 and zugferd240en}"
-export RESIBO_LAB="${RESIBO_LAB:-/home/user/einvoice-lab}"
+export EVERYINVOICE_LAB="${EVERYINVOICE_LAB:-/home/user/einvoice-lab}"
 work="${1:-$(mktemp -d)}"; threads="${2:-2}"
-tools="$RESIBO_LAB/tools"
+tools="$EVERYINVOICE_LAB/tools"
 mkdir -p "$work/classes" "$work/rules20"
 
 if [ ! -f "$work/pairs/index.txt" ]; then

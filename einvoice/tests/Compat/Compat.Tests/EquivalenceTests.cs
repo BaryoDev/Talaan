@@ -12,7 +12,7 @@ using Output = KeyValuePair<string, byte[]>;
 [TestClass]
 public class EquivalenceTests
 {
-    private static string TestData => Path.Combine(Paths.Root, "tests", "Resibo.Tests", "testdata");
+    private static string TestData => Path.Combine(Paths.Root, "tests", "EveryInvoice.Tests", "testdata");
 
     [ClassInitialize]
     public static void UseTheSameCodes(TestContext context)
@@ -30,7 +30,7 @@ public class EquivalenceTests
     public void Files()
     {
         string[] files = Directory.GetFiles(TestData, "*.xml", SearchOption.AllDirectories)
-            .Concat(Directory.GetFiles(Path.Combine(Paths.Root, "tests", "Resibo.Pdf.Tests"), "*.pdf"))
+            .Concat(Directory.GetFiles(Path.Combine(Paths.Root, "tests", "EveryInvoice.Pdf.Tests"), "*.pdf"))
             .OrderBy(f => f, StringComparer.Ordinal).ToArray();
         Compare("files", Old.Runner.FromFiles(files), New.Runner.FromFiles(files), 500, files);
     }
@@ -150,7 +150,7 @@ public class EquivalenceTests
     [TestMethod]
     public void DamagedCodes()
     {
-        string folder = Directory.CreateTempSubdirectory("resibo-codes").FullName;
+        string folder = Directory.CreateTempSubdirectory("everyinvoice-codes").FullName;
         try
         {
             List<string> files = new List<string>();
@@ -226,7 +226,7 @@ public class EquivalenceTests
     [TestMethod]
     public void InvoicesInsidePdf()
     {
-        string source = Path.Combine(Paths.Root, "tests", "Resibo.Pdf.Tests", "dummy.pdf");
+        string source = Path.Combine(Paths.Root, "tests", "EveryInvoice.Pdf.Tests", "dummy.pdf");
         Compare("pdf", Old.Runner.FromPdf(source), New.Runner.FromPdf(source), 60);
     }
 

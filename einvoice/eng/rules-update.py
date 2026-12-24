@@ -195,7 +195,7 @@ def joined(versions, word):
 
 
 def add_checksums(tree, folder, files):
-    path = "tests/Resibo.Validation.Tests/data/rule-files.sha256"
+    path = "tests/EveryInvoice.Validation.Tests/data/rule-files.sha256"
     lines = tree.read(path).splitlines()
     package = folder.split("/")[0]
     last = max((number for number, line in enumerate(lines) if line[66:].startswith(package + "/")), default=len(lines) - 1)
@@ -217,11 +217,11 @@ DE_FILES = ["schematron/common.sch", "schematron/cii/XRechnung-CII-validation.sc
 
 
 def en_versions(tree):
-    return re.findall(r'public static RuleSet Version[\d_]+ \{ get; \} = Create\("([\d.]+)"\)', tree.read("src/Resibo.Rules.EN16931/En16931Rules.cs"))
+    return re.findall(r'public static RuleSet Version[\d_]+ \{ get; \} = Create\("([\d.]+)"\)', tree.read("src/EveryInvoice.Rules.EN16931/En16931Rules.cs"))
 
 
 def change_en16931(tree, version, files):
-    code = "src/Resibo.Rules.EN16931/En16931Rules.cs"
+    code = "src/EveryInvoice.Rules.EN16931/En16931Rules.cs"
     before = en_versions(tree)
     lower = [v for v in before if order(v) < order(version)]
     if version in before:
@@ -231,17 +231,17 @@ def change_en16931(tree, version, files):
     below = re.escape(max(lower, key=order))
     versions = before + [version]
     for name, data in files.items():
-        tree.add(f"src/Resibo.Rules.EN16931/rules/{version}/{name}", data)
+        tree.add(f"src/EveryInvoice.Rules.EN16931/rules/{version}/{name}", data)
     add_checksums(tree, f"EN16931/{version}", files)
     tree.edit(code, rf"^ *///[^\n]*\n(?= *public static RuleSet Version[\d_]+ \{{ get; \}} = Create\(\"{below}\"\))",
               lambda m: f'    /// <summary>Version {version}.</summary>\n    public static RuleSet Version{names(version)} {{ get; }} = Create("{version}");\n\n' + m[0])
     newest = sorted(versions, key=order, reverse=True)
     tree.edit(code, r"(public static RuleSet Current => )Version[\d_]+;", lambda m: f"{m[1]}Version{names(newest[0])};")
     tree.edit(code, r"new\[\] \{ Version[\d_]+(, Version[\d_]+)* \}", "new[] { " + ", ".join("Version" + names(v) for v in newest) + " }")
-    notice = "src/Resibo.Rules.EN16931/NOTICE.txt"
+    notice = "src/EveryInvoice.Rules.EN16931/NOTICE.txt"
     tree.edit(notice, r"^rules/\d[\d.]*(, rules/\d[\d.]*)*$", ", ".join("rules/" + v for v in sorted(versions, key=order)))
     tree.edit(notice, r"Schematron, versions? [\d.]+\d((, | and )[\d.]+\d)*\.$", f"Schematron, versions {joined(versions, 'and')}.")
-    tree.edit("src/Resibo.Cli/RuleSets.cs", rf'^ *new\("cen-{below}"',
+    tree.edit("src/EveryInvoice.Cli/RuleSets.cs", rf'^ *new\("cen-{below}"',
               lambda m: f'        new("cen-{version}", "EN 16931 rules {version} alone, whatever profile the invoice declares", true, _ => Cen("{version}")),\n' + m[0])
     tree.edit("README.md", r"(Official European rules, versions? )[^|]*(?= \|)", lambda m: m[1] + joined(versions, "and"))
     tree.edit("README.de.md", r"(Amtliche europäische Regeln, Version(?:en)? )[^|]*(?= \|)", lambda m: m[1] + joined(versions, "und"))
@@ -249,13 +249,13 @@ def change_en16931(tree, version, files):
 
 
 def change_xrechnung(tree, version, files, specification, schematron, en16931):
-    code = "src/Resibo.Rules.Germany/GermanRules.cs"
+    code = "src/EveryInvoice.Rules.Germany/GermanRules.cs"
     day = datetime.date.fromisoformat(version)
     text = {language: f"{day.day}{'.' if language == 'de' else ''} {MONTHS[language][day.month - 1]} {day.year}" for language in MONTHS}
     if f"XRechnung_{names(version)}" in tree.read(code):
         return
     for name, data in files.items():
-        tree.add(f"src/Resibo.Rules.Germany/rules/{version}/{name}", data)
+        tree.add(f"src/EveryInvoice.Rules.Germany/rules/{version}/{name}", data)
     add_checksums(tree, f"Germany/{version}", files)
     newest = re.search(r"public static RuleSet Current => (XRechnung_[\d_]+);", tree.read(code))[1]
     released = newest.replace("XRechnung_", "").replace("_", "")
@@ -271,7 +271,7 @@ def change_xrechnung(tree, version, files, specification, schematron, en16931):
 ''' + m[0])
     tree.edit(code, r"(public static RuleSet Current => )XRechnung_[\d_]+;", lambda m: f"{m[1]}XRechnung_{names(version)};")
     tree.edit(code, r"(All => new\[\] \{ )(?=XRechnung_)", lambda m: f"{m[1]}XRechnung_{names(version)}, ")
-    notice = "src/Resibo.Rules.Germany/NOTICE.txt"
+    notice = "src/EveryInvoice.Rules.Germany/NOTICE.txt"
     tree.write(notice, tree.read(notice).rstrip("\n") + f'''
 rules/{version}/scenarios.xml
   Validator Configuration XRechnung {specification}, release {version}
@@ -280,14 +280,14 @@ rules/{version}/schematron
   XRechnung Schematron {schematron}
   https://github.com/itplr-kosit/xrechnung-schematron
 ''')
-    tree.edit("src/Resibo.Cli/RuleSets.cs", r'"EN 16931 rules [\d.]+ and XRechnung rules [\d.]+,', f'"EN 16931 rules {en16931} and XRechnung rules {schematron},')
-    tree.edit("src/Resibo.Cli/RuleSets.cs", r"(var german = GermanRules\.)XRechnung_[\d_]+;", lambda m: f"{m[1]}XRechnung_{names(version)};")
+    tree.edit("src/EveryInvoice.Cli/RuleSets.cs", r'"EN 16931 rules [\d.]+ and XRechnung rules [\d.]+,', f'"EN 16931 rules {en16931} and XRechnung rules {schematron},')
+    tree.edit("src/EveryInvoice.Cli/RuleSets.cs", r"(var german = GermanRules\.)XRechnung_[\d_]+;", lambda m: f"{m[1]}XRechnung_{names(version)};")
     tree.edit("README.md", r"(Official XRechnung rules, release of )[^|]*(?= \|)", lambda m: m[1] + text["en"])
     tree.edit("README.de.md", r"(Amtliche Regeln der XRechnung, Ausgabe vom )[^|]*(?= \|)", lambda m: m[1] + text["de"])
     table_row(tree, r"XRechnung \(", lambda old: re.sub(r"^\S+, (\w+) \S+, Schematron \S+$", rf"{specification}, \1 {version}, Schematron {schematron}", old), lambda old: old)
 
 
-CATALOG = "src/Resibo.Cli/RuleCatalog.cs"
+CATALOG = "src/EveryInvoice.Cli/RuleCatalog.cs"
 CATALOG_FILE = re.compile(r'(?:new|French)\("(?P<path>[^"]+)",(?: "[^"]+",)?\s*"(?P<hash>[0-9a-f]{64})"\)')
 
 
@@ -318,14 +318,14 @@ def change_peppol(tree, version, commit, hashes):
     if f'"peppol-{version}"' in tree.read(CATALOG):
         return
     tree.write(CATALOG, tree.read(CATALOG).replace(block, block + new_block(block, old, version, commit, hashes)))
-    tree.edit("src/Resibo.Cli/RuleSets.cs", rf'^ *new\("peppol-{re.escape(old)}".*\n',
+    tree.edit("src/EveryInvoice.Cli/RuleSets.cs", rf'^ *new\("peppol-{re.escape(old)}".*\n',
               lambda m: m[0] + f'        new("peppol-{version}", "Peppol BIS Billing 3, release {version}", false, root => Unconditional(PeppolRules.Load(root, "{version}"))),\n')
     table_row(tree, r"Peppol BIS Billing 3 \(", lambda cell: f"{cell}, {version}", lambda cell: f"{cell}, `peppol-{version}`")
 
 
 # Where the version of the French rules is named. Not docs/countries.md: its numbers were measured with one version.
-FRENCH_FILES = ["src/Resibo.Cli/RuleSets.cs", "src/Resibo.Cli/Report.cs", "src/Resibo.Rules.France/FrenchRules.cs",
-                "tests/Resibo.Validation.Tests/CommandLineTests.cs", "tests/Resibo.Countries.Tests/RuleSetTests.cs",
+FRENCH_FILES = ["src/EveryInvoice.Cli/RuleSets.cs", "src/EveryInvoice.Cli/Report.cs", "src/EveryInvoice.Rules.France/FrenchRules.cs",
+                "tests/EveryInvoice.Validation.Tests/CommandLineTests.cs", "tests/EveryInvoice.Countries.Tests/RuleSetTests.cs",
                 "docs/en/countries-and-rules.md", "docs/de/countries-and-rules.md"]
 
 
@@ -343,8 +343,8 @@ def change_france(tree, version, commit, hashes):
 
 def change_poland(tree, version, commit, files):
     for name, data in files.items():
-        tree.write(f"src/Resibo.Rules.Poland/Schemas/{name}", data)
-    tree.edit("src/Resibo.Rules.Poland/Schemas/README.md", r"(ksef-docs, commit )[0-9a-f]{40}", lambda m: m[1] + commit)
+        tree.write(f"src/EveryInvoice.Rules.Poland/Schemas/{name}", data)
+    tree.edit("src/EveryInvoice.Rules.Poland/Schemas/README.md", r"(ksef-docs, commit )[0-9a-f]{40}", lambda m: m[1] + commit)
 
 
 # ---- looking and applying ----
@@ -412,7 +412,7 @@ def apply_xrechnung(tree, entry, version, commit):
              **released(source, schematron_tag, f"xrechnung-{specification}-schematron-{schematron}.zip", DE_FILES, SCHEMATRON.split(" ")[0])}
     if re.search(rb"= '@[\w.]+@'", b"".join(files.values())):
         raise ByHand("The released files still have templates in their conditions.")
-    before = re.search(r'xrechnung: "([\d.]+)"', tree.read("src/Resibo.Rules.Germany/GermanRules.cs"))[1]
+    before = re.search(r'xrechnung: "([\d.]+)"', tree.read("src/EveryInvoice.Rules.Germany/GermanRules.cs"))[1]
     change_xrechnung(tree, version, files, specification, schematron, en16931)
     if specification != before:
         notes.append(f"XRechnung itself changes from {before} to {specification}. The writer, the samples and the tables in the README files may need work that this script does not do.")
@@ -452,7 +452,7 @@ def apply_poland(tree, entry, version, commit):
     if set(found) != set(entry["names"]):
         raise ByHand("The list of schema files has changed: " + ", ".join(f"`{n}`" for n in sorted(set(found) ^ set(entry["names"])) if re.fullmatch(r"[\w()./ -]{1,100}", n))
                      + ". This may be a new version of the format, which needs changes in the code.")
-    bundled = [name for name in entry["names"] if (ROOT / "src/Resibo.Rules.Poland/Schemas" / name).exists()]
+    bundled = [name for name in entry["names"] if (ROOT / "src/EveryInvoice.Rules.Poland/Schemas" / name).exists()]
     change_poland(tree, version, commit, rule_files(entry["repository"], commit, {n: f"{entry['path']}/{n}" for n in bundled}, SCHEMA))
     return []
 
@@ -559,13 +559,13 @@ def load_fetched_rules(identity, version):
     if not program:
         return False, "The command line tool was not built."
     with tempfile.TemporaryDirectory() as folder:
-        good, output = run(["dotnet", str(program), "rules", "fetch", name, "--yes"], RESIBO_RULES=folder)
+        good, output = run(["dotnet", str(program), "rules", "fetch", name, "--yes"], EVERYINVOICE_RULES=folder)
         if not good:
             return False, output
         for number, (kind, profile) in enumerate(PROFILES[identity]):
             sample = pathlib.Path(folder, f"{number}.xml")
             sample.write_text(SAMPLES[kind].format(profile), encoding="utf-8")
-            _, report = run(["dotnet", str(program), "validate", "--ruleset", name, str(sample)], RESIBO_RULES=folder)
+            _, report = run(["dotnet", str(program), "validate", "--ruleset", name, str(sample)], EVERYINVOICE_RULES=folder)
             output += report
             # The nearly empty invoice must fail because of rules, not because they could not be loaded.
             if "Rules run:" not in report or "Rule errors:" not in report:

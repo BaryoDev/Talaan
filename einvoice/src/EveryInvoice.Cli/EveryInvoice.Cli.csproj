@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>EveryInvoice.Cli</RootNamespace>
+    <PackageId>EveryInvoice.Cli</PackageId>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>everyinvoice</ToolCommandName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+    <!-- The code is Apache-2.0. The tool contains the EN 16931 rule files (EUPL-1.2), the XRechnung
+         and ZUGFeRD / Factur-X rule files (Apache-2.0) and the Polish FA(3) schema files (MIT). -->
+    <PackageLicenseExpression>Apache-2.0 AND EUPL-1.2 AND MIT</PackageLicenseExpression>
+    <Description>Command line checker for electronic invoices (XRechnung, ZUGFeRD, Factur-X, EN 16931) that runs the official rule files.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EveryInvoice.Rules.Germany\EveryInvoice.Rules.Germany.csproj" />
+    <ProjectReference Include="..\EveryInvoice.Rules.FacturX\EveryInvoice.Rules.FacturX.csproj" />
+    <ProjectReference Include="..\EveryInvoice.Rules.Poland\EveryInvoice.Rules.Poland.csproj" />
+    <ProjectReference Include="..\EveryInvoice.Rules.France\EveryInvoice.Rules.France.csproj" />
+    <ProjectReference Include="..\EveryInvoice.Rules.Belgium\EveryInvoice.Rules.Belgium.csproj" />
+    <InternalsVisibleTo Include="EveryInvoice.Validation.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\NOTICE" Pack="true" PackagePath="licenses/EveryInvoice/" Visible="false" />
+    <None Include="..\EveryInvoice.Rules.EN16931\LICENSE.txt;..\EveryInvoice.Rules.EN16931\NOTICE.txt" Pack="true" PackagePath="licenses/EveryInvoice.Rules.EN16931/" Visible="false" />
+    <None Include="..\EveryInvoice.Rules.Germany\LICENSE.txt;..\EveryInvoice.Rules.Germany\NOTICE.txt" Pack="true" PackagePath="licenses/EveryInvoice.Rules.Germany/" Visible="false" />
+    <None Include="..\EveryInvoice.Rules.FacturX\LICENSE.txt;..\EveryInvoice.Rules.FacturX\NOTICE.txt" Pack="true" PackagePath="licenses/EveryInvoice.Rules.FacturX/" Visible="false" />
+    <None Include="..\EveryInvoice.Rules.Poland\Schemas\LICENSE.txt" Pack="true" PackagePath="licenses/EveryInvoice.Rules.Poland/FA3-schema-MIT.txt" Visible="false" />
+  </ItemGroup>
+
+</Project>

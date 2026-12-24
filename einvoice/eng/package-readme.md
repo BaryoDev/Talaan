@@ -1,23 +1,23 @@
-# Resibo
+# EveryInvoice
 
 Read, write and check electronic invoices in .NET: XRechnung, ZUGFeRD, Factur-X and EN 16931. The checker
 runs the official rule files, unchanged, without Java and without network access.
 
 | Package | Contents |
 | --- | --- |
-| Resibo | Read and write invoices as XML. Replaces ZUGFeRD-csharp 18.0.1 |
-| Resibo.Pdf | The same for PDF files. Replaces ZUGFeRD.PDF-csharp 18.0.1 |
-| Resibo.Validation | The checker, without rules |
-| Resibo.Rules.EN16931 | Official European rules (EUPL-1.2) |
-| Resibo.Rules.Germany | Official XRechnung rules |
-| Resibo.Rules.FacturX | Official ZUGFeRD / Factur-X rules, all profiles |
-| Resibo.Rules.Poland | KSeF FA(3) |
-| Resibo.Rules.France, Resibo.Rules.Belgium | Support for rules whose files are not included |
-| Resibo.Cli | The command `resibo` |
+| EveryInvoice | Read and write invoices as XML. Replaces ZUGFeRD-csharp 18.0.1 |
+| EveryInvoice.Pdf | The same for PDF files. Replaces ZUGFeRD.PDF-csharp 18.0.1 |
+| EveryInvoice.Validation | The checker, without rules |
+| EveryInvoice.Rules.EN16931 | Official European rules (EUPL-1.2) |
+| EveryInvoice.Rules.Germany | Official XRechnung rules |
+| EveryInvoice.Rules.FacturX | Official ZUGFeRD / Factur-X rules, all profiles |
+| EveryInvoice.Rules.Poland | KSeF FA(3) |
+| EveryInvoice.Rules.France, EveryInvoice.Rules.Belgium | Support for rules whose files are not included |
+| EveryInvoice.Cli | The command `everyinvoice` |
 
 ```csharp
-using Resibo.Rules;
-using Resibo.Validation;
+using EveryInvoice.Rules;
+using EveryInvoice.Validation;
 
 var checker = new InvoiceChecker(GermanRules.Current);
 CheckResult result = checker.Check(File.ReadAllText("invoice.xml"));

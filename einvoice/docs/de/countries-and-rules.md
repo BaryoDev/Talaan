@@ -30,7 +30,7 @@ Zuletzt nachgesehen am 24. Dezember 2026.
 | Reform in Frankreich (FNFE-MPE) | 1.4.0.04 | nein, per Abruf | `fr-ctc-1.4.0.04` |
 | UBL.BE (Softwarehersteller, nicht amtlich) | 1.31 | nein, selbst ablegen | `ubl.be-1.31` |
 
-`resibo rules list` zeigt diese Liste mit dem Stand auf dem eigenen Rechner.
+`everyinvoice rules list` zeigt diese Liste mit dem Stand auf dem eigenen Rechner.
 
 ## Deutschland
 
@@ -44,7 +44,7 @@ Ergebnis, solange die passenden Regeln nicht hinzugefügt werden.
 ## ZUGFeRD und Factur-X
 
 ZUGFeRD und Factur-X sind dasselbe Format unter einem deutschen und einem französischen Namen. Das Paket
-`Resibo.Rules.FacturX` enthält die Regeln für alle fünf Profile. In Deutschland ist dies die übliche Prüfung:
+`EveryInvoice.Rules.FacturX` enthält die Regeln für alle fünf Profile. In Deutschland ist dies die übliche Prüfung:
 
 <!-- snippet: check-zugferd -->
 ```csharp
@@ -78,23 +78,23 @@ Die Herausgeber dieser Dateien erlauben die Weitergabe durch Dritte nicht eindeu
 Paket. Für Peppol lädt das Werkzeug sie vom Herausgeber, zeigt die Bedingungen und fragt vorher:
 
 ```bash
-resibo rules fetch peppol-3.0.22
+everyinvoice rules fetch peppol-3.0.22
 ```
 
-Gespeichert werden die Dateien nur, wenn ihre Prüfsummen bekannt sind. Sie liegen dann im Ordner `resibo/rules` der
-lokalen Anwendungsdaten oder in dem Ordner, den die Variable `RESIBO_RULES` nennt. In eigene Pakete oder Repositorys
+Gespeichert werden die Dateien nur, wenn ihre Prüfsummen bekannt sind. Sie liegen dann im Ordner `everyinvoice/rules` der
+lokalen Anwendungsdaten oder in dem Ordner, den die Variable `EVERYINVOICE_RULES` nennt. In eigene Pakete oder Repositorys
 gehören sie nicht, solange der Herausgeber das nicht erlaubt.
 
 Im Code wird der Ordner angegeben:
 
 <!-- snippet: fetched-rules -->
 ```csharp
-string folder = Environment.GetEnvironmentVariable("RESIBO_RULES")!;
+string folder = Environment.GetEnvironmentVariable("EVERYINVOICE_RULES")!;
 RuleSet peppol = BelgianRules.LoadPeppol(folder, "3.0.22");
 var checker = new InvoiceChecker(GermanRules.Current, peppol);
 ```
 
-Die französischen Dateien lädt `resibo rules fetch fr` auf dieselbe Weise. Für UBL.BE gibt es keinen
+Die französischen Dateien lädt `everyinvoice rules fetch fr` auf dieselbe Weise. Für UBL.BE gibt es keinen
 Abruf: Dort sagt der Befehl, woher die Dateien kommen und wohin sie gehören. Die Ordner sind:
 
 | Regeln | Ordner unterhalb des Regelordners | Im Code |
@@ -107,7 +107,7 @@ Abruf: Dort sagt der Befehl, woher die Dateien kommen und wohin sie gehören. Di
 Die Regeln zur Reform stammen von der FNFE-MPE, dem französischen Forum für Standards. Ihre Angaben zur Lizenz
 widersprechen sich. Das [Repository](https://github.com/fnfempe/France_RFE) nennt Apache-2.0. In den Dateien selbst steht
 EUPL 1.4.0, und eine EUPL mit dieser Nummer gibt es nicht. Bis das geklärt ist, sind die Dateien selbst beim Herausgeber
-zu holen. Factur-X-Rechnungen außerhalb der Reformregeln lassen sich mit `Resibo.Rules.FacturX` prüfen.
+zu holen. Factur-X-Rechnungen außerhalb der Reformregeln lassen sich mit `EveryInvoice.Rules.FacturX` prüfen.
 
 ## Belgien
 
@@ -118,7 +118,7 @@ dessen Regeln auch belgische Unternehmensnummern prüfen. Version 3.0.22 gilt bi
 ## Polen
 
 Polen verwendet ein eigenes Format, FA(3), und jede Rechnung läuft über das staatliche System KSeF. Das Paket
-`Resibo.Rules.Poland` liest, schreibt und prüft FA(3)-Dateien und wandelt sie in das Rechnungsmodell dieser Bibliothek
+`EveryInvoice.Rules.Poland` liest, schreibt und prüft FA(3)-Dateien und wandelt sie in das Rechnungsmodell dieser Bibliothek
 um und zurück.
 
 <!-- snippet: poland -->
@@ -137,7 +137,7 @@ CheckResult result = new InvoiceChecker(PolishRules.Fa3).Check(xml);
 
 Über die Beträge sagt eine bestandene Prüfung nichts aus. KSeF rechnet nicht nach und weist eine Rechnung wegen
 Rechenfehlern nicht ab, so das [Handbuch des Ministeriums, Teil II](https://ksef.podatki.gov.pl/media/rronoxyt/podrecznik-ksef-20-cz-ii-wystawianie-i-otrzymywanie-faktur-w-ksef-06082026.pdf)
-(August 2026, Seite 19). Auch Resibo meldet bei FA(3) keine falschen Summen. Sie sind im eigenen Programm zu prüfen.
+(August 2026, Seite 19). Auch EveryInvoice meldet bei FA(3) keine falschen Summen. Sie sind im eigenen Programm zu prüfen.
 
 Das Paket sendet nichts an KSeF. KSeF führt eigene Prüfungen durch, die sich ohne Verbindung nicht nachbilden lassen, zum
 Beispiel auf doppelte Rechnungen und auf Berechtigungen.

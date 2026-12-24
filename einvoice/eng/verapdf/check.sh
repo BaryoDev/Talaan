@@ -4,7 +4,7 @@
 # Without --flavour each file is checked against the PDF/A level it claims, and that level must be PDF/A-3.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-cache="${VERAPDF_CACHE:-$HOME/.cache/resibo-verapdf}"
+cache="${VERAPDF_CACHE:-$HOME/.cache/everyinvoice-verapdf}"
 mkdir -p "$cache/lib" "$cache/classes"
 if [ ! -f "$cache/ready" ] || [ "$here/pom.xml" -nt "$cache/ready" ]; then
   cp "$here/pom.xml" "$cache/pom.xml"

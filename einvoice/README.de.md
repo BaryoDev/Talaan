@@ -1,4 +1,4 @@
-# Resibo
+# EveryInvoice
 
 [English](README.md)
 
@@ -7,12 +7,12 @@ Factur-X und andere Rechnungen nach der europäischen Norm EN 16931.
 
 Sie hat zwei Aufgaben, die sich auch einzeln nutzen lassen.
 
-- **Lesen und Schreiben.** Resibo führt die quelloffenen Pakete ZUGFeRD-csharp und ZUGFeRD.PDF-csharp
+- **Lesen und Schreiben.** EveryInvoice führt die quelloffenen Pakete ZUGFeRD-csharp und ZUGFeRD.PDF-csharp
   fort, deren Unterstützung am 30. November 2026 endete. Vorhandener Code bleibt unverändert.
-- **Prüfen.** Resibo führt die amtlichen Regeldateien unverändert in .NET aus. Dafür sind weder Java
+- **Prüfen.** EveryInvoice führt die amtlichen Regeldateien unverändert in .NET aus. Dafür sind weder Java
   noch eine Netzverbindung nötig. Gemeldet werden die amtlichen Regelnummern und Texte.
 
-Resibo ist eine frühe Vorschau. Die Pakete liegen noch nicht auf nuget.org. Bis dahin lassen sie sich
+EveryInvoice ist eine frühe Vorschau. Die Pakete liegen noch nicht auf nuget.org. Bis dahin lassen sie sich
 mit `dotnet pack` bauen; der Ordner `artifacts/packages` dient dann als Paketquelle.
 
 ## Umstieg mit einer Zeile
@@ -21,10 +21,10 @@ mit `dotnet pack` bauen; der Ordner `artifacts/packages` dient dann als Paketque
 <!-- vorher -->
 <PackageReference Include="ZUGFeRD-csharp" Version="18.0.1" />
 <!-- nachher -->
-<PackageReference Include="Resibo" Version="0.1.0-preview.1" />
+<PackageReference Include="EveryInvoice" Version="0.1.0-preview.1" />
 ```
 
-Für PDF-Dateien wird aus `ZUGFeRD.PDF-csharp` das Paket `Resibo.Pdf`. Die Namensräume heißen weiterhin
+Für PDF-Dateien wird aus `ZUGFeRD.PDF-csharp` das Paket `EveryInvoice.Pdf`. Die Namensräume heißen weiterhin
 `s2industries.ZUGFeRD` und `s2industries.ZUGFeRD.PDF`. Einige Ausgaben unterscheiden sich mit Absicht,
 und zwar dort, wo Version 18.0.1 Dateien schrieb, die die amtlichen Regeln ablehnen. Die
 [Anleitung zum Umstieg](docs/de/switch-from-zugferd-csharp.md) behandelt das und die weniger einfachen
@@ -32,7 +32,7 @@ Fälle.
 
 ## Eine Rechnung prüfen
 
-Im Code, mit den Paketen `Resibo.Validation` und `Resibo.Rules.Germany`:
+Im Code, mit den Paketen `EveryInvoice.Validation` und `EveryInvoice.Rules.Germany`:
 
 <!-- snippet: check -->
 ```csharp
@@ -48,7 +48,7 @@ foreach (Finding finding in result.Findings)
 ```
 
 Damit werden XRechnungen und reine Rechnungen nach EN 16931 geprüft. Für ZUGFeRD und Factur-X kommt das
-Paket `Resibo.Rules.FacturX` hinzu, und die Prüfung erhält beide Regelsätze:
+Paket `EveryInvoice.Rules.FacturX` hinzu, und die Prüfung erhält beide Regelsätze:
 
 <!-- snippet: check-zugferd -->
 ```csharp
@@ -60,12 +60,12 @@ CheckResult result = checker.Check(file);
 Console.WriteLine($"{result.Scenario}: {(result.IsValid ? "passed" : "failed")}");
 ```
 
-Auf der Kommandozeile prüft das Werkzeug `Resibo.Cli` all diese Formate ohne weitere Optionen. Mit
+Auf der Kommandozeile prüft das Werkzeug `EveryInvoice.Cli` all diese Formate ohne weitere Optionen. Mit
 `--german` ist der Bericht deutsch:
 
 <!-- snippet: cli/validate-rules-german -->
 ```console
-$ resibo validate --german no-reference.xml
+$ everyinvoice validate --german no-reference.xml
 no-reference.xml
   NICHT BESTANDEN nach den unten genannten Regeln
   Art des Dokuments: EN16931 XRechnung (UBL Invoice)
@@ -124,21 +124,21 @@ dem laufenden System einer Finanzverwaltung verglichen. Einzelheiten stehen unte
 
 | Paket | Inhalt | Lizenz |
 | --- | --- | --- |
-| `Resibo` | Rechnungen als XML lesen und schreiben | Apache-2.0 |
-| `Resibo.Pdf` | Rechnungen in PDF-Dateien lesen und schreiben | Apache-2.0 |
-| `Resibo.Validation` | Die Prüfung, ohne Regeln | Apache-2.0 |
-| `Resibo.Rules.EN16931` | Amtliche europäische Regeln, Versionen 1.3.16 und 1.3.17 | EUPL-1.2 |
-| `Resibo.Rules.Germany` | Amtliche Regeln der XRechnung, Ausgabe vom 31. August 2026 | Apache-2.0 |
-| `Resibo.Rules.FacturX` | Amtliche Regeln für ZUGFeRD / Factur-X, Versionen 2.5.2 und 2.6 | Apache-2.0 |
-| `Resibo.Rules.Poland` | Format und Prüfungen für FA(3) | Apache-2.0, Schemata MIT |
-| `Resibo.Rules.France` | Unterstützung für die französischen Regeln, ohne die Dateien | Apache-2.0 |
-| `Resibo.Rules.Belgium` | Unterstützung für Peppol und UBL.BE, ohne die Dateien | Apache-2.0 |
-| `Resibo.Cli` | Der Befehl `resibo` | Apache-2.0, enthaltene Regeln wie oben |
+| `EveryInvoice` | Rechnungen als XML lesen und schreiben | Apache-2.0 |
+| `EveryInvoice.Pdf` | Rechnungen in PDF-Dateien lesen und schreiben | Apache-2.0 |
+| `EveryInvoice.Validation` | Die Prüfung, ohne Regeln | Apache-2.0 |
+| `EveryInvoice.Rules.EN16931` | Amtliche europäische Regeln, Versionen 1.3.16 und 1.3.17 | EUPL-1.2 |
+| `EveryInvoice.Rules.Germany` | Amtliche Regeln der XRechnung, Ausgabe vom 31. August 2026 | Apache-2.0 |
+| `EveryInvoice.Rules.FacturX` | Amtliche Regeln für ZUGFeRD / Factur-X, Versionen 2.5.2 und 2.6 | Apache-2.0 |
+| `EveryInvoice.Rules.Poland` | Format und Prüfungen für FA(3) | Apache-2.0, Schemata MIT |
+| `EveryInvoice.Rules.France` | Unterstützung für die französischen Regeln, ohne die Dateien | Apache-2.0 |
+| `EveryInvoice.Rules.Belgium` | Unterstützung für Peppol und UBL.BE, ohne die Dateien | Apache-2.0 |
+| `EveryInvoice.Cli` | Der Befehl `everyinvoice` | Apache-2.0, enthaltene Regeln wie oben |
 
 Einige Regeldateien sind nicht enthalten, weil ihre Herausgeber die Weitergabe durch Dritte nicht
 eindeutig erlauben. Das betrifft Peppol, die Reform in Frankreich und UBL.BE. Die französischen Dateien
 nennen zum Beispiel zwei verschiedene Lizenzen: Apache-2.0 im Repository und EUPL in den Dateien. Für Peppol
-und Frankreich lädt `resibo rules fetch` die Dateien vom Herausgeber auf den eigenen Rechner und vergleicht sie mit einer bekannten Prüfsumme. Sie
+und Frankreich lädt `everyinvoice rules fetch` die Dateien vom Herausgeber auf den eigenen Rechner und vergleicht sie mit einer bekannten Prüfsumme. Sie
 sind dann für den eigenen Gebrauch bestimmt.
 
 ## Grenzen
@@ -147,10 +147,10 @@ sind dann für den eigenen Gebrauch bestimmt.
   Sie bedeutet nicht, dass eine Rechnung steuerlich oder rechtlich richtig ist, und ist keine Beratung.
 - Was nicht in der Datei steht, kann die Prüfung nicht wissen, zum Beispiel ob eine Steuernummer
   existiert oder ob eine Plattform die Rechnung annimmt.
-- Resibo versendet und empfängt keine Rechnungen.
+- EveryInvoice versendet und empfängt keine Rechnungen.
 - Für die ZUGFeRD-Profile MINIMUM, BASIC WL, BASIC und EXTENDED liefern die deutschen Regeln allein kein
-  Ergebnis. Dafür ist `Resibo.Rules.FacturX` hinzuzufügen.
-- Resibo prüft das XML in einer PDF-Datei. Ob die Datei gültiges PDF/A ist, wird nicht geprüft.
+  Ergebnis. Dafür ist `EveryInvoice.Rules.FacturX` hinzuzufügen.
+- EveryInvoice prüft das XML in einer PDF-Datei. Ob die Datei gültiges PDF/A ist, wird nicht geprüft.
 
 ## Anleitungen
 
@@ -167,7 +167,7 @@ sind dann für den eigenen Gebrauch bestimmt.
 
 ## Herkunft
 
-`Resibo` und `Resibo.Pdf` enthalten Code von Stephan Stapel und den Mitwirkenden von ZUGFeRD-csharp,
-genutzt unter der Apache License 2.0. Resibo ist eine unabhängige Fortführung. Es besteht keine
-Verbindung zum ursprünglichen Autor, und Resibo wird von ihm weder empfohlen noch unterstützt.
+`EveryInvoice` und `EveryInvoice.Pdf` enthalten Code von Stephan Stapel und den Mitwirkenden von ZUGFeRD-csharp,
+genutzt unter der Apache License 2.0. EveryInvoice ist eine unabhängige Fortführung. Es besteht keine
+Verbindung zum ursprünglichen Autor, und EveryInvoice wird von ihm weder empfohlen noch unterstützt.
 Einzelheiten stehen in [NOTICE](NOTICE).

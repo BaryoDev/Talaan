@@ -385,7 +385,7 @@ internal static partial class KnownDifferences
     {
         // Names of our enum members and the codes they stand for
         List<(string Name, string Code)> all = new List<(string, string)>();
-        foreach (Type type in System.Reflection.Assembly.Load("Resibo").GetTypes().Where(t => t.IsEnum && t.IsPublic))
+        foreach (Type type in System.Reflection.Assembly.Load("EveryInvoice").GetTypes().Where(t => t.IsEnum && t.IsPublic))
         {
             foreach (System.Reflection.FieldInfo field in type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
             {

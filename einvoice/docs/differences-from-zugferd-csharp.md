@@ -1,6 +1,6 @@
 # Differences from ZUGFeRD-csharp 18.0.1
 
-Resibo and Resibo.Pdf have the same namespaces, types and signatures as ZUGFeRD-csharp and
+EveryInvoice and EveryInvoice.Pdf have the same namespaces, types and signatures as ZUGFeRD-csharp and
 ZUGFeRD.PDF-csharp 18.0.1. Output changes only where 18.0.1 wrote files that the published schemas or
 rules reject, where it dropped or changed data of the invoice, or where its readers returned values that
 are not in the file. This page lists every such change.
@@ -9,7 +9,7 @@ are not in the file. This page lists every such change.
 
 Only where 18.0.1 lost or changed data of your invoice. No file that was valid became invalid.
 
-We wrote the same invoices with 18.0.1 and with Resibo, and checked every pair that differs with the official
+We wrote the same invoices with 18.0.1 and with EveryInvoice, and checked every pair that differs with the official
 rules: KoSIT for XRechnung, schema and Schematron of ZUGFeRD and Factur-X for the rest. Most of the test invoices
 use every property at once or miss mandatory ones, so most of the old files were invalid.
 
@@ -241,7 +241,7 @@ What code for 18.0.1 can rely on, and what is different:
 
 ## Members of older versions
 
-18.0.1 has no `AddTradeAllowanceCharge`, `UnitQuantity` and other members of 16.x and 17.x. Resibo has the ones that
+18.0.1 has no `AddTradeAllowanceCharge`, `UnitQuantity` and other members of 16.x and 17.x. EveryInvoice has the ones that
 cannot change the meaning of code for 18.0.1. They are marked as obsolete. The
 [guide for the switch](en/switch-from-zugferd-csharp.md#from-version-16-or-17) lists them. A tool that lists or stores all
 properties by reflection, such as a JSON serializer, sees `UnitQuantity` next to `NetQuantity`, with the same value. The
@@ -264,7 +264,7 @@ empty or cut off.
 | ZUGFeRD 2.0: extension schema declares the namespace of version 1 | declares the namespace that is used | veraPDF 6.6.2.3.1-1 and -2 |
 | files with a password claim PDF/A | no such claim | PDF/A forbids encryption |
 | dates in UTC but with the local offset | UTC with offset 0 | wrong by the offset |
-| creator and producer `S2 Industries` | `Resibo.Pdf` | our own name |
+| creator and producer `S2 Industries` | `EveryInvoice.Pdf` | our own name |
 | missing Arial, Times New Roman or Courier New: font not embedded | Liberation Sans, Serif or Mono, if installed; they have the same character widths | all fonts must be embedded |
 | bold and italic could be embedded with the regular font | the matching style, if installed | wrong widths |
 
@@ -278,7 +278,7 @@ If a PDF holds several different XML files that could be the invoice, 18.0.1 too
   without, then the newest format. File name and `AFRelationship` decide between equals.
 - If one of these values differs or cannot be read, an `UnsupportedException` names the files.
 
-`Resibo.Validation` uses the same rule, so the invoice that was checked is the one that is read. It also tells which
+`EveryInvoice.Validation` uses the same rule, so the invoice that was checked is the one that is read. It also tells which
 file was used, `LoadFromPdf` does not.
 
 The source PDF must still bring what PDF/A needs. Fonts that are neither embedded nor installed,

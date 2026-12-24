@@ -3,11 +3,11 @@
 [English](../en/pdf-invoices.md) | [Alle Anleitungen](../../README.de.md#anleitungen)
 
 Eine Rechnung nach ZUGFeRD oder Factur-X ist eine PDF-Datei, in der die Rechnungsdaten als XML stecken. Zum Lesen und
-Schreiben dient das Paket `Resibo.Pdf`. Um das XML herauszunehmen und zu prüfen, genügt `Resibo.Validation`.
+Schreiben dient das Paket `EveryInvoice.Pdf`. Um das XML herauszunehmen und zu prüfen, genügt `EveryInvoice.Validation`.
 
 ## Schreiben
 
-Das PDF zeichnet das eigene Programm. Resibo fügt das XML und die Metadaten hinzu.
+Das PDF zeichnet das eigene Programm. EveryInvoice fügt das XML und die Metadaten hinzu.
 
 <!-- snippet: pdf-write -->
 ```csharp
@@ -32,7 +32,7 @@ Console.WriteLine(loaded.InvoiceNo);
 ## Prüfen
 
 `EmbeddedInvoice` nimmt das XML Byte für Byte heraus. Dafür gibt es einen eigenen kleinen PDF-Leser, der für Dateien
-von Fremden gemacht ist. Die Regeln stecken in den Paketen `Resibo.Rules.Germany` und `Resibo.Rules.FacturX`. Zusammen
+von Fremden gemacht ist. Die Regeln stecken in den Paketen `EveryInvoice.Rules.Germany` und `EveryInvoice.Rules.FacturX`. Zusammen
 decken sie jedes Profil ab, das eine ZUGFeRD- oder Factur-X-Datei angeben kann.
 
 <!-- snippet: pdf-check -->
@@ -48,9 +48,9 @@ Auf der Kommandozeile geschieht das von selbst:
 
 <!-- snippet: cli/pdf -->
 ```console
-$ resibo extract invoice.pdf invoice-from-pdf.xml
+$ everyinvoice extract invoice.pdf invoice-from-pdf.xml
 factur-x.xml written to invoice-from-pdf.xml
-$ resibo validate invoice.pdf
+$ everyinvoice validate invoice.pdf
 invoice.pdf
   PASSED the rules listed below
   Kind of document: EN16931 (CII)
@@ -79,14 +79,14 @@ ist das für den Empfänger ein Problem. Beides sollte daher aus denselben Daten
 
 ## PDF/A
 
-ZUGFeRD und Factur-X verlangen PDF/A-3. Die geschriebene Datei ist als PDF/A-3b gekennzeichnet, und Resibo ergänzt,
-was zum angehängten XML gehört. Mängel des übergebenen PDF kann Resibo nicht beheben. Dieses PDF sollte:
+ZUGFeRD und Factur-X verlangen PDF/A-3. Die geschriebene Datei ist als PDF/A-3b gekennzeichnet, und EveryInvoice ergänzt,
+was zum angehängten XML gehört. Mängel des übergebenen PDF kann EveryInvoice nicht beheben. Dieses PDF sollte:
 
 - alle Schriften eingebettet haben,
 - kein Passwort haben,
 - keine Skripte, Videos oder anderen Inhalte enthalten, die PDF/A verbietet.
 
-Resibo prüft das nicht. Mit dem freien Programm [veraPDF](https://verapdf.org/) lassen sich einige Dateien
+EveryInvoice prüft das nicht. Mit dem freien Programm [veraPDF](https://verapdf.org/) lassen sich einige Dateien
 stichprobenweise prüfen.
 
 ## Schriften unter Linux und in Containern

@@ -2,12 +2,12 @@
 
 [Deutsch](../de/updating-rules.md) | [All guides](../../README.md#guides)
 
-The official rules change about once or twice a year. In Resibo they are data, not code, so an update does not
+The official rules change about once or twice a year. In EveryInvoice they are data, not code, so an update does not
 change how your program calls the library.
 
 ## With a new package
 
-Update `Resibo.Rules.Germany`, `Resibo.Rules.EN16931` and `Resibo.Rules.FacturX` as you update any other
+Update `EveryInvoice.Rules.Germany`, `EveryInvoice.Rules.EN16931` and `EveryInvoice.Rules.FacturX` as you update any other
 package. A new package keeps older releases where they are still needed. `GermanRules.ForDate` picks the release for a day:
 
 <!-- snippet: choose-rules -->
@@ -41,14 +41,14 @@ next without a new package, next on 4 January 2027. `FacturXRules.For` takes a d
   [KoSIT configuration](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases).
 - Any other folder must hold Schematron files (`.sch`).
 
-The KoSIT download contains compiled rules (`.xsl`). Resibo needs their source. Unpack the
+The KoSIT download contains compiled rules (`.xsl`). EveryInvoice needs their source. Unpack the
 [XRechnung Schematron](https://github.com/itplr-kosit/xrechnung-schematron/releases) and the
 [EN 16931 rules](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases) of the versions named in the
 release notes into the same folder. The report then names the rule files and not their versions, so note the
 versions yourself.
 
 ```bash
-resibo validate --rules ./xrechnung-new invoice.xml
+everyinvoice validate --rules ./xrechnung-new invoice.xml
 ```
 
 Rule files are programs. Load only files that you trust.
@@ -92,12 +92,12 @@ then makes the change again on the current state.
 
 1. Get the new package from [ferd-net.de](https://www.ferd-net.de).
 2. Read its licence and the day from which it applies.
-3. Put the XML Schema and Schematron files, unchanged, into a new folder below `src/Resibo.Rules.FacturX/rules`. The name is the
+3. Put the XML Schema and Schematron files, unchanged, into a new folder below `src/EveryInvoice.Rules.FacturX/rules`. The name is the
    ZUGFeRD version, an underscore and the Factur-X version, for example `2.6_1.10.0`. The folders inside are the same as there.
 4. Do not add the example invoices or the specification.
 5. Add the version to `FacturXRules.cs`, with the day.
 6. Add the folder to `NOTICE.txt` and to `eng/check-packages.py`.
-7. Add the checksums of the files to `tests/Resibo.Validation.Tests/data/rule-files.sha256`.
+7. Add the checksums of the files to `tests/EveryInvoice.Validation.Tests/data/rule-files.sha256`.
 8. Change the tables in both README files and in [Countries and rules](countries-and-rules.md), in both languages.
 9. Add the folder name that the issue shows to `names` in `eng/rules-watch.json`. The job then closes the issue.
 10. Run the tests and compare with the official checker, see `eng/oracle`.

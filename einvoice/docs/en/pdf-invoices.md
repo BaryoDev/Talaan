@@ -3,11 +3,11 @@
 [Deutsch](../de/pdf-invoices.md) | [All guides](../../README.md#guides)
 
 A ZUGFeRD or Factur-X invoice is a PDF file with the invoice data as XML inside. Reading and writing them
-needs the package `Resibo.Pdf`. Taking the XML out and checking it needs only `Resibo.Validation`.
+needs the package `EveryInvoice.Pdf`. Taking the XML out and checking it needs only `EveryInvoice.Validation`.
 
 ## Write
 
-Your own program draws the PDF. Resibo adds the XML and the metadata.
+Your own program draws the PDF. EveryInvoice adds the XML and the metadata.
 
 <!-- snippet: pdf-write -->
 ```csharp
@@ -32,7 +32,7 @@ Console.WriteLine(loaded.InvoiceNo);
 ## Check
 
 `EmbeddedInvoice` takes the XML out, byte for byte. It has its own small PDF reader, made for files from
-strangers. The packages with rules are `Resibo.Rules.Germany` and `Resibo.Rules.FacturX`. Together they cover
+strangers. The packages with rules are `EveryInvoice.Rules.Germany` and `EveryInvoice.Rules.FacturX`. Together they cover
 every profile a ZUGFeRD or Factur-X file can declare.
 
 <!-- snippet: pdf-check -->
@@ -48,9 +48,9 @@ On the command line this happens by itself:
 
 <!-- snippet: cli/pdf -->
 ```console
-$ resibo extract invoice.pdf invoice-from-pdf.xml
+$ everyinvoice extract invoice.pdf invoice-from-pdf.xml
 factur-x.xml written to invoice-from-pdf.xml
-$ resibo validate invoice.pdf
+$ everyinvoice validate invoice.pdf
 invoice.pdf
   PASSED the rules listed below
   Kind of document: EN16931 (CII)
@@ -78,14 +78,14 @@ that is a problem for the receiver, so create both from the same data.
 
 ## PDF/A
 
-ZUGFeRD and Factur-X ask for PDF/A-3. The written file is marked as PDF/A-3b, and Resibo adds what belongs
+ZUGFeRD and Factur-X ask for PDF/A-3. The written file is marked as PDF/A-3b, and EveryInvoice adds what belongs
 to the attached XML. It cannot repair the PDF you pass in. Your PDF should:
 
 - have all fonts embedded,
 - have no password,
 - contain no scripts, video or other content that PDF/A forbids.
 
-Resibo does not check this. Use [veraPDF](https://verapdf.org/), which is free, on a few of your files.
+EveryInvoice does not check this. Use [veraPDF](https://verapdf.org/), which is free, on a few of your files.
 
 ## Fonts on Linux and in containers
 

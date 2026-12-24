@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>EveryInvoice.Rules</RootNamespace>
+    <IsTrimmable Condition="'$(TargetFramework)' == 'net8.0'">true</IsTrimmable>
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>The official XRechnung rule files of KoSIT (Schematron and scenarios), unmodified, for EveryInvoice.Validation.</Description>
+    <PackageTags>einvoice;xrechnung;germany;schematron</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EveryInvoice.Rules.EN16931\EveryInvoice.Rules.EN16931.csproj" />
+    <InternalsVisibleTo Include="EveryInvoice.Cli" />
+    <InternalsVisibleTo Include="EveryInvoice.Validation.Tests" />
+    <None Include="LICENSE.txt;NOTICE.txt" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <Import Project="..\..\eng\PackRules.targets" />
+
+</Project>

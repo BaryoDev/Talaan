@@ -1,0 +1,4 @@
+$ everyinvoice validate --batch list.txt --out results.jsonl
+$ cat results.jsonl
+{"file":"invoice.xml","valid":true,"scenario":"EN16931 XRechnung (UBL Invoice)","schemaValid":true,"findings":[],"error":null}
+{"file":"no-reference.xml","valid":false,"scenario":"EN16931 XRechnung (UBL Invoice)","schemaValid":true,"findings":[{"id":"BR-DE-15","severity":"fatal","location":"/Q{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice[1]","message":"[BR-DE-15] Das Element \"Buyer reference\" (BT-10) muss übermittelt werden."}],"error":null}

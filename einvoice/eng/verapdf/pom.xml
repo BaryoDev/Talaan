@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Only lists the veraPDF libraries for check.sh; veraPDF is not part of Resibo and not distributed with it. -->
+<!-- Only lists the veraPDF libraries for check.sh; veraPDF is not part of EveryInvoice and not distributed with it. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
   <groupId>local</groupId>

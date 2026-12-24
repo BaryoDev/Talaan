@@ -2,10 +2,10 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
-using Resibo.Validation.Schematron;
-using Resibo.Validation.Xdm;
+using EveryInvoice.Validation.Schematron;
+using EveryInvoice.Validation.Xdm;
 
-namespace Resibo.Differential;
+namespace EveryInvoice.Differential;
 
 internal static class SchematronComparison
 {

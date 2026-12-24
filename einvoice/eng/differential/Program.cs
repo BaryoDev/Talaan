@@ -1,4 +1,4 @@
-using Resibo.Differential;
+using EveryInvoice.Differential;
 
 if (args.Length == 0)
 {

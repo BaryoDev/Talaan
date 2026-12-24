@@ -20,13 +20,13 @@ foreach (Finding finding in result.Findings)
     Console.WriteLine($"{finding.Severity} {finding.RuleId}: {finding.Message}");
 ```
 
-The packages are `Resibo.Validation` and a package with rules, here `Resibo.Rules.Germany`. `Check` takes
+The packages are `EveryInvoice.Validation` and a package with rules, here `EveryInvoice.Rules.Germany`. `Check` takes
 a stream or a string. Use the stream for files: then the encoding of the file is respected.
 
 ## ZUGFeRD and Factur-X
 
 The German rules cover XRechnung and plain EN 16931 invoices. ZUGFeRD and Factur-X have more profiles, from
-MINIMUM to EXTENDED. Add the package `Resibo.Rules.FacturX` and give the checker both rule sets, the German
+MINIMUM to EXTENDED. Add the package `EveryInvoice.Rules.FacturX` and give the checker both rule sets, the German
 one first:
 
 <!-- snippet: check-zugferd -->
@@ -50,9 +50,9 @@ in the official German checker, the German business rules are not run in this ca
 rules are run anyway, so there you may see rule errors too, some of which only follow from the format error.
 
 The ids and texts of format errors are not those of the official checker. Both use `cvc-` codes from the XML Schema
-standard, but the official checker often lists two or three for one mistake where Resibo lists one, or another
+standard, but the official checker often lists two or three for one mistake where EveryInvoice lists one, or another
 one. So do not compare `cvc-` ids between the two. What we compare with the official checker is whether a file
-passes the format check, and we treat every difference as an error in Resibo. The ids of rule errors are the official ones.
+passes the format check, and we treat every difference as an error in EveryInvoice. The ids of rule errors are the official ones.
 
 **Rule errors** say that the XML is well built but the content breaks a rule: a missing Leitweg-ID, a sum
 that does not add up, a VAT category without its reason.
@@ -63,7 +63,7 @@ with `IsAdvisory`.
 
 There is also no verdict if the German rules are loaded and a comment or processing instruction splits a German
 profile id, so that the official checker cannot choose its rules. That checker rejects such
-a file. Resibo then does not ask the rule sets that follow, because the ZUGFeRD / Factur-X rules read the id as a whole
+a file. EveryInvoice then does not ask the rule sets that follow, because the ZUGFeRD / Factur-X rules read the id as a whole
 and could pass the file. A checker with only `FacturXRules`, or `--ruleset facturx-2.5.2` on the command line, still
 checks it with those rules.
 
@@ -213,7 +213,7 @@ A format error:
 
 <!-- snippet: cli/validate-format -->
 ```console
-$ resibo validate bad-format.xml
+$ everyinvoice validate bad-format.xml
 bad-format.xml
   FAILED the format check
   Kind of document: EN16931 XRechnung (UBL Invoice)
@@ -228,11 +228,11 @@ Many files, with one line of JSON for each:
 
 <!-- snippet: cli/batch -->
 ```console
-$ resibo validate --batch list.txt --out results.jsonl
+$ everyinvoice validate --batch list.txt --out results.jsonl
 $ cat results.jsonl
 {"file":"invoice.xml","valid":true,"scenario":"EN16931 XRechnung (UBL Invoice)","schemaValid":true,"findings":[],"error":null}
 {"file":"no-reference.xml","valid":false,"scenario":"EN16931 XRechnung (UBL Invoice)","schemaValid":true,"findings":[{"id":"BR-DE-15","severity":"fatal","location":"/Q{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice[1]","message":"[BR-DE-15] Das Element \"Buyer reference\" (BT-10) muss übermittelt werden."}],"error":null}
 ```
 
 The exit code is 0 when all files passed, 1 when at least one did not, and 2 when the command itself could
-not run. `resibo --help` lists all options.
+not run. `everyinvoice --help` lists all options.

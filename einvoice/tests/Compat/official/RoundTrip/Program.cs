@@ -4,8 +4,8 @@
 // Without --all only files that are valid under the German rules are taken.
 using System.Globalization;
 using System.Xml.Linq;
-using Resibo.Rules;
-using Resibo.Validation;
+using EveryInvoice.Rules;
+using EveryInvoice.Validation;
 using s2industries.ZUGFeRD;
 
 string? outFolder = null;

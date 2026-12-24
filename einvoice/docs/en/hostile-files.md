@@ -2,7 +2,7 @@
 
 [Deutsch](../de/hostile-files.md) | [All guides](../../README.md#guides)
 
-Anyone can send you an invoice file. Resibo treats every file as if an attacker had written it.
+Anyone can send you an invoice file. EveryInvoice treats every file as if an attacker had written it.
 
 ## What the library does
 

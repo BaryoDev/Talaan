@@ -1,4 +1,4 @@
-Resibo
+EveryInvoice
 Copyright 2026 BaryoDev and contributors
 
 This product contains software from ZUGFeRD-csharp and ZUGFeRD.PDF-csharp
@@ -6,11 +6,11 @@ This product contains software from ZUGFeRD-csharp and ZUGFeRD.PDF-csharp
 Stephan Stapel and contributors, Copyright STwo Industries GmbH, and licensed
 under the Apache License, Version 2.0.
 
-The files under src/Resibo, src/Resibo.Pdf, tests/Resibo.Tests and
-tests/Resibo.Pdf.Tests come from that project. They keep their licence headers.
+The files under src/EveryInvoice, src/EveryInvoice.Pdf, tests/EveryInvoice.Tests and
+tests/EveryInvoice.Pdf.Tests come from that project. They keep their licence headers.
 Some of them were changed: each changed file says so below its header, and
 docs/differences-from-zugferd-csharp.md lists the changes in behaviour.
 
-Resibo is an independent continuation. It is not affiliated with, endorsed by or
+EveryInvoice is an independent continuation. It is not affiliated with, endorsed by or
 supported by Stephan Stapel or STwo Industries GmbH. ZUGFeRD is a registered
 trademark of AWV e.V. and is used only to name the invoice format.

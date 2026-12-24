@@ -20,14 +20,14 @@ foreach (Finding finding in result.Findings)
     Console.WriteLine($"{finding.Severity} {finding.RuleId}: {finding.Message}");
 ```
 
-Nötig sind `Resibo.Validation` und ein Paket mit Regeln, hier `Resibo.Rules.Germany`. `Check` nimmt einen Stream
+Nötig sind `EveryInvoice.Validation` und ein Paket mit Regeln, hier `EveryInvoice.Rules.Germany`. `Check` nimmt einen Stream
 oder eine Zeichenkette. Für Dateien ist der Stream richtig, weil dann die Zeichenkodierung der Datei beachtet
 wird.
 
 ## ZUGFeRD und Factur-X
 
 Die deutschen Regeln gelten für XRechnungen und reine Rechnungen nach EN 16931. ZUGFeRD und Factur-X haben weitere
-Profile, von MINIMUM bis EXTENDED. Dafür kommt das Paket `Resibo.Rules.FacturX` hinzu, und die Prüfung erhält beide
+Profile, von MINIMUM bis EXTENDED. Dafür kommt das Paket `EveryInvoice.Rules.FacturX` hinzu, und die Prüfung erhält beide
 Regelsätze, den deutschen zuerst:
 
 <!-- snippet: check-zugferd -->
@@ -52,9 +52,9 @@ diesem Fall nicht ausgeführt. Die Regeln für ZUGFeRD / Factur-X laufen trotzde
 Regelfehler erscheinen, von denen manche nur eine Folge des Formatfehlers sind.
 
 Die Kennungen und Texte der Formatfehler sind nicht die des amtlichen Validators. Beide verwenden `cvc-`-Codes aus
-dem Standard XML Schema. Der amtliche Validator nennt für einen Fehler aber oft zwei oder drei, Resibo dagegen einen oder
+dem Standard XML Schema. Der amtliche Validator nennt für einen Fehler aber oft zwei oder drei, EveryInvoice dagegen einen oder
 einen anderen. `cvc-`-Kennungen eignen sich daher nicht für einen Vergleich der beiden. Verglichen wird mit dem amtlichen
-Validator, ob eine Datei die Formatprüfung besteht. Jede Abweichung gilt als Fehler in Resibo. Die Kennungen der Regelfehler sind die amtlichen.
+Validator, ob eine Datei die Formatprüfung besteht. Jede Abweichung gilt als Fehler in EveryInvoice. Die Kennungen der Regelfehler sind die amtlichen.
 
 **Regelfehler** bedeuten, dass das XML richtig aufgebaut ist, der Inhalt aber eine Regel verletzt: eine fehlende
 Leitweg-ID, eine Summe, die nicht aufgeht, eine Umsatzsteuerkategorie ohne Begründung.
@@ -65,7 +65,7 @@ aufgeführt und mit `IsAdvisory` gekennzeichnet.
 
 Kein Ergebnis gibt es auch, wenn die deutschen Regeln geladen sind und ein Kommentar oder eine Verarbeitungsanweisung eine
 deutsche Profilkennung teilt, sodass der amtliche Validator seine Regeln nicht wählen kann. Er
-weist eine solche Datei zurück. Resibo fragt dann die folgenden Regelsätze nicht mehr, denn die Regeln für ZUGFeRD /
+weist eine solche Datei zurück. EveryInvoice fragt dann die folgenden Regelsätze nicht mehr, denn die Regeln für ZUGFeRD /
 Factur-X lesen die Kennung als Ganzes und könnten die Datei bestehen lassen. Eine Prüfung nur mit `FacturXRules` oder mit
 `--ruleset facturx-2.5.2` auf der Kommandozeile prüft sie weiterhin nach diesen Regeln.
 
@@ -220,7 +220,7 @@ Ein Formatfehler:
 
 <!-- snippet: cli/validate-format -->
 ```console
-$ resibo validate bad-format.xml
+$ everyinvoice validate bad-format.xml
 bad-format.xml
   FAILED the format check
   Kind of document: EN16931 XRechnung (UBL Invoice)
@@ -235,11 +235,11 @@ Viele Dateien, mit einer JSON-Zeile je Datei:
 
 <!-- snippet: cli/batch -->
 ```console
-$ resibo validate --batch list.txt --out results.jsonl
+$ everyinvoice validate --batch list.txt --out results.jsonl
 $ cat results.jsonl
 {"file":"invoice.xml","valid":true,"scenario":"EN16931 XRechnung (UBL Invoice)","schemaValid":true,"findings":[],"error":null}
 {"file":"no-reference.xml","valid":false,"scenario":"EN16931 XRechnung (UBL Invoice)","schemaValid":true,"findings":[{"id":"BR-DE-15","severity":"fatal","location":"/Q{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice[1]","message":"[BR-DE-15] Das Element \"Buyer reference\" (BT-10) muss übermittelt werden."}],"error":null}
 ```
 
 Der Rückgabewert ist 0, wenn alle Dateien bestanden haben, 1, wenn mindestens eine nicht bestanden hat, und 2, wenn
-der Befehl selbst nicht ausgeführt werden konnte. `resibo --help` nennt alle Optionen.
+der Befehl selbst nicht ausgeführt werden konnte. `everyinvoice --help` nennt alle Optionen.

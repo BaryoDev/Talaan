@@ -7,16 +7,16 @@ Diese Seite zeigt, wie eine Rechnung erstellt, gespeichert, wieder eingelesen un
 ## Installieren
 
 ```xml
-<PackageReference Include="Resibo" Version="0.1.0-preview.1" />
-<PackageReference Include="Resibo.Rules.Germany" Version="0.1.0-preview.1" />
+<PackageReference Include="EveryInvoice" Version="0.1.0-preview.1" />
+<PackageReference Include="EveryInvoice.Rules.Germany" Version="0.1.0-preview.1" />
 ```
 
-`Resibo` liest und schreibt Rechnungen. `Resibo.Rules.Germany` prüft sie und bringt `Resibo.Validation`
+`EveryInvoice` liest und schreibt Rechnungen. `EveryInvoice.Rules.Germany` prüft sie und bringt `EveryInvoice.Validation`
 mit. Wird nur eines von beiden gebraucht, genügt das jeweilige Paket. Sollen auch ZUGFeRD und Factur-X geprüft
-werden, kommt `Resibo.Rules.FacturX` hinzu, siehe [Rechnungen prüfen](checking-invoices.md).
+werden, kommt `EveryInvoice.Rules.FacturX` hinzu, siehe [Rechnungen prüfen](checking-invoices.md).
 
-`Resibo` läuft unter .NET 8 oder neuer, .NET Framework 4.6.1 oder neuer und überall, wo .NET Standard 2.0
-unterstützt wird. `Resibo.Pdf` braucht auf der älteren Plattform .NET Framework 4.6.2. Die Prüfung läuft
+`EveryInvoice` läuft unter .NET 8 oder neuer, .NET Framework 4.6.1 oder neuer und überall, wo .NET Standard 2.0
+unterstützt wird. `EveryInvoice.Pdf` braucht auf der älteren Plattform .NET Framework 4.6.2. Die Prüfung läuft
 unter .NET 8 oder neuer und überall, wo .NET Standard 2.0 unterstützt wird.
 
 Die Pakete liegen noch nicht auf nuget.org. Sie lassen sich in dem Ordner bauen, in dem
@@ -24,7 +24,7 @@ Die Pakete liegen noch nicht auf nuget.org. Sie lassen sich in dem Ordner bauen,
 
 ```bash
 for project in src/*/*.csproj; do dotnet pack "$project" -c Release; done
-dotnet nuget add source "$PWD/artifacts/packages" --name resibo
+dotnet nuget add source "$PWD/artifacts/packages" --name everyinvoice
 ```
 
 ## Eine Rechnung erstellen
@@ -150,15 +150,15 @@ correction.Save("correction.xml", ZUGFeRDVersion.Version23, Profile.XRechnung, Z
 
 ## Auf der Kommandozeile
 
-`Resibo.Cli` ist ein .NET-Werkzeug.
+`EveryInvoice.Cli` ist ein .NET-Werkzeug.
 
 ```bash
-dotnet tool install --global Resibo.Cli --version 0.1.0-preview.1
+dotnet tool install --global EveryInvoice.Cli --version 0.1.0-preview.1
 ```
 
 <!-- snippet: cli/validate -->
 ```console
-$ resibo validate invoice.xml
+$ everyinvoice validate invoice.xml
 invoice.xml
   PASSED the rules listed below
   Kind of document: EN16931 XRechnung (UBL Invoice)

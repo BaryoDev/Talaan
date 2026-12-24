@@ -6,8 +6,8 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../../src/Resibo/Resibo.csproj" />
-    <ProjectReference Include="../../../../src/Resibo.Rules.Germany/Resibo.Rules.Germany.csproj" />
-    <ProjectReference Include="../../../../src/Resibo.Validation/Resibo.Validation.csproj" />
+    <ProjectReference Include="../../../../src/EveryInvoice/EveryInvoice.csproj" />
+    <ProjectReference Include="../../../../src/EveryInvoice.Rules.Germany/EveryInvoice.Rules.Germany.csproj" />
+    <ProjectReference Include="../../../../src/EveryInvoice.Validation/EveryInvoice.Validation.csproj" />
   </ItemGroup>
 </Project>

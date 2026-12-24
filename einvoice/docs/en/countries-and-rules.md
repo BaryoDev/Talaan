@@ -30,7 +30,7 @@ Last looked up on 24 December 2026.
 | French reform (FNFE-MPE) | 1.4.0.04 | no, fetched | `fr-ctc-1.4.0.04` |
 | UBL.BE (software vendors, not official) | 1.31 | no, place by hand | `ubl.be-1.31` |
 
-`resibo rules list` shows this list with the state on your computer.
+`everyinvoice rules list` shows this list with the state on your computer.
 
 ## Germany
 
@@ -44,7 +44,7 @@ no verdict unless you add the rules for them.
 ## ZUGFeRD and Factur-X
 
 ZUGFeRD and Factur-X are the same format under a German and a French name. The package
-`Resibo.Rules.FacturX` holds the rules for all five profiles. For German users this is the usual checker:
+`EveryInvoice.Rules.FacturX` holds the rules for all five profiles. For German users this is the usual checker:
 
 <!-- snippet: check-zugferd -->
 ```csharp
@@ -78,23 +78,23 @@ The publishers of these files do not clearly allow others to pass them on. There
 package. For Peppol the tool downloads them from the publisher, shows the terms and asks first:
 
 ```bash
-resibo rules fetch peppol-3.0.22
+everyinvoice rules fetch peppol-3.0.22
 ```
 
-The files are saved only if their checksums are the known ones. They go to the folder `resibo/rules` in
-your local application data, or to the folder in the variable `RESIBO_RULES`. Do not put them into your own
+The files are saved only if their checksums are the known ones. They go to the folder `everyinvoice/rules` in
+your local application data, or to the folder in the variable `EVERYINVOICE_RULES`. Do not put them into your own
 packages or repositories unless the publisher allows it.
 
 In code, name the folder:
 
 <!-- snippet: fetched-rules -->
 ```csharp
-string folder = Environment.GetEnvironmentVariable("RESIBO_RULES")!;
+string folder = Environment.GetEnvironmentVariable("EVERYINVOICE_RULES")!;
 RuleSet peppol = BelgianRules.LoadPeppol(folder, "3.0.22");
 var checker = new InvoiceChecker(GermanRules.Current, peppol);
 ```
 
-The French files are downloaded the same way with `resibo rules fetch fr`. UBL.BE has no download:
+The French files are downloaded the same way with `everyinvoice rules fetch fr`. UBL.BE has no download:
 there the command tells where to get the files and where to put them. The folders are:
 
 | Rules | Folder below the rules folder | In code |
@@ -107,7 +107,7 @@ there the command tells where to get the files and where to put them. The folder
 The rules for the reform come from FNFE-MPE, the French standards forum. Its statements on the licence
 contradict each other. The [repository](https://github.com/fnfempe/France_RFE) says Apache-2.0. The files
 themselves say EUPL 1.4.0, and there is no EUPL with that number. Until that is cleared up, you get the files from the
-publisher yourself. Factur-X invoices outside the reform rules can be checked with `Resibo.Rules.FacturX`.
+publisher yourself. Factur-X invoices outside the reform rules can be checked with `EveryInvoice.Rules.FacturX`.
 
 ## Belgium
 
@@ -118,7 +118,7 @@ from 22 February 2027.
 ## Poland
 
 Poland uses its own format, FA(3), and every invoice goes through the government system KSeF. The package
-`Resibo.Rules.Poland` reads, writes and checks FA(3) files and converts from and to the invoice model of
+`EveryInvoice.Rules.Poland` reads, writes and checks FA(3) files and converts from and to the invoice model of
 this library.
 
 <!-- snippet: poland -->
@@ -137,7 +137,7 @@ CheckResult result = new InvoiceChecker(PolishRules.Fa3).Check(xml);
 
 A passed check says nothing about the sums. KSeF does not verify calculations and does not reject an
 invoice because of them, says the ministry's [handbook, part II](https://ksef.podatki.gov.pl/media/rronoxyt/podrecznik-ksef-20-cz-ii-wystawianie-i-otrzymywanie-faktur-w-ksef-06082026.pdf)
-(August 2026, page 19). Resibo reports no wrong sums for FA(3) either, so check them in your own program.
+(August 2026, page 19). EveryInvoice reports no wrong sums for FA(3) either, so check them in your own program.
 
 The package does not send anything to KSeF. KSeF makes checks of its own that cannot be repeated offline,
 for example for duplicates and permissions.

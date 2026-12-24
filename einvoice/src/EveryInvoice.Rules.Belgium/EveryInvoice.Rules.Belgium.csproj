@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>EveryInvoice.Rules</RootNamespace>
+    <IsTrimmable Condition="'$(TargetFramework)' == 'net8.0'">true</IsTrimmable>
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <Description>Peppol BIS Billing 3 and UBL.BE rules for Belgian invoices, for EveryInvoice.Validation. The rule files are not included.</Description>
+    <PackageTags>einvoice;peppol;belgium;ubl.be;schematron;ubl</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EveryInvoice.Validation\EveryInvoice.Validation.csproj" />
+    <ProjectReference Include="..\EveryInvoice.Rules.EN16931\EveryInvoice.Rules.EN16931.csproj" />
+    <InternalsVisibleTo Include="EveryInvoice.Cli" />
+    <InternalsVisibleTo Include="EveryInvoice.Countries.Tests" />
+  </ItemGroup>
+
+</Project>

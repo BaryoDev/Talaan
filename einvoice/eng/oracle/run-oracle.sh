@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Runs the official checkers over a list of files. Needs the KoSIT validator jar and its
 # XRechnung configuration, which are not part of this repository:
-#   RESIBO_LAB=/path/to/lab ./run-oracle.sh kosit list.txt out.jsonl [threads]
-#   RESIBO_LAB=/path/to/lab ./run-oracle.sh xslt a.xsl,b.xsl list.txt out.jsonl [threads]
-#   RESIBO_LAB=/path/to/lab ./run-oracle.sh set <name in rule-sets.tsv> list.txt out.jsonl [threads]
+#   EVERYINVOICE_LAB=/path/to/lab ./run-oracle.sh kosit list.txt out.jsonl [threads]
+#   EVERYINVOICE_LAB=/path/to/lab ./run-oracle.sh xslt a.xsl,b.xsl list.txt out.jsonl [threads]
+#   EVERYINVOICE_LAB=/path/to/lab ./run-oracle.sh set <name in rule-sets.tsv> list.txt out.jsonl [threads]
 #   ./run-oracle.sh values values.xsd in.tsv out.tsv
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-lab="${RESIBO_LAB:-/home/user/einvoice-lab}"
+lab="${EVERYINVOICE_LAB:-/home/user/einvoice-lab}"
 jar="$lab/tools/validator/validator-1.6.3-standalone.jar"
-classes="${TMPDIR:-/tmp}/resibo-oracle-classes"
+classes="${TMPDIR:-/tmp}/everyinvoice-oracle-classes"
 if [ ! -f "$classes/Oracle.class" ] || [ "$here/Oracle.java" -nt "$classes/Oracle.class" ]; then
   mkdir -p "$classes"
   javac -d "$classes" -cp "$jar" "$here/Oracle.java"

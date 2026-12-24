@@ -144,7 +144,7 @@ public static class CodeWalk
             Type code = Nullable.GetUnderlyingType(type) ?? type;
             foreach (string kind in new[] { "null", "default", "-1", "250", "999", "9999", int.MaxValue.ToString(), "Unknown" })
             {
-                if ((kind == "null" && code == type) || (kind == "Unknown" && (!Enum.IsDefined(code, "Unknown") || code == typeof(CurrencyCodes) || code == typeof(InvoiceType)))) // those two are only in Resibo
+                if ((kind == "null" && code == type) || (kind == "Unknown" && (!Enum.IsDefined(code, "Unknown") || code == typeof(CurrencyCodes) || code == typeof(InvoiceType)))) // those two are only in EveryInvoice
                 {
                     continue;
                 }

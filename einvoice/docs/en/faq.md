@@ -19,7 +19,7 @@ use both in commercial programs. Versions that have been published stay under th
 
 ## Does the EUPL of the European rules affect my program?
 
-`Resibo.Rules.EN16931` contains the official files unchanged, under the EUPL 1.2. Your own code only uses the
+`EveryInvoice.Rules.EN16931` contains the official files unchanged, under the EUPL 1.2. Your own code only uses the
 package. If you pass the package on, its licence text and notices must go with it. This is our reading and not
 legal advice.
 
@@ -27,7 +27,7 @@ legal advice.
 
 Usually because the other one uses other rules or another version. Compare `RulesChecked` with what the other
 tool names. If the official KoSIT validator with the same configuration gives a different verdict, that is an
-error in Resibo. Please report it.
+error in EveryInvoice. Please report it.
 
 ## Why do I get "no verdict"?
 
@@ -44,19 +44,19 @@ reference (BT-10). In code that is `InvoiceDescriptor.ReferenceOrderNo`. If it i
 
 ## Are messages in German possible?
 
-The official texts of the XRechnung rules are German, those of the European rules are English. Resibo does not
+The official texts of the XRechnung rules are German, those of the European rules are English. EveryInvoice does not
 translate them. For common rules there are short explanations in both languages (`Hint` and `HintGerman`, or
 `--german` on the command line).
 
 ## Does it need Java, Saxon or a server?
 
 No. The rules run in your process. Nothing is sent anywhere. The only command that uses the network is
-`resibo rules fetch`.
+`everyinvoice rules fetch`.
 
 ## Does it work with trimming and native AOT?
 
 The checker, the European and the German rules are built with the trimming and AOT analysers switched on. We
-have not tested every combination. `Resibo` and `Resibo.Pdf` make no such promise.
+have not tested every combination. `EveryInvoice` and `EveryInvoice.Pdf` make no such promise.
 
 ## Does it send invoices?
 
