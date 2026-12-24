@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using Resibo.Validation.XPath;
@@ -32,7 +33,10 @@ internal static class ScenarioFile
         {
             var name = (string)s.Element(Ns + "name")!;
             var namespaces = s.Elements(Ns + "namespace").ToDictionary(n => (string)n.Attribute("prefix")!, n => n.Value.Trim());
-            var match = XPathMatcher.Compile(s.Element(Ns + "match")!.Value.Trim(), namespaces);
+            var condition = s.Element(Ns + "match")!.Value.Trim();
+            var match = XPathMatcher.Compile(condition, namespaces);
+            // The conditions of the German file name one root element and one id.
+            var whole = Regex.Match(condition, @"^exists\(\s*/(\w+):(\w+)[^'""]*=\s*'([^']+)'[^'""]*$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
             var format = s.Element(Ns + "validateWithXmlSchema") is { } x ? schema(Location(x)) : default;
             var levels = new Dictionary<string, Severity>();
             foreach (var level in s.Descendants(Ns + "customLevel"))
@@ -41,6 +45,8 @@ internal static class ScenarioFile
             return new Scenario(name, d => match.Matches(d.Tree))
             {
                 MustMatchAlone = true,
+                MatchesWholeId = !whole.Success || !namespaces.TryGetValue(whole.Groups[1].Value, out var root) ? null
+                    : d => d.ProfileId == whole.Groups[3].Value && !d.ProfileIdWasTrimmed && d.RootName == whole.Groups[2].Value && d.RootNamespace == root,
                 Schema = format.Item1,
                 SchemaInfo = format.Item2,
                 Schematrons = s.Elements(Ns + "validateWithSchematron").Select(e => schematron(Location(e))).ToList(),

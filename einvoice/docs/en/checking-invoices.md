@@ -61,6 +61,12 @@ There is a third case. When no loaded rule set knows the profile, there is **no 
 says so. If the general European rules fit the format, their findings are listed for information, marked
 with `IsAdvisory`.
 
+There is also no verdict if the German rules are loaded and a comment or processing instruction splits a German
+profile id, so that the official checker cannot choose its rules. That checker rejects such
+a file. Resibo then does not ask the rule sets that follow, because the ZUGFeRD / Factur-X rules read the id as a whole
+and could pass the file. A checker with only `FacturXRules`, or `--ruleset facturx-2.5.2` on the command line, still
+checks it with those rules.
+
 <!-- snippet: results -->
 ```csharp
 CheckResult result = checker.Check(xml);

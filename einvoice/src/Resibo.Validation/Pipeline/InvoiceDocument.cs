@@ -43,6 +43,9 @@ internal sealed class InvoiceDocument
     /// </summary>
     public string? ProfileId { get; private set; }
 
+    /// <summary>True when <see cref="ProfileId"/> had white space around it, which is cut off there.</summary>
+    public bool ProfileIdWasTrimmed { get; private set; }
+
     /// <summary>The original bytes, or null when the caller passed text.</summary>
     public byte[]? Bytes { get; private set; }
 
@@ -191,6 +194,7 @@ internal sealed class InvoiceDocument
                     else if (reader.NodeType is XmlNodeType.EndElement or XmlNodeType.Element)
                     {
                         document.ProfileId = profile.ToString().Trim(' ', '\t', '\r', '\n');
+                        document.ProfileIdWasTrimmed = document.ProfileId.Length < profile.Length;
                         profile = null;
                     }
                 }

@@ -65,9 +65,10 @@ mehrere übrig, vergleicht `Extract` fünf Werte: Rechnungsnummer, Rechnungsdatu
 Gesamtbetrag mit Umsatzsteuer.
 
 - **Alle fünf sind in jeder Datei gleich:** Es ist eine Rechnung in mehreren Formaten, etwa ZUGFeRD 1.0 neben ZUGFeRD 2.
-  `Extract` nimmt das neueste Format. In `Note` steht, welche Datei verwendet wurde und welche nicht. Dateinamen und der
-  Eintrag `AFRelationship` entscheiden nur zwischen gleich neuen Formaten. Geprüft wird nur die verwendete Datei, die
-  anderen können also Fehler enthalten.
+  `Extract` zieht eine Datei mit Rechnungspositionen einer ohne vor, wie sie die Profile MINIMUM und BASIC WL liefern.
+  Danach zählt das neueste Format. Dateiname und dann der Eintrag `AFRelationship` entscheiden nur, wenn die Dateien
+  immer noch gleichauf liegen. In `Note` steht, welche Datei verwendet wurde und welche nicht. Geprüft wird nur die
+  verwendete Datei, die anderen können also Fehler enthalten.
 - **Ein Wert weicht ab, fehlt oder ist nicht lesbar:** `Extract` löst eine `InvalidDataException` aus, denn niemand kann
   sagen, welche Rechnung gemeint ist. Das gilt auch, wenn nichts eine der Dateien vor die andere stellt.
 

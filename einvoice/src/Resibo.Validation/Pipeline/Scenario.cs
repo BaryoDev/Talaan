@@ -46,6 +46,12 @@ internal sealed class Scenario
     /// </summary>
     public bool MustMatchAlone { get; init; }
 
+    /// <summary>
+    /// For scenarios of a KoSIT file: whether the document has the root element and the profile id of
+    /// this scenario when the id is read as a whole, without the comments in it.
+    /// </summary>
+    public Func<InvoiceDocument, bool>? MatchesWholeId { get; init; }
+
     /// <summary>The format check, or null when the scenario has none.</summary>
     public Lazy<SchemaStep>? Schema { get; init; }
 

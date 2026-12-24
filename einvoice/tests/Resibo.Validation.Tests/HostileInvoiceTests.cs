@@ -310,23 +310,25 @@ public class PdfTests
         return Latin(pdf + "trailer <</Root 1 0 R>>");
     }
 
+    private const string Line = "<ram:IncludedSupplyChainTradeLineItem/>";
+
     // The five values that make two files the same invoice, in each format.
-    private static string Zugferd1(string number = "R-1", string date = "20250131", string seller = "Muster GmbH", string currency = "EUR", string total = "119.00") =>
+    private static string Zugferd1(string number = "R-1", string date = "20250131", string seller = "Muster GmbH", string currency = "EUR", string total = "119.00", string line = Line) =>
         $"<rsm:CrossIndustryDocument xmlns:rsm='urn:ferd:CrossIndustryDocument:invoice:1p0' xmlns:ram='r'><rsm:HeaderExchangedDocument><ram:ID>{number}</ram:ID>"
-        + $"<ram:IssueDateTime><DateTimeString format='102'>{date}</DateTimeString></ram:IssueDateTime></rsm:HeaderExchangedDocument><rsm:SpecifiedSupplyChainTradeTransaction>"
+        + $"<ram:IssueDateTime><DateTimeString format='102'>{date}</DateTimeString></ram:IssueDateTime></rsm:HeaderExchangedDocument><rsm:SpecifiedSupplyChainTradeTransaction>{line}"
         + $"<ram:ApplicableSupplyChainTradeAgreement><ram:SellerTradeParty><ram:Name>{seller}</ram:Name></ram:SellerTradeParty></ram:ApplicableSupplyChainTradeAgreement>"
         + $"<ram:ApplicableSupplyChainTradeSettlement><ram:InvoiceCurrencyCode>{currency}</ram:InvoiceCurrencyCode><ram:SpecifiedTradeSettlementMonetarySummation>"
         + $"<ram:GrandTotalAmount>{total}</ram:GrandTotalAmount></ram:SpecifiedTradeSettlementMonetarySummation></ram:ApplicableSupplyChainTradeSettlement></rsm:SpecifiedSupplyChainTradeTransaction></rsm:CrossIndustryDocument>";
 
-    private static string Cii(string profile, string total = "119", string more = "") =>
+    private static string Cii(string profile, string total = "119", string more = "", string line = Line) =>
         $"<rsm:CrossIndustryInvoice xmlns:rsm='x' xmlns:ram='r'><rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>{profile}</ram:ID>"
         + "</ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext><rsm:ExchangedDocument><ram:ID>R-1</ram:ID><ram:IssueDateTime><DateTimeString format='102'>20250131</DateTimeString>"
-        + "</ram:IssueDateTime></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty><ram:Name>Muster  GmbH </ram:Name></ram:SellerTradeParty>"
+        + "</ram:IssueDateTime></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction>" + line + "<ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty><ram:Name>Muster  GmbH </ram:Name></ram:SellerTradeParty>"
         + "</ram:ApplicableHeaderTradeAgreement><ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
         + $"<ram:GrandTotalAmount>{total}</ram:GrandTotalAmount>{more}</ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>";
 
     private const string UblVersion = "<Invoice xmlns='u'><ID>R-1</ID><IssueDate>2025-01-31</IssueDate><DocumentCurrencyCode>EUR</DocumentCurrencyCode><AccountingSupplierParty><Party><PartyLegalEntity>"
-        + "<RegistrationName>Muster GmbH</RegistrationName></PartyLegalEntity></Party></AccountingSupplierParty><LegalMonetaryTotal><TaxInclusiveAmount>119.0</TaxInclusiveAmount></LegalMonetaryTotal></Invoice>";
+        + "<RegistrationName>Muster GmbH</RegistrationName></PartyLegalEntity></Party></AccountingSupplierParty><LegalMonetaryTotal><TaxInclusiveAmount>119.0</TaxInclusiveAmount></LegalMonetaryTotal><InvoiceLine/></Invoice>";
 
     [TestMethod]
     public void TheNewestFormatOfOneInvoiceIsTaken()
@@ -365,6 +367,40 @@ public class PdfTests
         Assert.AreEqual("a.xml", EmbeddedInvoice.Extract(WithFiles(two, i => i == 0 ? "/AFRelationship/Source" : "/AFRelationship/Unspecified")).FileName);
         // Nothing puts one before the other.
         Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(WithFiles(two)));
+    }
+
+    // MINIMUM and BASIC WL hold totals only. The complete invoice counts, whatever its age or name.
+    [TestMethod]
+    [DataRow("urn:factur-x.eu:1p0:minimum")]
+    [DataRow("urn:factur-x.eu:1p0:basicwl")]
+    public void AFileWithInvoiceLinesComesFirst(string profile)
+    {
+        var totals = Cii(profile, line: "");
+        var full = Cii("urn:cen.eu:en16931:2017");
+        foreach (var files in new[]
+        {
+            new[] { ("factur-x.xml", totals, true), ("xrechnung.xml", UblVersion, true) },
+            new[] { ("factur-x.xml", totals, true), ("zugferd.xml", full, true) },
+            new[] { ("factur-x.xml", totals, true), ("ZUGFeRD-invoice.xml", Zugferd1(), true) },
+            new[] { ("a.xml", totals, true), ("b.xml", Zugferd1(), true) },
+        })
+        foreach (var order in new[] { files, Enumerable.Reverse(files).ToArray() })
+        {
+            var found = EmbeddedInvoice.Extract(WithFiles(order));
+            Assert.AreEqual(files[1].Item2, Encoding.UTF8.GetString(found.Xml));
+            StringAssert.Contains(found.Note, "Not used: " + files[0].Item1 + " (CII, without invoice lines).");
+        }
+
+        // Then the format: the old file with lines loses to a newer one with lines.
+        var three = EmbeddedInvoice.Extract(WithFiles(("factur-x.xml", totals, true), ("zugferd-invoice.xml", Zugferd1(), true), ("zugferd.xml", full, true)));
+        Assert.AreEqual("zugferd.xml", three.FileName);
+        // Neither has lines: the newest format, as before.
+        Assert.AreEqual("b.xml", EmbeddedInvoice.Extract(WithFiles(("a.xml", Zugferd1(line: ""), true), ("b.xml", totals, true))).FileName);
+        // A line with the wrong place does not count.
+        var misplaced = Cii(profile, line: "", more: Line);
+        Assert.AreEqual("xrechnung.xml", EmbeddedInvoice.Extract(WithFiles(("factur-x.xml", misplaced, true), ("xrechnung.xml", UblVersion, true))).FileName);
+        // Another total is still another invoice.
+        Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(WithFiles(("factur-x.xml", Cii(profile, "118", line: ""), true), ("xrechnung.xml", UblVersion, true))));
     }
 
     [TestMethod]

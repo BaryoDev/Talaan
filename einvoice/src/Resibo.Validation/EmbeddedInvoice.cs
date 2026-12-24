@@ -10,9 +10,10 @@ namespace Resibo.Validation;
 /// zugferd-invoice.xml, xrechnung.xml, zugferd.xml), only they count, else all .xml files whose
 /// root element is an invoice. If several are left that are not identical, they may be the same
 /// invoice in two formats: number, issue date, name of the seller, currency and total with VAT are
-/// equal. Then the newest format is taken and <see cref="Note"/> says so. Otherwise there is no way
-/// to tell which one is meant, and that is an error. The loader of the package Resibo.Pdf uses the
-/// same rule, so the invoice that was checked is the one that is read.
+/// equal. Then a file with invoice lines is taken before one without, after that the newest format,
+/// and <see cref="Note"/> says so. Otherwise there is no way to tell which one is meant, and that is
+/// an error. The loader of the package Resibo.Pdf uses the same rule, so the invoice that was checked
+/// is the one that is read.
 /// </para>
 /// </summary>
 public sealed class EmbeddedInvoice
@@ -114,7 +115,7 @@ public sealed class EmbeddedInvoice
                     ? "The PDF has no embedded files, so it is not an e-invoice."
                     : "The PDF has embedded files, but none of them is an invoice in XML.");
             if (found.All(f => f.Xml.SequenceEqual(found[0].Xml))) return found[0];
-            return NewestOfOneInvoice(found)
+            return BestOfOneInvoice(found)
                 ?? throw new InvalidDataException($"The PDF holds more than one invoice: {string.Join(", ", found.Select(f => BareName(f.FileName)))}.");
         }
         catch (PdfFormatException e)
@@ -124,7 +125,7 @@ public sealed class EmbeddedInvoice
     }
 
     // Null when they are different invoices, when that cannot be told, or when nothing puts one first.
-    private static EmbeddedInvoice? NewestOfOneInvoice(List<EmbeddedInvoice> found)
+    private static EmbeddedInvoice? BestOfOneInvoice(List<EmbeddedInvoice> found)
     {
         var files = new List<(EmbeddedInvoice File, InvoiceIdentity Identity)>();
         foreach (var file in found)
@@ -134,14 +135,16 @@ public sealed class EmbeddedInvoice
             if (files.Count > 0 && identity.Key != files[0].Identity.Key) return null;
             files.Add((file, identity));
         }
-        var sorted = files.OrderByDescending(f => f.Identity.Age).ThenBy(f => Rank(f.File).Name).ThenBy(f => Rank(f.File).Relationship).ToList();
+        var sorted = files.OrderByDescending(f => f.Identity.HasLines).ThenByDescending(f => f.Identity.Age)
+            .ThenBy(f => Rank(f.File).Name).ThenBy(f => Rank(f.File).Relationship).ToList();
         var (first, second) = (sorted[0], sorted[1]);
-        if (first.Identity.Age == second.Identity.Age && Rank(first.File) == Rank(second.File)) return null;
+        if (first.Identity.HasLines == second.Identity.HasLines && first.Identity.Age == second.Identity.Age
+            && Rank(first.File) == Rank(second.File)) return null;
 
         first.File.Note = $"The PDF holds this invoice in more than one format. Used: {Describe(first)}. Not used: {string.Join(", ", sorted.Skip(1).Select(Describe))}.";
         return first.File;
 
-        static string Describe((EmbeddedInvoice File, InvoiceIdentity Identity) f) => $"{BareName(f.File.FileName)} ({f.Identity.Format})";
+        static string Describe((EmbeddedInvoice File, InvoiceIdentity Identity) f) => $"{BareName(f.File.FileName)} ({f.Identity.Format}{(f.Identity.HasLines ? "" : ", without invoice lines")})";
     }
 
     private static (int Name, int Relationship) Rank(EmbeddedInvoice file)

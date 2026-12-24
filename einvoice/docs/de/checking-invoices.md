@@ -63,6 +63,12 @@ Es gibt einen dritten Fall. Kennt keiner der geladenen Regelsätze das Profil, g
 dann in `Error`. Passen die allgemeinen europäischen Regeln zum Format, werden deren Befunde zur Information
 aufgeführt und mit `IsAdvisory` gekennzeichnet.
 
+Kein Ergebnis gibt es auch, wenn die deutschen Regeln geladen sind und ein Kommentar oder eine Verarbeitungsanweisung eine
+deutsche Profilkennung teilt, sodass der amtliche Validator seine Regeln nicht wählen kann. Er
+weist eine solche Datei zurück. Resibo fragt dann die folgenden Regelsätze nicht mehr, denn die Regeln für ZUGFeRD /
+Factur-X lesen die Kennung als Ganzes und könnten die Datei bestehen lassen. Eine Prüfung nur mit `FacturXRules` oder mit
+`--ruleset facturx-2.5.2` auf der Kommandozeile prüft sie weiterhin nach diesen Regeln.
+
 <!-- snippet: results -->
 ```csharp
 CheckResult result = checker.Check(xml);

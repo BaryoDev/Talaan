@@ -44,8 +44,9 @@ internal sealed class InvoiceIdentity
         "LegalMonetaryTotal/TaxInclusiveAmount",
     };
 
-    private InvoiceIdentity(string key, string format, int age)
+    private InvoiceIdentity(string key, bool hasLines, string format, int age)
     {
+        HasLines = hasLines;
         Key = key;
         Format = format;
         Age = age;
@@ -53,6 +54,9 @@ internal sealed class InvoiceIdentity
 
     /// <summary>The five values. Equal for the same invoice in another format.</summary>
     public string Key { get; }
+
+    /// <summary>False for the profiles MINIMUM and BASIC WL, which hold totals only.</summary>
+    public bool HasLines { get; }
 
     /// <summary>Name of the format for people.</summary>
     public string Format { get; }
@@ -67,7 +71,7 @@ internal sealed class InvoiceIdentity
         {
             var document = InvoiceDocument.FromBytes(xml);
             if (!Paths.TryGetValue(document.RootName, out var paths)) return null;
-            var values = ReadValues(document, paths);
+            var values = ReadValues(document, paths, out var hasLines);
             if (values is null) return null;
 
             var date = values[1].Trim();
@@ -83,10 +87,10 @@ internal sealed class InvoiceIdentity
             var key = string.Join("\n", number, day.ToString("yyyyMMdd", CultureInfo.InvariantCulture), seller, currency, total.ToString("G29", CultureInfo.InvariantCulture));
             return document.RootName switch
             {
-                "CrossIndustryDocument" => new InvoiceIdentity(key, "ZUGFeRD 1.0", 1),
-                "CrossIndustryInvoice" when document.ProfileId?.Contains(":2p0:") == true => new InvoiceIdentity(key, "ZUGFeRD 2.0", 2),
-                "CrossIndustryInvoice" => new InvoiceIdentity(key, "CII", 3),
-                _ => new InvoiceIdentity(key, "UBL", 3),
+                "CrossIndustryDocument" => new InvoiceIdentity(key, hasLines, "ZUGFeRD 1.0", 1),
+                "CrossIndustryInvoice" when document.ProfileId?.Contains(":2p0:") == true => new InvoiceIdentity(key, hasLines, "ZUGFeRD 2.0", 2),
+                "CrossIndustryInvoice" => new InvoiceIdentity(key, hasLines, "CII", 3),
+                _ => new InvoiceIdentity(key, hasLines, "UBL", 3),
             };
         }
         catch (UnreadableDocumentException)
@@ -95,8 +99,9 @@ internal sealed class InvoiceIdentity
         }
     }
 
-    private static string[]? ReadValues(InvoiceDocument document, string[] paths)
+    private static string[]? ReadValues(InvoiceDocument document, string[] paths, out bool hasLines)
     {
+        hasLines = false;
         var values = new StringBuilder?[paths.Length];
         var path = new List<string>();
         var current = -1;
@@ -110,6 +115,8 @@ internal sealed class InvoiceIdentity
                     path.RemoveRange(reader.Depth - 1, path.Count - (reader.Depth - 1));
                     path.Add(reader.LocalName);
                     if (current >= 0) return null; // A value with elements inside.
+                    hasLines |= path.Count == 1 ? path[0] is "InvoiceLine" or "CreditNoteLine"
+                        : path.Count == 2 && path[1] == "IncludedSupplyChainTradeLineItem";
                     var at = path.Count > 6 ? -1 : Array.IndexOf(paths, string.Join("/", path));
                     if (at < 0) break;
                     if (values[at] is not null) return null;

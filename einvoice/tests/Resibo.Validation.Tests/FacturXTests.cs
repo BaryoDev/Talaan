@@ -48,6 +48,41 @@ public class FacturXTests
         }
     }
 
+    // The German conditions compare pieces of text, the Factur-X rules the id as a whole. Where the
+    // official German checker cannot choose, the Factur-X rules must not call the invoice valid.
+    [TestMethod]
+    [DataRow("urn:cen.eu:<!-- c -->en16931:2017")]
+    [DataRow("urn:cen.eu:en16931:201<?p x?>7")]
+    public void AnIdTheGermanCheckerCannotReadIsNotPassedOn(string id)
+    {
+        var xml = WithProfile(id);
+        Assert.IsTrue(RuleSets.Create("by-profile", null).Check(WithProfile(En16931)).IsValid);
+        foreach (var name in new[] { "by-profile", "auto" })
+        {
+            var result = RuleSets.Create(name, null).Check(xml);
+            Assert.IsFalse(result.IsValid, name);
+            Assert.IsNull(result.Scenario, name);
+            Assert.AreEqual(En16931, result.ProfileId);
+            StringAssert.Contains(result.Error, "The id is split");
+        }
+        // Asked for by name, the Factur-X rules still check it.
+        foreach (var name in new[] { "facturx-2.5.2", "facturx-2.6" })
+            Assert.IsTrue(RuleSets.Create(name, null).Check(xml).IsValid, name);
+    }
+
+    [TestMethod]
+    public void WhiteSpaceAroundTheIdIsRejectedByBoth()
+    {
+        foreach (var name in new[] { "by-profile", "auto", "facturx-2.5.2", "facturx-2.6" })
+            Assert.IsFalse(RuleSets.Create(name, null).Check(WithProfile(" urn:cen.eu:en16931:2017\n")).IsValid, name);
+    }
+
+    [TestMethod]
+    [DataRow("urn:cen.eu:en16931:2017#compliant#<!-- c -->urn:factur-x.eu:1p0:basic")]
+    [DataRow(" urn:factur-x.eu:1p0:basicwl ")]
+    public void OtherProfilesAreStillReadAsAWhole(string id) =>
+        StringAssert.StartsWith(RuleSets.Create("by-profile", null).Check(WithProfile(id)).Scenario, "ZUGFeRD / Factur-X BASIC");
+
     [TestMethod]
     public void TheCodeListsBesideTheRulesAreRead()
     {

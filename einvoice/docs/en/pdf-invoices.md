@@ -64,9 +64,10 @@ A PDF may hold several XML files. Those with a standard name such as `factur-x.x
 `Extract` looks at five values: invoice number, issue date, name of the seller, currency and total with VAT.
 
 - **All five are the same in every file:** it is one invoice in several formats, for example ZUGFeRD 1.0 beside
-  ZUGFeRD 2. `Extract` takes the newest format, and `Note` says which file was used and which were not. The file names
-  and the `AFRelationship` entry only decide between files of equally new formats. Only the file that was used is
-  checked, so the others may still have mistakes.
+  ZUGFeRD 2. `Extract` prefers a file with invoice lines to one without, such as the profiles MINIMUM and BASIC WL.
+  After that it takes the newest format. The file names and then the `AFRelationship` entry only decide if the files are
+  still equal. `Note` says which file was used and which were not. Only the file that was used is checked, so the
+  others may still have mistakes.
 - **One value differs, is missing or cannot be read:** `Extract` raises an `InvalidDataException`, because nobody can
   say which invoice is meant. The same happens if nothing puts one file before the other.
 
