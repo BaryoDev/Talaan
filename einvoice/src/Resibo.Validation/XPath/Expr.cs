@@ -5,10 +5,18 @@ namespace Resibo.Validation.XPath;
 /// <summary>What is known about a value before it is computed.</summary>
 internal enum ValueKind : byte { Unknown, Nodes, Boolean, Numeric, OtherAtomic }
 
+/// <summary>What is known about the numbers in a value before it is computed. A Decimal may still turn out to be an
+/// xs:integer, but Saxon then divides and casts it as a decimal.</summary>
+internal enum StaticNumber : byte { Unknown, None, Integer, Decimal }
+
 /// <summary>A compiled expression. Instances are immutable and shared between threads.</summary>
 internal abstract class Expr
 {
     public virtual ValueKind Kind => ValueKind.Unknown;
+    public virtual StaticNumber Number => StaticNumber.Unknown;
+
+    protected static StaticNumber Either(StaticNumber a, StaticNumber b) =>
+        a == StaticNumber.Unknown || b == StaticNumber.Unknown ? StaticNumber.Unknown : a > b ? a : b;
 
     public abstract XdmValue Eval(Context c);
 
@@ -106,6 +114,14 @@ internal sealed class Literal : Expr
     };
 
     public override XdmValue Eval(Context c) => Value;
+
+    public override StaticNumber Number => Value switch
+    {
+        IntegerItem => StaticNumber.Integer,
+        DecimalItem => StaticNumber.Decimal,
+        { Count: 0 } => StaticNumber.None,
+        _ => StaticNumber.Unknown,
+    };
 }
 
 internal sealed class ContextItemExpr : Expr
@@ -135,7 +151,13 @@ internal sealed class LocalVariable : Expr
 {
     private readonly int _slot;
 
-    public LocalVariable(int slot) => _slot = slot;
+    public LocalVariable(int slot, StaticNumber number)
+    {
+        _slot = slot;
+        Number = number;
+    }
+
+    public override StaticNumber Number { get; }
 
     public override XdmValue Eval(Context c)
     {
@@ -165,6 +187,8 @@ internal sealed class GlobalVariable : Expr
 
     public GlobalVariable(GlobalDeclaration declaration) => _declaration = declaration;
 
+    public override StaticNumber Number => _declaration.Value?.Number ?? StaticNumber.Unknown;
+
     public override XdmValue Eval(Context c)
     {
         XdmValue?[] globals = c.Env.Globals;
@@ -185,6 +209,16 @@ internal sealed class SequenceExpr : Expr
 
     public SequenceExpr(Expr[] items) => _items = items;
 
+    public override StaticNumber Number
+    {
+        get
+        {
+            var number = StaticNumber.None;
+            foreach (Expr e in _items) number = Either(number, e.Number);
+            return number;
+        }
+    }
+
     public override XdmValue Eval(Context c)
     {
         var result = new SequenceBuilder();
@@ -200,7 +234,32 @@ internal sealed class SequenceExpr : Expr
     }
 }
 
-internal sealed class AndExpr : Expr
+/// <summary>Base of "and" and "or". As in Saxon an error in one operand does not count when another operand decides.</summary>
+internal abstract class LogicalExpr : Expr
+{
+    /// <summary>Whether some operand has the value that settles the result.</summary>
+    protected static bool Decide(Expr[] operands, bool deciding, Context c)
+    {
+        XPathException? error = null;
+        var state = new Context.State(c);
+        foreach (Expr e in operands)
+        {
+            try
+            {
+                if (e.Test(c) == deciding) return true;
+            }
+            catch (XPathException x) when (!x.IsLimit)
+            {
+                error = x;
+                c.Restore(state);
+                c.Env.SpendOnError();
+            }
+        }
+        return error is null ? false : throw error;
+    }
+}
+
+internal sealed class AndExpr : LogicalExpr
 {
     private readonly Expr[] _operands;
 
@@ -209,15 +268,10 @@ internal sealed class AndExpr : Expr
     public override ValueKind Kind => ValueKind.Boolean;
     public override XdmValue Eval(Context c) => BooleanItem.Of(Test(c));
 
-    public override bool Test(Context c)
-    {
-        foreach (Expr e in _operands)
-            if (!e.Test(c)) return false;
-        return true;
-    }
+    public override bool Test(Context c) => !Decide(_operands, false, c);
 }
 
-internal sealed class OrExpr : Expr
+internal sealed class OrExpr : LogicalExpr
 {
     private readonly Expr[] _operands;
 
@@ -226,12 +280,7 @@ internal sealed class OrExpr : Expr
     public override ValueKind Kind => ValueKind.Boolean;
     public override XdmValue Eval(Context c) => BooleanItem.Of(Test(c));
 
-    public override bool Test(Context c)
-    {
-        foreach (Expr e in _operands)
-            if (e.Test(c)) return true;
-        return false;
-    }
+    public override bool Test(Context c) => Decide(_operands, true, c);
 }
 
 internal sealed class IfExpr : Expr
@@ -246,6 +295,7 @@ internal sealed class IfExpr : Expr
     }
 
     public override ValueKind Kind => _then.Kind == _else.Kind ? _then.Kind : ValueKind.Unknown;
+    public override StaticNumber Number => Either(_then.Number, _else.Number);
     public override XdmValue Eval(Context c) => (_condition.Test(c) ? _then : _else).Eval(c);
     public override bool Test(Context c) => (_condition.Test(c) ? _then : _else).Test(c);
     public override bool Exists(Context c) => (_condition.Test(c) ? _then : _else).Exists(c);
@@ -343,13 +393,20 @@ internal sealed class ArithmeticExpr : Expr
 {
     private readonly Expr _left, _right;
     private readonly ArithmeticOp _op;
+    private readonly bool _decimal;
 
     public ArithmeticExpr(Expr left, Expr right, ArithmeticOp op)
     {
         _left = left;
         _right = right;
         _op = op;
+        Number = Either(left.Number, right.Number);
+        _decimal = op == ArithmeticOp.Divide && Number == StaticNumber.Decimal;
+        if (op == ArithmeticOp.IntegerDivide) Number = StaticNumber.Integer;
+        else if (op == ArithmeticOp.Divide && Number == StaticNumber.Integer) Number = StaticNumber.Unknown;
     }
+
+    public override StaticNumber Number { get; }
 
     public override ValueKind Kind => _left.Kind == ValueKind.Numeric && _right.Kind == ValueKind.Numeric ? ValueKind.Numeric : ValueKind.Unknown;
 
@@ -358,7 +415,7 @@ internal sealed class ArithmeticExpr : Expr
         AtomicValue? a = _left.EvalAtomic(c);
         if (a is null) return XdmValue.Empty;
         AtomicValue? b = _right.EvalAtomic(c);
-        return b is null ? XdmValue.Empty : Arithmetic.Compute(a, b, _op, c.Env);
+        return b is null ? XdmValue.Empty : _decimal ? Arithmetic.DivideDecimals((NumericItem)a, (NumericItem)b) : Arithmetic.Compute(a, b, _op, c.Env);
     }
 }
 
@@ -374,6 +431,7 @@ internal sealed class UnaryExpr : Expr
     }
 
     public override ValueKind Kind => ValueKind.Numeric;
+    public override StaticNumber Number => _operand.Number;
 
     public override XdmValue Eval(Context c)
     {
@@ -407,6 +465,8 @@ internal sealed class RangeExpr : Expr
     private const int MaxLength = 50_000_000;
 
     private readonly Expr _from, _to;
+
+    public override StaticNumber Number => StaticNumber.Integer;
 
     public RangeExpr(Expr from, Expr to)
     {
@@ -462,6 +522,7 @@ internal sealed class ForExpr : Expr
     }
 
     public override ValueKind Kind => _body.Kind is ValueKind.Nodes or ValueKind.Unknown ? _body.Kind : ValueKind.Unknown;
+    public override StaticNumber Number => _body.Number;
 
     public override XdmValue Eval(Context c)
     {
@@ -497,6 +558,7 @@ internal sealed class LetExpr : Expr
     }
 
     public override ValueKind Kind => _body.Kind;
+    public override StaticNumber Number => _body.Number;
 
     private void Bind(Context c) => c.Slots[_slot] = _value is Literal l ? l.Value : new LazyValue(_value, c.Snapshot());
 
@@ -627,6 +689,8 @@ internal sealed class TreatExpr : Expr
     private readonly Expr _operand;
     private readonly SequenceType _type;
 
+    public override StaticNumber Number => _type.Atomic?.StaticNumber ?? StaticNumber.Unknown;
+
     public TreatExpr(Expr operand, SequenceType type)
     {
         _operand = operand;
@@ -656,11 +720,14 @@ internal sealed class CastExpr : Expr
     }
 
     public override ValueKind Kind => _type.IsNumeric ? ValueKind.Numeric : _type.Primitive == Primitive.Boolean ? ValueKind.Boolean : ValueKind.OtherAtomic;
+    public override StaticNumber Number => _type.StaticNumber;
 
     public override XdmValue Eval(Context c)
     {
         AtomicValue? a = _operand.EvalAtomic(c);
         if (a is null) return _allowsEmpty ? XdmValue.Empty : throw new XPathException("XPTY0004", "An empty sequence cannot be cast to " + _type + ".");
+        // Saxon drops a cast to xs:decimal of something it knows to be a decimal, even if that is an xs:integer now.
+        if (_operand.Number == StaticNumber.Decimal && ReferenceEquals(_type, AtomicType.Decimal)) return a;
         return Casting.Cast(a, _type, _namespaces);
     }
 }

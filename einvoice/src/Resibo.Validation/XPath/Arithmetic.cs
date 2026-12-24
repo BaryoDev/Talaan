@@ -41,15 +41,16 @@ internal static class Arithmetic
                 case ArithmeticOp.Multiply: return IntegerItem.Of(x * y);
             }
             if (y.IsZero) throw DivisionByZero();
-            // As in Saxon, where it decides how the quotient compares with the text "-0".
-            if (op == ArithmeticOp.Divide && x.Sign >= 0 && y.Sign > 0 && x <= int.MaxValue && y <= int.MaxValue && (x % y).IsZero) return IntegerItem.Of(x / y);
-            return op switch
+            if (op == ArithmeticOp.Divide)
             {
-                ArithmeticOp.IntegerDivide => IntegerItem.Of(BigInteger.Divide(x, y)),
-                ArithmeticOp.Modulo => IntegerItem.Of(BigInteger.Remainder(x, y)),
-                _ => new DecimalItem(BigDecimal.Divide(new BigDecimal(x, 0), new BigDecimal(y, 0))),
-            };
+                // Saxon has a fast path here that keeps an even quotient an xs:integer and rounds the others differently.
+                bool small = x.Sign >= 0 && y.Sign > 0 && x <= int.MaxValue && y <= int.MaxValue;
+                if (small && (x % y).IsZero) return IntegerItem.Of(x / y);
+                return new DecimalItem(BigDecimal.Divide(new BigDecimal(x, 0), new BigDecimal(y, 0), small, small));
+            }
+            return op == ArithmeticOp.IntegerDivide ? IntegerItem.Of(BigInteger.Divide(x, y)) : IntegerItem.Of(BigInteger.Remainder(x, y));
         }
+        if (op == ArithmeticOp.Divide) return DivideDecimals(a, b);
         BigDecimal p = a.ToBigDecimal(), q = b.ToBigDecimal();
         switch (op)
         {
@@ -60,10 +61,16 @@ internal static class Arithmetic
         if (q.IsZero) throw DivisionByZero();
         return op switch
         {
-            ArithmeticOp.Divide => new DecimalItem(BigDecimal.Divide(p, q)),
             ArithmeticOp.IntegerDivide => IntegerItem.Of(BigDecimal.IntegerDivide(p, q)),
             _ => new DecimalItem(BigDecimal.Remainder(p, q)),
         };
+    }
+
+    public static NumericItem DivideDecimals(NumericItem a, NumericItem b)
+    {
+        BigDecimal p = a.ToBigDecimal(), q = b.ToBigDecimal();
+        if (q.IsZero) throw DivisionByZero();
+        return new DecimalItem(BigDecimal.Divide(p, q, a is IntegerItem, b is IntegerItem));
     }
 
     private static NumericItem Doubles(double x, double y, ArithmeticOp op, bool single)
@@ -80,7 +87,7 @@ internal static class Arithmetic
                 if (y == 0) throw DivisionByZero();
                 if (double.IsNaN(x) || double.IsNaN(y) || double.IsInfinity(x))
                     throw new XPathException("FOAR0002", "idiv has no integer result for " + NumberFormat.ToXPathString(x) + " and " + NumberFormat.ToXPathString(y) + ".");
-                return IntegerItem.Of(BigDecimal.FromDouble(x / y).Truncate());
+                return IntegerItem.Of(BigDecimal.IntegerFromDouble(single ? (float)x / (float)y : x / y));
         }
         return single ? new FloatItem((float)r) : new DoubleItem(r);
     }
@@ -147,11 +154,11 @@ internal static class Arithmetic
             if (!divide) throw new XPathException("FODT0002", "A duration cannot be multiplied by infinity.");
             return new DurationItem(d.Type, 0, BigDecimal.Zero);
         }
-        BigDecimal by = factor.ToBigDecimal();
         BigDecimal value = d.Primitive == Primitive.YearMonthDuration ? new BigDecimal(d.Months, 0) : d.Seconds;
-        BigDecimal result = divide ? BigDecimal.Divide(value, by) : value * by;
+        // Saxon multiplies by the double 1/n and keeps nanoseconds, so a third of 26 hours is short of 8:40 by one.
+        BigDecimal result = value * BigDecimal.ShortestFromDouble(divide ? 1 / f : f);
         return d.Primitive == Primitive.YearMonthDuration
             ? DurationItem.OfMonths(result.Round(0).Truncate())
-            : DurationItem.OfSeconds(result);
+            : DurationItem.OfSeconds(result.TruncateToNanos());
     }
 }

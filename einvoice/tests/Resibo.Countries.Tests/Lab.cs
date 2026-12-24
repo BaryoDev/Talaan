@@ -39,14 +39,21 @@ internal static class Lab
         return folder;
     }
 
-    public static void Java(params string[] arguments)
+    public static void Java(params string[] arguments) => Run("java", new[] { "-Xmx3g", "-Xss16m" }.Concat(arguments));
+
+    /// <summary>Runs compiled Schematron files with Saxon, see eng/oracle/run-oracle.sh.</summary>
+    public static void Saxon(string xslts, string list, string output, [System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
+        Run("bash", new[] { Path.Combine(Path.GetDirectoryName(here)!, "../../eng/oracle/run-oracle.sh"), "xslt", xslts, list, output, "3" });
+
+    private static void Run(string program, IEnumerable<string> arguments)
     {
-        var start = new ProcessStartInfo("java") { RedirectStandardError = true, RedirectStandardOutput = true };
+        var start = new ProcessStartInfo(program) { RedirectStandardError = true, RedirectStandardOutput = true };
         start.Environment["LC_ALL"] = "C.UTF-8";
-        foreach (var a in new[] { "-Xmx3g", "-Xss16m" }.Concat(arguments)) start.ArgumentList.Add(a);
+        start.Environment["RESIBO_LAB"] = Root;
+        foreach (var a in arguments) start.ArgumentList.Add(a);
         Process process;
         try { process = Process.Start(start)!; }
-        catch (System.ComponentModel.Win32Exception) { Assert.Inconclusive("Java is not installed."); throw; }
+        catch (System.ComponentModel.Win32Exception) { Assert.Inconclusive(program + " is not installed."); throw; }
         using (process)
         {
             var output = process.StandardOutput.ReadToEndAsync();

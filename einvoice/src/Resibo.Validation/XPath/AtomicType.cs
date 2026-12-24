@@ -87,5 +87,12 @@ internal sealed class AtomicType
 
     public bool IsNumeric => Primitive is Primitive.Integer or Primitive.Decimal or Primitive.Double or Primitive.Float;
 
+    public StaticNumber StaticNumber => Primitive switch
+    {
+        Primitive.Integer => StaticNumber.Integer,
+        Primitive.Decimal => StaticNumber.Decimal,
+        _ => StaticNumber.Unknown,
+    };
+
     public override string ToString() => "xs:" + Name;
 }

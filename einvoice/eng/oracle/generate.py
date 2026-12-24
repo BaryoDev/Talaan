@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generates invoices for comparing resibo with the official checkers.
 
-  generate.py --out DIR --count N [--seed S] [--first I] [--corpus LIST] [--kind valid|mixed|xsd]
+  generate.py --out DIR --count N [--seed S] [--first I] [--corpus LIST [--corpus-only]] [--kind valid|mixed|xsd]
 
 Every file depends only on the seed and its number, so a run can be repeated and split into
 parts (--first). About a third is meant to be valid. The rest gets one to three mistakes: wrong
@@ -495,9 +495,9 @@ def damage_tree(r, root, xsd=False):
     return 'none'
 
 
-def make(seed, number, kind, corpus):
+def make(seed, number, kind, corpus, share=.4):
     r = random.Random('%s/%s' % (seed, number))
-    if corpus and r.random() < .4:
+    if corpus and r.random() < share:
         root = parse(r.choice(corpus))
         mistakes = r.choice([1, 1, 1, 2, 3])
     else:
@@ -525,6 +525,7 @@ def main():
     a.add_argument('--seed', default='1')
     a.add_argument('--kind', choices=['valid', 'mixed', 'xsd'], default='mixed')
     a.add_argument('--corpus')
+    a.add_argument('--corpus-only', action='store_true', help='only change invoices of the corpus')
     a = a.parse_args()
     corpus = [l.strip() for l in open(a.corpus) if l.strip()] if a.corpus else []
     os.makedirs(a.out, exist_ok=True)
@@ -532,7 +533,7 @@ def main():
         for i in range(a.first, a.first + a.count):
             path = os.path.abspath(os.path.join(a.out, '%07d.xml' % i))
             with open(path, 'w', encoding='utf-8') as f:
-                f.write(make(a.seed, i, a.kind, corpus))
+                f.write(make(a.seed, i, a.kind, corpus, 1 if a.corpus_only else .4))
             names.write(path + '\n')
 
 

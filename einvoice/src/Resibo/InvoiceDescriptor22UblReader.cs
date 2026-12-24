@@ -502,7 +502,9 @@ namespace s2industries.ZUGFeRD
 
             retval.SpecifiedProcuringProject = new SpecifiedProcuringProject
             {
-                ID = XmlUtils.NodeAsString(doc.DocumentElement, isInvoice ? "/*/cac:ProjectReference/cbc:ID" : "/*/cac:AdditionalDocumentReference[cbc:DocumentTypeCode='50']/cbc:ID", nsmgr),
+                // Credit notes have no ProjectReference in the schema and use a document of type 50; older files have it nevertheless.
+                ID = XmlUtils.NodeAsString(doc.DocumentElement, isInvoice ? "/*/cac:ProjectReference/cbc:ID"
+                    : "/*/cac:ProjectReference/cbc:ID | /*/cac:AdditionalDocumentReference[cbc:DocumentTypeCode='50']/cbc:ID", nsmgr),
                 Name = String.Empty // TODO: Find value //Name = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeAgreement/ram:SpecifiedProcuringProject/ram:Name", nsmgr)
             };
 
@@ -600,6 +602,12 @@ namespace s2industries.ZUGFeRD
             if (!String.IsNullOrWhiteSpace(parentLineId))
             {
                 item.SetParentLineId(parentLineId);
+            }
+
+            string accountingCost = XmlUtils.NodeAsString(tradeLineItem, "./cbc:AccountingCost", nsmgr);
+            if (!String.IsNullOrWhiteSpace(accountingCost))
+            {
+                item.AddReceivableSpecifiedTradeAccountingAccount(accountingCost); // BT-133
             }
 
             // Read ApplicableProductCharacteristic

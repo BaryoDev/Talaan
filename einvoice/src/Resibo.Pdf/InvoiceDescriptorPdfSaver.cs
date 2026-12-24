@@ -16,11 +16,13 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: own application name, PDF/A-3b instead of an unfounded 3a claim, no claim for encrypted files, dates in UTC, bold and italic fonts, Liberation as replacement; see docs/differences-from-zugferd-csharp.md.
 using PdfSharp.Diagnostics;
 using PdfSharp.Pdf.IO;
 using PdfSharp.Pdf;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Resources;
@@ -254,7 +256,7 @@ namespace s2industries.ZUGFeRD.PDF
                 case ZUGFeRDVersion.Version23: metadataResource = "s2industries.ZUGFeRD.PDF.Resources.PdfMetadataTemplate-2.3.xml"; break;
             }
 
-            string pdfMetadataTemplate = System.Text.Encoding.Default.GetString(_LoadEmbeddedResource(metadataResource));
+            string pdfMetadataTemplate = System.Text.Encoding.UTF8.GetString(_LoadEmbeddedResource(metadataResource)).TrimStart('\uFEFF');
             var xmpmeta = pdfMetadataTemplate
                 .Replace("{{InvoiceFilename}}", invoiceFilename)
                 .Replace("{{CreationDate}}", _FormatXMPDateTime(dateTimeNow))
@@ -262,7 +264,14 @@ namespace s2industries.ZUGFeRD.PDF
                 .Replace("{{DocumentTitle}}", safeDocumentTitle)
                 .Replace("{{Version}}", xmpVersion)
                 .Replace("{{DocumentDescription}}", safeDocumentDescription)
-                .Replace("{{ConformanceLevel}}", conformanceLevelName);
+                .Replace("{{ConformanceLevel}}", conformanceLevelName)
+                .Replace("{{Application}}", _ApplicationName);
+
+            if (!String.IsNullOrWhiteSpace(password))
+            {
+                // PDF/A does not allow encryption (ISO 19005-3, 6.1.3), so an encrypted file must not claim to be PDF/A.
+                xmpmeta = _RemovePdfAIdentification(xmpmeta);
+            }
 
             var metadataBytes = System.Text.Encoding.UTF8.GetBytes(xmpmeta);
             if (metadataBytes[metadataBytes.Length - 1] == 0x0A) // remove trailing EOL
@@ -294,20 +303,6 @@ namespace s2industries.ZUGFeRD.PDF
             namesDict.Elements.Add("/EmbeddedFiles", embeddedFilesDict);
             outputDocument.Internals.Catalog.Elements.Add("/Names", namesDict);
 
-            // MarkInfo
-            PdfDictionary markInfoDict = new PdfDictionary();
-            markInfoDict.Elements.Add("/Marked", new PdfBoolean(true));
-            outputDocument.Internals.Catalog.Elements.Add("/MarkInfo", markInfoDict);
-
-            // StructureRoot
-            PdfDictionary structTreeRoot = new PdfDictionary();
-            structTreeRoot.Elements["/Type"] = new PdfName("/StructTreeRoot");            
-            PdfDictionary structElement = new PdfDictionary();
-            structElement.Elements["/Type"] = new PdfName("/StructElem");
-            structElement.Elements["/S"] = new PdfName("/Document");
-            structElement.Elements["/P"] = structTreeRoot;
-            outputDocument.Internals.Catalog.Elements.Add("/StructTreeRoot", structTreeRoot);
-
             // Profile
             PdfDictionary rgbProfileDict = new PdfDictionary();
             rgbProfileDict.CreateStream(_LoadEmbeddedResource("s2industries.ZUGFeRD.PDF.Resources.sRGB-IEC61966-2.1.icc"));
@@ -324,7 +319,7 @@ namespace s2industries.ZUGFeRD.PDF
             var outputIntentsArray = new PdfArray();
             outputIntentsArray.Elements.Add(outputIntent0Dict.Reference);
             outputDocument.Internals.Catalog.Elements.Add("/OutputIntents", outputIntentsArray);
-            outputDocument.Info.Creator = "S2 Industries";
+            outputDocument.Info.Creator = _ApplicationName;
 
             _EmbedFonts(outputDocument);
 
@@ -340,6 +335,18 @@ namespace s2industries.ZUGFeRD.PDF
             memoryStream.Seek(0, SeekOrigin.Begin);
             return memoryStream.ToArray();
         } // !_CreateFacturXBytes()
+
+
+        private static readonly string _ApplicationName = typeof(InvoiceDescriptorPdfSaver).Assembly.GetName().Name;
+
+
+        private static string _RemovePdfAIdentification(string xmpmeta)
+        {
+            const string endTag = "</rdf:Description>";
+            int start = xmpmeta.IndexOf("<rdf:Description xmlns:pdfaid", StringComparison.Ordinal);
+            int end = xmpmeta.IndexOf(endTag, start, StringComparison.Ordinal);
+            return xmpmeta.Remove(start, end + endTag.Length - start);
+        } // !_RemovePdfAIdentification()
 
 
         private static void _EmbedFonts(PdfDocument pdfDocument)
@@ -415,7 +422,9 @@ namespace s2industries.ZUGFeRD.PDF
                         continue;
                     }
 
-                    InstalledFont match = _FindInstalledFont(installedFonts, baseFont, fontFamily);
+                    // PostScript names have no blanks and can carry the style: TimesNewRomanPS-BoldMT
+                    InstalledFont match = _FindInstalledFont(installedFonts, baseFont, fontFamily)
+                        ?? _FindMetricCompatibleFont(installedFonts, baseFont);
                     if (match == null || !File.Exists(match.FilePath))
                     {
                         Debug.WriteLine("Could not find installed font file for '" + baseFont + "' (family: '" + fontFamily + "').");
@@ -452,16 +461,59 @@ namespace s2industries.ZUGFeRD.PDF
         {
             // try full name (e.g. "Arial Bold" from "Arial,Bold")
             string fullFontName = baseFont.TrimStart('/').Replace(',', ' ').Replace('-', ' ');
-            InstalledFont match = installedFonts.FirstOrDefault(f =>
-                f.FamilyName.Equals(fullFontName, StringComparison.OrdinalIgnoreCase));
+            return _FindByName(installedFonts, fullFontName)
+                ?? _FindByName(installedFonts, fontFamily + _StyleOf(baseFont))
+                ?? _FindByName(installedFonts, fontFamily);
+        }
 
-            if (match == null)
+
+        /// <summary>
+        /// The Liberation fonts have the same character widths as Arial, Times New Roman and Courier New
+        /// and are the usual replacement on systems without these.
+        /// </summary>
+        private static InstalledFont _FindMetricCompatibleFont(List<InstalledFont> installedFonts, string baseFont)
+        {
+            string name = baseFont.TrimStart('/').Replace(" ", "");
+            string family;
+            if (name.StartsWith("Arial", StringComparison.OrdinalIgnoreCase)
+                && !name.StartsWith("ArialNarrow", StringComparison.OrdinalIgnoreCase)
+                && !name.StartsWith("ArialBlack", StringComparison.OrdinalIgnoreCase)
+                && !name.StartsWith("ArialUnicode", StringComparison.OrdinalIgnoreCase))
             {
-                match = installedFonts.FirstOrDefault(f =>
-                    f.FamilyName.Equals(fontFamily, StringComparison.OrdinalIgnoreCase));
+                family = "Sans";
+            }
+            else if (name.StartsWith("TimesNewRoman", StringComparison.OrdinalIgnoreCase))
+            {
+                family = "Serif";
+            }
+            else if (name.StartsWith("CourierNew", StringComparison.OrdinalIgnoreCase))
+            {
+                family = "Mono";
+            }
+            else
+            {
+                return null;
             }
 
-            return match;
+            string original = family == "Sans" ? "Arial" : (family == "Serif" ? "Times New Roman" : "Courier New");
+            return _FindByName(installedFonts, original + _StyleOf(baseFont))
+                ?? _FindByName(installedFonts, "Liberation " + family + _StyleOf(baseFont));
+        }
+
+
+        private static InstalledFont _FindByName(List<InstalledFont> installedFonts, string name)
+        {
+            return installedFonts.FirstOrDefault(f => f.FamilyName.Equals(name, StringComparison.OrdinalIgnoreCase));
+        }
+
+
+        /// <summary>The style as it appears at the end of a full font name, e.g. " Bold Italic".</summary>
+        private static string _StyleOf(string baseFont)
+        {
+            bool bold = baseFont.IndexOf("bold", StringComparison.OrdinalIgnoreCase) > -1;
+            bool italic = (baseFont.IndexOf("italic", StringComparison.OrdinalIgnoreCase) > -1) ||
+                          (baseFont.IndexOf("oblique", StringComparison.OrdinalIgnoreCase) > -1);
+            return (bold ? " Bold" : "") + (italic ? " Italic" : "");
         }
 
         private static List<XFont> _LoadFonts(PdfDocument pdfDocument)
@@ -606,21 +658,14 @@ namespace s2industries.ZUGFeRD.PDF
 
         private static string _FormatPdfDateTime(DateTime dateTime)
         {
-            // Get the offset for the current time zone
-            TimeSpan offset = TimeZoneInfo.Local.GetUtcOffset(dateTime);
-
-            // Format the offset as "+HH'mm'" or "-HH'mm'"
-            string offsetString = $"{(offset >= TimeSpan.Zero ? "+" : "-")}{offset.Hours:00}'{offset.Minutes:00}'";
-
-            // Format the datetime according to the PDF specification
-            return $"D:{dateTime:yyyyMMddHHmmss}{offsetString}";
+            // Format the datetime according to the PDF specification, always in UTC
+            return "D:" + dateTime.ToUniversalTime().ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) + "+00'00'";
         } // !_FormatPdfDateTime()
 
 
         private static string _FormatXMPDateTime(DateTime dateTime)
         {
-            DateTime utcTime = dateTime.ToUniversalTime();
-            return $"{utcTime:yyyy-MM-ddTHH:mm}Z";
+            return dateTime.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture) + "Z";
         } // !_FormatXMPDateTime()
 
 

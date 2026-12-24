@@ -24,6 +24,8 @@ echo "== our library, to WebAssembly"
 rm -rf "$work/stage/wasm" "$work/stage/pdf-sample"; mkdir -p "$work/stage"
 if [ -d "$work/stage/src" ]; then find "$work/stage/src" -type f -not -path '*/bin/*' -not -path '*/obj/*' -delete; fi
 tar -C "$web/.." --exclude=bin --exclude=obj --exclude=oracle -cf - src eng Directory.Build.props NOTICE | tar -C "$work/stage" -xf -
+# The page only runs the German rules, which use version 1.3.16 of the European ones.
+rm -rf "$work"/stage/src/Resibo.Rules.EN16931/rules/1.3.17; rm -f "$work"/stage/src/*/obj/rules.zip
 cp -r "$web/src/wasm" "$work/stage/wasm"
 dotnet publish "$work/stage/wasm" -c Release -p:LibraryRoot="$work/stage/src" $([ -z "${WITHOUT_RULES:-}" ] || echo -p:WithRules=false) -o "$work/publish" -v quiet -nologo -clp:ErrorsOnly
 cp "$work"/publish/wwwroot/_framework/*.{js,wasm} "$dist/dotnet/"
@@ -39,17 +41,18 @@ for xsl in "$config"/resources/*/*/xsl/*.xsl; do
     neutral="${TMPDIR:-/tmp}/official-rules"; mkdir -p "$neutral"; cp "$xsl" "$neutral/"
     node "$modules/xslt3/xslt3.js" -xsl:"$neutral/$(basename "$xsl")" -export:"$sef" -nogo -relocate:on
   fi
-  cp "$sef" "$dist/official/$(basename "$xsl" .xsl).sef.json"
+  node "$web/src/build/pack-rules.cjs" "$sef" "$dist/official/$(basename "$xsl" .xsl).json"
 done
 node "$web/src/build/schemas.cjs" "$config/resources" cii/16b/xsd "$dist/official/schema-cii.json"
 node "$web/src/build/schemas.cjs" "$config/resources" ubl/2.1/xsd "$dist/official/schema-ubl.json" UBL-Invoice-2.1.xsd UBL-CreditNote-2.1.xsd
 node "$web/src/build/scenarios.cjs" "$config" "$modules" "$dist/official/scenarios.json"
+node "$web/src/build/poland.cjs" "$web/../src/Resibo.Rules.Poland/Schemas" "$dist/official"
 
 echo "== page"
 cp "$web/src/lib"/*.js "$dist/lib/"
 cp "$modules/saxon-js/SaxonJS2N.js" "$dist/lib/"
 NODE_PATH="$modules" "$modules/.bin/esbuild" "$web/src/build/schema-check-entry.mjs" --bundle --format=esm \
-  --platform=browser --external:module --external:node:module --log-level=error --legal-comments=inline --outfile="$dist/lib/schema-check.js"
+  --platform=browser --external:module --external:node:module --minify --log-level=error --legal-comments=inline --outfile="$dist/lib/schema-check.js"
 cp "$web/src/page"/* "$dist/"
 cp "$web/src/samples"/* "$dist/samples/"
 node "$web/src/build/licences.cjs" "$modules" "$config" "$dist/licences.txt"
@@ -64,5 +67,9 @@ if command -v java >/dev/null && [ -f "$validator" ]; then
 fi
 
 sed -i "s/{{NAME}}/$name/g" "$dist"/*.html "$dist"/*.json "$dist"/*.js "$dist/licences.txt"
+# Sizes let the page show loading progress in bytes, whatever the host says about them.
+(cd "$dist" && find dotnet lib official -type f -printf '%p %s\n' | sort | node -e '
+  const lines = require("fs").readFileSync(0, "utf8").trim().split("\n").map((line) => line.split(" "));
+  console.log(JSON.stringify(Object.fromEntries(lines.map(([name, size]) => [name, +size])), null, 1));') > "$dist/sizes.json"
 rm -rf "$web/dist"; mv "$dist" "$web/dist"; dist="$web/dist"
 echo "== $(find "$dist" -type f | wc -l) files, $(du -sh "$dist" | cut -f1); largest: $(ls -S "$dist"/*/* | head -1 | xargs du -h | cut -f1)"

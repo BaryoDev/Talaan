@@ -41,6 +41,7 @@ async function answers(frame, about) {
     ids: [...document.querySelectorAll(".finding h4")].map((h) => h.firstChild.textContent).sort(),
     different: document.querySelectorAll(".mark.different").length,
     summary: document.getElementById("summary").textContent,
+    leftovers: document.getElementById("checked-body").textContent.match(/undefined|null|NaN|false(?! warning)/)?.[0],
   }));
 }
 const word = (accepted) => accepted ? "Accepted" : "Rejected";
@@ -48,12 +49,13 @@ const word = (accepted) => accepted ? "Accepted" : "Rejected";
 for (const [name, port, options, framed] of [["normal page", 8131, {}, false], ["sandboxed frame, wrong content types", 8132, { wrongTypes: true }, true]]) {
   test(`every sample gives the recorded verdict: ${name}`, { timeout: 300000 }, async (t) => {
     const { frame, problems, close } = await open(port, options, framed);
-    for (const sample of samples.filter((s) => withRules || s.kind !== "PDF")) {
+    for (const sample of samples.filter((s) => s.country === "de" && (withRules || s.kind !== "PDF"))) {
       await t.test(sample.id, async () => {
         await frame.click(`#samples [data-id="${sample.id}"]`);
         const seen = await answers(frame, sample.about);
         assert.equal(seen.official, word(recorded[sample.id].accepted));
         assert.deepEqual(seen.ids, recorded[sample.id].ids);
+        assert.equal(seen.leftovers, undefined);
         if (withRules) {
           assert.equal(seen.ours, word(recorded[sample.id].accepted));
           assert.equal(seen.different, 0, seen.summary);
@@ -155,5 +157,21 @@ test("files that are not proper XML get a clear answer from both", { timeout: 60
     assert.deepEqual([seen.ours, seen.official], ["Rejected", "Rejected"], name);
     assert.equal(seen.summary, "Both reject this file. It is not readable XML.");
   }
+  await close();
+});
+
+test("Poland: the official schema and our extra checks", { timeout: 60000 }, async () => {
+  const { frame, close } = await open(8152, {}, false);
+  await answers(frame, samples[0].about);
+  await frame.selectOption("#country", "pl");
+  const expected = { "pl-valid": ["Accepted", "Schema accepts it", []], "pl-tax-number": ["Rejected", "Schema accepts it", ["KSEF-NIP"]], "pl-format-error": ["Rejected", "Rejected", []] };
+  for (const [id, [ours, official, ids]] of Object.entries(expected)) {
+    await frame.click(`#samples [data-id="${id}"]`);
+    const seen = await answers(frame, samples.find((sample) => sample.id === id).about);
+    assert.deepEqual([seen.ours, seen.official, seen.ids, seen.different], [ours, official, ids, 0], id);
+  }
+  assert.doesNotMatch(await frame.textContent("#check"), /undefined|null|NaN|false(?! warning)/);
+  await frame.selectOption("#country", "de");
+  assert.equal((await answers(frame, samples[0].about)).summary, "Both accept this invoice.");
   await close();
 });

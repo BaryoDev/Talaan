@@ -55,9 +55,9 @@ self.Engine = class {
 
   // Runs one check at a time. If newer text arrives meanwhile, only the newest is checked:
   // older requests get null.
-  check(bytes) {
+  check(bytes, country) {
     const mine = ++this.latest;
-    const run = this.queue.then(() => mine === this.latest ? this.ask("check", bytes) : null);
+    const run = this.queue.then(() => mine === this.latest ? this.ask("check", { bytes, country }) : null);
     this.queue = run.catch(() => {});
     return run;
   }

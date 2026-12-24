@@ -4,16 +4,20 @@ self.dotnetSidecar = true;
 let bridge;
 
 async function start(base) {
-  const { dotnet } = await import(new URL("dotnet/dotnet.js", base).href);
+  const own = (path) => new URL(path, base).href;
+  importScripts(own("lib/downloads.js"));
+  const sizes = await (await fetch(own("sizes.json"))).json();
+  const downloads = self.createDownloads(base, sizes, (done, total) => self.postMessage({ type: "progress", done, total }));
+  const { dotnet } = await import(own("dotnet/dotnet.js"));
   const runtime = await dotnet
-    .withModuleConfig({ onDownloadResourceProgress: (done, total) =>
-      self.postMessage({ type: "progress", done, total, unit: "files" }) })
+    // The runtime loads its scripts itself. Everything else goes through the counter.
+    .withResourceLoader((type, name) => type === "dotnetjs" || type.startsWith("js-module") ? undefined : downloads.open(`dotnet/${name}`))
     .create();
   bridge = (await runtime.getAssemblyExports("Page.Wasm")).Bridge;
 }
 
 const actions = {
-  check: (bytes) => bridge.Check(bytes),
+  check: ({ bytes, country }) => bridge.Check(bytes, country),
   extract: (bytes) => bridge.Extract(bytes),
   create: (form) => bridge.Create(JSON.stringify(form)),
 };

@@ -64,18 +64,19 @@ self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRule
     return found.length > 0 && found.every(ibanIsCorrect);
   }
 
-  function findScenario(document) {
-    return scenarios.find((scenario) =>
+  function findScenario(document, country) {
+    return scenarios.find((scenario) => scenario.country === country &&
       saxon.XPath.evaluate(scenario.match, document, { namespaceContext: scenario.namespaces }) === true) ?? null;
   }
 
-  function findGeneral(document) {
+  function findGeneral(document, country) {
+    if (country !== "de") return null;
     const root = saxon.XPath.evaluate("local-name(/*)", document);
     return scenarios.find((scenario) => scenario.match.includes("= 'urn:cen.eu:en16931:2017'") && scenario.match.includes(`:${root}[`)) ?? null;
   }
 
-  // bytes: Uint8Array of the XML file. onProgress(message) is optional.
-  async function check(bytes, onProgress = () => {}) {
+  // bytes: Uint8Array of the XML file.
+  async function check(bytes, country = "de") {
     const started = performance.now();
     const result = { scenario: null, accepted: false, formatValid: false, formatErrors: [], findings: [], corrected: [], checked: [], error: null };
     const format = schemaCheck.checkFormat(bytes, null);
@@ -90,26 +91,26 @@ self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRule
       return result;
     }
     const document = saxon.XPath.evaluate("parse-xml($xml)", null, { params: { xml } });
-    let scenario = findScenario(document);
-    if (scenario) result.scenario = scenario.name;
+    let scenario = findScenario(document, country);
+    if (scenario) { result.scenario = scenario.name; result.partial = !!scenario.partial; }
     else {
       // The official tool gives no verdict here. Neither do we, but the general European rules
       // still tell something useful, so their findings are shown as information.
       result.error = "no-scenario";
-      scenario = findGeneral(document);
+      scenario = findGeneral(document, country);
       if (!scenario) return result;
     }
-    if (!loadedSchemas.has(scenario.schemaFiles)) {
-      schemaCheck.addSchemaFiles(await loadSchemas(scenario.schemaFiles, onProgress));
-      loadedSchemas.add(scenario.schemaFiles);
-    }
+    await Promise.all([
+      loadedSchemas.has(scenario.schemaFiles) ? null : loadSchemas(scenario.schemaFiles).then((files) => {
+        schemaCheck.addSchemaFiles(files); loadedSchemas.add(scenario.schemaFiles); }),
+      ...scenario.rules.filter((step) => !rules.has(step.file)).map(async (step) => rules.set(step.file, await loadRules(step.file))),
+    ]);
     const schema = schemaCheck.checkFormat(bytes, scenario.schema);
     result.formatValid = schema.valid;
     result.formatErrors = schema.errors;
     result.checked.push({ name: scenario.schemaName, kind: "format" });
     if (schema.valid) {
       for (const step of scenario.rules) {
-        if (!rules.has(step.file)) rules.set(step.file, await loadRules(step.file, onProgress));
         const output = saxon.transform({ stylesheetInternal: rules.get(step.file), sourceText: xml, destination: "serialized" }, "sync");
         for (const finding of readFindings(output.principalResult, step.name)) {
           (isRoundingMistake(finding, document) ? result.corrected : result.findings).push(finding);

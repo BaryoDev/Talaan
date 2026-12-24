@@ -339,8 +339,9 @@ internal sealed class SchematronLoader
             for (XdmNode? k = n.FirstChild; k is not null; k = k.NextSibling)
             {
                 if (k.Kind != NodeKind.Element || k.Name.Local != "param" || k.Name.Namespace != Namespaces.Xslt) continue;
-                types.Add(Attribute(k, "as") is { } t ? Parser.ParseSequenceType(t, scope) : SequenceType.AnyItems);
-                scope.DeclareLocal(XsltCompiler.VariableKey(k, scope));
+                SequenceType type = Attribute(k, "as") is { } t ? Parser.ParseSequenceType(t, scope) : SequenceType.AnyItems;
+                types.Add(type);
+                scope.DeclareLocal(XsltCompiler.VariableKey(k, scope), type.Atomic?.StaticNumber ?? StaticNumber.Unknown);
             }
             SequenceType result = Attribute(n, "as") is { } r ? Parser.ParseSequenceType(r, scope) : SequenceType.AnyItems;
             var f = new FunctionDeclaration(name, types.ToArray(), result);
@@ -369,7 +370,7 @@ internal sealed class SchematronLoader
         {
             if (!(Is(n, "let") || (n.Name.Namespace == Namespaces.Xslt && n.Name.Local == "variable"))) continue;
             Expr value = At(n, () => VariableValue(n, pattern, scope));
-            variables.Add(new(scope.DeclareLocal(XsltCompiler.VariableKey(n, scope)), value));
+            variables.Add(new(scope.DeclareLocal(XsltCompiler.VariableKey(n, scope), value.Number), value));
         }
         string? ruleSubject = Attribute(rule, "subject");
         foreach (XdmNode n in content)

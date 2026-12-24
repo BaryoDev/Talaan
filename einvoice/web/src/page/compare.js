@@ -4,13 +4,15 @@
   const severity = (finding) => finding.severity === "fatal" ? "error" : finding.severity;
 
   // Lines up findings with the same rule id. The first BR-1 of ours meets the first BR-1 of theirs.
-  function alignFindings(ours, official) {
+  function alignFindings(ours, official, partial = false) {
     const waiting = new Map();
     for (const finding of ours) waiting.set(finding.id, [...(waiting.get(finding.id) ?? []), finding]);
     const rows = official.map((finding) => ({ id: finding.id, official: finding, ours: waiting.get(finding.id)?.shift() ?? null }));
     for (const [id, rest] of waiting) rows.push(...rest.map((finding) => ({ id, ours: finding, official: null })));
     for (const row of rows) {
       row.severity = severity(row.official ?? row.ours);
+      // Some official checks only run on a government server. Then there is nothing to compare.
+      row.onlyOurs = !row.official && partial;
       row.same = !!row.ours && !!row.official && severity(row.ours) === severity(row.official);
     }
     return rows.sort((a, b) => order[a.severity] - order[b.severity]);
@@ -22,14 +24,15 @@
   function summarise(ours, official) {
     if (!ours && !official) return "Checking.";
     if (ours?.notBuilt) return official ? `The official rules ${official.accepted ? "accept" : "reject"} this invoice. Our checker is not in this build yet.` : "Checking.";
-    if (!ours || !official) return `${ours ? "Our library" : "The official rules"} ${(ours ?? official).accepted ? "accept" : "reject"} it. Waiting for the other answer.`;
-    if (ours.noRules && official.noRules) return "The German rules do not cover this type of invoice.";
+    if (!ours || !official) return `${ours ? "Our library" : "The official file set"} ${(ours ?? official).accepted ? "accepts" : "rejects"} it. Waiting for the other answer.`;
+    if (ours.noRules && official.noRules) return "The chosen rules do not cover this type of invoice.";
     if (ours.unreadable && official.unreadable) return "Both reject this file. It is not readable XML.";
     if (ours.unreadable || official.unreadable) return "The two answers differ.";
     if (ours.stopped || official.stopped) return "One of the two could not finish.";
+    if (official.partial && ours.formatValid && official.formatValid && !ours.accepted) return "The official schema accepts this invoice. Our library checks more, and rejects it.";
     if (ours.accepted !== official.accepted) return "The two answers differ.";
-    const rows = alignFindings(ours.findings, official.findings);
-    const different = rows.filter((row) => !row.same).length + (ours.formatValid !== official.formatValid ? 1 : 0);
+    const rows = alignFindings(ours.findings, official.findings, official.partial);
+    const different = rows.filter((row) => !row.same && !row.onlyOurs).length + (ours.formatValid !== official.formatValid ? 1 : 0);
     const verdict = ours.accepted ? "Both accept this invoice" : "Both reject this invoice";
     if (different) return `${verdict}, but ${plural(different, "finding")} ${different === 1 ? "differs" : "differ"}.`;
     if (!official.formatValid) return `${verdict}, because of its format.`;

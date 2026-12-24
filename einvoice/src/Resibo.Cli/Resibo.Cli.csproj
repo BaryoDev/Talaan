@@ -18,6 +18,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Resibo.Rules.Germany\Resibo.Rules.Germany.csproj" />
+    <ProjectReference Include="..\Resibo.Rules.Poland\Resibo.Rules.Poland.csproj" />
+    <ProjectReference Include="..\Resibo.Rules.France\Resibo.Rules.France.csproj" />
+    <ProjectReference Include="..\Resibo.Rules.Belgium\Resibo.Rules.Belgium.csproj" />
     <InternalsVisibleTo Include="Resibo.Validation.Tests" />
   </ItemGroup>
 

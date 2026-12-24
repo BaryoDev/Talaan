@@ -193,7 +193,7 @@ internal sealed class Parser
         ExpectWord("in");
         Expr input = ParseSingle();
         int mark = _context.LocalMark;
-        int slot = _context.DeclareLocal(name);
+        int slot = _context.DeclareLocal(name, input.Number);
         Expr body;
         if (Accept(","))
         {
@@ -214,7 +214,7 @@ internal sealed class Parser
         Expect(":=");
         Expr value = ParseSingle();
         int mark = _context.LocalMark;
-        int slot = _context.DeclareLocal(name);
+        int slot = _context.DeclareLocal(name, value.Number);
         Expr body;
         if (Accept(","))
         {
@@ -235,7 +235,7 @@ internal sealed class Parser
         ExpectWord("in");
         Expr input = ParseSingle();
         int mark = _context.LocalMark;
-        int slot = _context.DeclareLocal(name);
+        int slot = _context.DeclareLocal(name, input.Number);
         Expr condition;
         if (Accept(","))
         {

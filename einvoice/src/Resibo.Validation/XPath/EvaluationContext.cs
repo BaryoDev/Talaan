@@ -20,7 +20,7 @@ internal sealed class Env
     public Func<string, XdmDocument>? LoadDocument;
 
     private long _budget;
-    private int _callDepth;
+    public int CallDepth;
 
     public Env(XdmNode? root, int globalCount = 0, long budget = DefaultBudget, DateTimeOffset? now = null)
     {
@@ -36,16 +36,19 @@ internal sealed class Env
         if ((_budget -= steps) < 0) OutOfBudget();
     }
 
+    /// <summary>Charge for an error that an expression hides: raising one costs as much time as thousands of steps.</summary>
+    public void SpendOnError() => Spend(10_000);
+
     private static void OutOfBudget() =>
         throw new XPathException("RESIBO0002", "The check was stopped: this document needs more work than allowed.");
 
     public void EnterCall()
     {
-        if (++_callDepth > MaxCallDepth) throw TooDeep();
+        if (++CallDepth > MaxCallDepth) throw TooDeep();
         EnsureStack();
     }
 
-    public void LeaveCall() => _callDepth--;
+    public void LeaveCall() => CallDepth--;
 
     public static void EnsureStack()
     {
@@ -82,6 +85,31 @@ internal sealed class Context
         Slots = slots;
     }
 
+    /// <summary>What to put back when an error is caught inside an expression.</summary>
+    public readonly struct State
+    {
+        public readonly Item? Item, Current;
+        public readonly int Position, Size, CallDepth;
+
+        public State(Context c)
+        {
+            Item = c.Item;
+            Current = c.Current;
+            Position = c.Position;
+            Size = c.Size;
+            CallDepth = c.Env.CallDepth;
+        }
+    }
+
+    public void Restore(in State s)
+    {
+        Item = s.Item;
+        Current = s.Current;
+        Position = s.Position;
+        Size = s.Size;
+        Env.CallDepth = s.CallDepth;
+    }
+
     public Context Snapshot() => new(Env, Item, Slots) { Position = Position, Size = Size, Current = Current };
 }
 
@@ -105,14 +133,19 @@ internal sealed class LazyValue : XdmValue
         if (_value is not null) return _value;
         if (_running) throw new XPathException("XTDE0640", "A variable depends on itself.");
         _running = true;
+        var state = new Context.State(_context!);
         try
         {
             _value = _expr!.Eval(_context!);
         }
-        finally
+        catch (XPathException)
         {
+            // Another expression may hide the error and ask again, or share the context.
+            _context!.Restore(state);
             _running = false;
+            throw;
         }
+        _running = false;
         _expr = null;
         _context = null;
         return _value;

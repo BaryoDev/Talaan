@@ -31,7 +31,7 @@ internal static class XsltCompiler
                 {
                     Expr value = VariableValue(n, context);
                     int mark = context.LocalMark;
-                    int slot = context.DeclareLocal(VariableKey(n, context));
+                    int slot = context.DeclareLocal(VariableKey(n, context), value.Number);
                     parts.Add(new LetExpr(slot, value, Constructor(n.NextSibling, context)));
                     context.ReleaseLocals(mark);
                     return Join(parts);

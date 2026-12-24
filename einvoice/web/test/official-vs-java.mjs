@@ -11,7 +11,7 @@ const [, , dist, reports, ...files] = process.argv;
 const context = vm.createContext({ console, TextEncoder, TextDecoder, URL, setTimeout, clearTimeout, performance });
 context.self = context;
 const load = (file) => vm.runInContext(fs.readFileSync(path.join(dist, "lib", file), "utf8"), context, { filename: file });
-load("saxon-shim.js"); load("SaxonJS2N.js"); load("official-core.js");
+load("unpack.js"); load("saxon-shim.js"); load("SaxonJS2N.js"); load("official-core.js");
 // An ES module named .js: Node only takes it as one under another name.
 const module = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "schema-check-")), "schema-check.mjs");
 fs.copyFileSync(path.join(dist, "lib/schema-check.js"), module);
@@ -19,7 +19,7 @@ context.schemaCheck = await import(pathToFileURL(module));
 const json = (file) => vm.runInContext("JSON.parse", context)(fs.readFileSync(path.join(dist, "official", file), "utf8"));
 const { check } = context.createOfficialChecker({
   saxon: context.module.exports, schemaCheck: context.schemaCheck, scenarios: json("scenarios.json").scenarios,
-  loadRules: async (file) => json(file), loadSchemas: async (file) => json(file),
+  loadRules: async (file) => context.unpackRules(json(file)), loadSchemas: async (file) => json(file),
 });
 
 let same = 0, different = 0;

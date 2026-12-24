@@ -13,14 +13,16 @@ internal sealed class BuiltInCall : Expr
     private readonly Expr[] _args;
     private readonly ValueKind _kind;
 
-    public BuiltInCall(ItemFunction function, Expr[] args, ValueKind kind)
+    public BuiltInCall(ItemFunction function, Expr[] args, ValueKind kind, StaticNumber number = StaticNumber.Unknown)
     {
+        Number = number;
         _function = function;
         _args = args;
         _kind = kind;
     }
 
     public override ValueKind Kind => _kind;
+    public override StaticNumber Number { get; }
     public override XdmValue Eval(Context c) => _function(c, _args);
 }
 
@@ -95,6 +97,7 @@ internal sealed class ConvertExpr : Expr
         _role = role;
     }
 
+    public override StaticNumber Number => _type.Atomic?.StaticNumber ?? StaticNumber.Unknown;
     public override XdmValue Eval(Context c) => _type.Convert(_operand.Eval(c), _role);
 }
 
@@ -117,6 +120,8 @@ internal sealed class UserFunctionCall : Expr
     public override ValueKind Kind => _function.ResultType is { AllowsMany: false, Atomic: { } t }
         ? t.IsNumeric ? ValueKind.Numeric : t.Primitive == Primitive.Boolean ? ValueKind.Boolean : ValueKind.Unknown
         : ValueKind.Unknown;
+
+    public override StaticNumber Number => _function.ResultType.Atomic?.StaticNumber ?? StaticNumber.Unknown;
 
     public override XdmValue Eval(Context c)
     {

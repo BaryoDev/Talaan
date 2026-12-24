@@ -34,9 +34,6 @@ internal static class KsefFileChecks
         {
             switch (reader.NodeType)
             {
-                case XmlNodeType.XmlDeclaration when reader.GetAttribute("version") is { } version && version != "1.0":
-                    Add("KSEF-XML-VERSION", "The file must be XML 1.0, but it says version " + version + ".");
-                    break;
                 case XmlNodeType.ProcessingInstruction:
                     Add("KSEF-PI", $"The file must not contain processing instructions, but it has <?{reader.Name}?>.");
                     break;
@@ -137,11 +134,18 @@ internal static class KsefFileChecks
         var open = start.IndexOf("<?xml", StringComparison.Ordinal);
         if (open is < 0 or > 3) return;
         var declaration = start.Substring(open, Math.Max(0, start.IndexOf("?>", StringComparison.Ordinal) - open));
-        var at = declaration.IndexOf("encoding", StringComparison.Ordinal);
-        if (at < 0) return;
-        var parts = declaration.Substring(at).Split('"', '\'');
-        if (parts.Length > 1 && !parts[1].Equals("UTF-8", StringComparison.OrdinalIgnoreCase))
-            Add("KSEF-ENCODING", $"The XML declaration must not name another encoding than UTF-8, but it says {parts[1]}.");
+        // The document reader treats XML 1.1 as 1.0, so only the bytes show the version.
+        if (Stated("version") is { } version && version != "1.0")
+            Add("KSEF-XML-VERSION", $"The file must be XML 1.0, but it says version {version}.");
+        if (Stated("encoding") is { } encoding && !encoding.Equals("UTF-8", StringComparison.OrdinalIgnoreCase))
+            Add("KSEF-ENCODING", $"The XML declaration must not name another encoding than UTF-8, but it says {encoding}.");
+
+        string? Stated(string name)
+        {
+            var at = declaration.IndexOf(name, StringComparison.Ordinal);
+            var parts = at < 0 ? Array.Empty<string>() : declaration.Substring(at).Split('"', '\'');
+            return parts.Length > 1 ? parts[1] : null;
+        }
     }
 
     // The ranges the page copies from the note in section 2.2 of the XML 1.0 standard.

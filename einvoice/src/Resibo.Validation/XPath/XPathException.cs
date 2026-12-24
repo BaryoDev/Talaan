@@ -7,5 +7,8 @@ internal sealed class XPathException : Exception
 
     public XPathException(string code, string message) : base(message) => Code = code;
 
+    /// <summary>A limit of this engine was hit. No expression may hide that.</summary>
+    public bool IsLimit => Code.StartsWith("RESIBO", StringComparison.Ordinal);
+
     public override string ToString() => Code + ": " + Message;
 }

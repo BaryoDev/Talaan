@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>E-invoice checker</title>
-<meta name="claude:search" content="A page to try a free .NET e-invoice library. Open or paste an invoice (XRechnung, ZUGFeRD, Factur-X, CII or UBL) and compare the library's answer with the official German rules, side by side. It has sample invoices, an XML editor, a small invoice form, a progress report and four questions for the project owner. The invoice stays in the browser.">
+<meta name="claude:search" content="A page to try a free .NET e-invoice library. Open or paste an invoice (XRechnung, ZUGFeRD, Factur-X, CII or UBL) and compare the library's answer with the official German or Polish rules, side by side. It has sample invoices, an XML editor, a small invoice form, a progress report and four questions for the project owner. The invoice stays in the browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text&display=swap">
@@ -12,7 +12,7 @@
 <body>
 <header class="top">
   <h1>Check an e-invoice</h1>
-  <p class="lead">Pick a sample or open your own file. You get two answers: from {{NAME}}, our library, and from the official German rules. Your invoice stays in this browser. It is not sent anywhere.</p>
+  <p class="lead">Pick a sample or open your own file. You get two answers: from {{NAME}}, our library, and from the official rules. Your invoice stays in this browser. It is not sent anywhere.</p>
   <nav aria-label="On this page">
     <a href="#check">Check</a>
     <a href="#switch">Switch from ZUGFeRD-csharp</a>
@@ -24,6 +24,10 @@
 <main>
   <section id="check" aria-label="Check an invoice">
     <div class="picker">
+      <div class="country">
+        <label for="country">Rules</label>
+        <select id="country"></select>
+      </div>
       <div id="samples" class="samples" role="group" aria-label="Sample invoices"></div>
       <div class="open">
         <label class="button" for="file">Open a file</label>
@@ -49,6 +53,10 @@
         <details id="checked">
           <summary>What was checked, and what was not</summary>
           <div id="checked-body"></div>
+        </details>
+        <details id="missing" hidden>
+          <summary></summary>
+          <div class="body"></div>
         </details>
       </div>
 

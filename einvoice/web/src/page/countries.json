@@ -1,0 +1,28 @@
+{
+ "countries": [
+  {
+   "id": "de",
+   "name": "Germany: XRechnung",
+   "covers": [
+    "This column runs the official German files, unchanged: the schemas with libxml2 and the rules with SaxonJS. Neither shares code with our library.",
+    "The official German tool itself is a Java program. It cannot run in a browser, so this column follows its steps with those two engines. The format messages can be worded differently."
+   ]
+  },
+  {
+   "id": "pl",
+   "name": "Poland: KSeF FA(3)",
+   "partial": true,
+   "covers": [
+    "This column runs the official FA(3) schema, unchanged, with libxml2. It shares no code with our library.",
+    "The Polish system KSeF checks more when an invoice arrives, such as the tax number and the file size. That check only runs on its own servers, so this column cannot show it. Our library repeats the parts that are documented."
+   ]
+  }
+ ],
+ "missing": {
+  "title": "What about France and Belgium?",
+  "text": [
+   "They are still being built, so you cannot check them here yet.",
+   "Their official rule files, and the Peppol ones that Belgium uses, may not be passed on with this page. The library will fetch them from the official source on your own computer."
+  ]
+ }
+}

@@ -9,13 +9,14 @@ using Resibo.Rules;
 internal static class Checker
 {
 #if HAS_RULES
-    private static InvoiceChecker? _checker;
+    private static readonly Dictionary<string, InvoiceChecker> Checkers = new();
 
-    public static void Write(Utf8JsonWriter writer, byte[] xml)
+    public static void Write(Utf8JsonWriter writer, byte[] xml, string country)
     {
         var watch = Stopwatch.StartNew();
-        _checker ??= new InvoiceChecker(GermanRules.Current);
-        var result = _checker.Check(new MemoryStream(xml));
+        if (!Checkers.TryGetValue(country, out var checker))
+            Checkers[country] = checker = new InvoiceChecker(country == "pl" ? PolishRules.Fa3 : GermanRules.Current);
+        var result = checker.Check(new MemoryStream(xml));
 
         writer.WriteBoolean("accepted", result.IsValid);
         writer.WriteBoolean("formatValid", result.SchemaValid);
@@ -53,7 +54,7 @@ internal static class Checker
 
     public static byte[]? Extract(byte[] pdf) => EmbeddedInvoice.Extract(pdf).Xml;
 #else
-    public static void Write(Utf8JsonWriter writer, byte[] xml) => writer.WriteBoolean("notBuilt", true);
+    public static void Write(Utf8JsonWriter writer, byte[] xml, string country) => writer.WriteBoolean("notBuilt", true);
 
     public static byte[]? Extract(byte[] pdf) => throw new NotSupportedException("Reading PDF files is not in this build yet.");
 #endif

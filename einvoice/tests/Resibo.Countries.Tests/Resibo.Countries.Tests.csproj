@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Resibo.Rules.Poland/Resibo.Rules.Poland.csproj" />
+    <ProjectReference Include="../../src/Resibo.Rules.France/Resibo.Rules.France.csproj" />
+    <ProjectReference Include="../../src/Resibo.Rules.Belgium/Resibo.Rules.Belgium.csproj" />
   </ItemGroup>
 
 </Project>

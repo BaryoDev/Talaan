@@ -108,7 +108,7 @@ namespace s2industries.ZUGFeRD
         {
             if ((tradeLineItem.TaxCategoryCode != TaxCategoryCodes.O) || (tradeLineItem.BilledQuantity != 0) ||
                 (tradeLineItem.NetUnitPrice != 0) || (tradeLineItem.LineTotalAmount.GetValueOrDefault() != 0) ||
-                !(tradeLineItem.AssociatedDocument?.Notes.Count > 0))
+                !(tradeLineItem.AssociatedDocument?.Notes?.Count > 0))
             {
                 return null;
             }

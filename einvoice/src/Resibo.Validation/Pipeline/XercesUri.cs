@@ -47,17 +47,18 @@ internal static class XercesUri
             if (colon == s.Length - 1 || s[colon + 1] == '#') return false;
             index = colon + 1;
         }
-        else if (colon > 0) index = 0;
 
         if (index + 1 < s.Length && s[index] == '/' && s[index + 1] == '/')
         {
             var start = index + 2;
+            if (start == s.Length) return false;
             var end = s.IndexOfAny(new[] { '/', '?', '#' }, start);
             if (end < 0) end = s.Length;
             // An authority that cannot be read is treated as part of the path instead.
             if (end == start || CheckAuthority(s.Substring(start, end - start))) index = end;
         }
-        return CheckPath(s, index);
+        // After a scheme, a part that does not start with / may hold brackets too.
+        return CheckPath(s, index, index > 0 && s[index - 1] == ':' && index < s.Length && s[index] != '/');
     }
 
     private static bool CheckAuthority(string s)
@@ -89,7 +90,7 @@ internal static class XercesUri
                 if (s[close + 1] != ':') return false;
                 port = s.Substring(close + 2);
             }
-            if (!System.Net.IPAddress.TryParse(host.Trim('[', ']'), out _)) return false;
+            if (!IPv6(host.Substring(1, host.Length - 2))) return false;
         }
         else
         {
@@ -98,7 +99,36 @@ internal static class XercesUri
             if (colon >= 0) port = s.Substring(colon + 1);
             if (!Host(host)) return false;
         }
-        return port.All(Digit) && (port.Length == 0 || (int.TryParse(port, out var p) && p <= 65535));
+        // Xerces reads the port as a signed number, so -0 is accepted.
+        return port.Length == 0 || (int.TryParse(port, System.Globalization.NumberStyles.AllowLeadingSign,
+            System.Globalization.CultureInfo.InvariantCulture, out var number) && number is >= 0 and <= 65535);
+    }
+
+    private static bool IPv6(string s)
+    {
+        var words = 0;
+        // An IPv4 address may stand for the last two words. Xerces lets its last number be empty.
+        if (s.IndexOf('.') >= 0)
+        {
+            var parts = s.Substring(s.LastIndexOf(':') + 1).Split('.');
+            if (parts.Length != 4) return false;
+            for (var i = 0; i < 4; i++)
+                if (parts[i].Length > 3 || (parts[i].Length == 0 && i < 3) || !parts[i].All(Digit) || (parts[i].Length > 0 && int.Parse(parts[i]) > 255))
+                    return false;
+            words = 2;
+            s = s.Substring(0, s.LastIndexOf(':') + 1);
+            if (!s.EndsWith("::", StringComparison.Ordinal)) s = s.TrimEnd(':');
+        }
+        var gap = s.IndexOf("::", StringComparison.Ordinal);
+        if (gap >= 0 && s.IndexOf("::", gap + 1, StringComparison.Ordinal) >= 0) return false;
+        foreach (var side in gap < 0 ? new[] { s } : new[] { s.Substring(0, gap), s.Substring(gap + 2) })
+        {
+            if (side.Length == 0) continue;
+            var groups = side.Split(':');
+            if (!groups.All(g => g.Length is > 0 and <= 4 && g.All(Hex))) return false;
+            words += groups.Length;
+        }
+        return gap < 0 ? words == 8 : words < 8;
     }
 
     private static bool Host(string host)
@@ -129,7 +159,7 @@ internal static class XercesUri
 
     private static bool Escaped(string s, int i) => i + 2 < s.Length && Hex(s[i + 1]) && Hex(s[i + 2]);
 
-    private static bool CheckPath(string s, int index)
+    private static bool CheckPath(string s, int index, bool opaque)
     {
         // Path up to ? or #, then a query up to #, then a fragment.
         var part = 0;
@@ -143,7 +173,7 @@ internal static class XercesUri
             }
             else if (part == 0 && c == '?') part = 1;
             else if (part < 2 && c == '#') part = 2;
-            else if (part == 0 ? !PathChar(c) : !UriChar(c)) return false;
+            else if (part == 0 && !opaque ? !PathChar(c) : !UriChar(c)) return false;
         }
         return true;
     }

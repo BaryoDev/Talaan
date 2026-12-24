@@ -1,0 +1,21 @@
+# name, root element, profile id (* = any), XSD, compiled Schematron files; paths below the rules folder
+facturx-2.5.2	CrossIndustryInvoice	urn:factur-x.eu:1p0:minimum	facturx/2.5.2_1.09.2/xsd/minimum/FACTUR-X_MINIMUM.xsd	facturx/2.5.2_1.09.2/xslt/FACTUR-X_MINIMUM.xslt
+facturx-2.5.2	CrossIndustryInvoice	urn:factur-x.eu:1p0:basicwl	facturx/2.5.2_1.09.2/xsd/basicwl/FACTUR-X_BASIC-WL.xsd	facturx/2.5.2_1.09.2/xslt/FACTUR-X_BASIC-WL.xslt
+facturx-2.5.2	CrossIndustryInvoice	urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic	facturx/2.5.2_1.09.2/xsd/basic/FACTUR-X_BASIC.xsd	facturx/2.5.2_1.09.2/xslt/FACTUR-X_BASIC.xslt
+facturx-2.5.2	CrossIndustryInvoice	urn:cen.eu:en16931:2017	facturx/2.5.2_1.09.2/xsd/en16931/FACTUR-X_EN16931.xsd	facturx/2.5.2_1.09.2/xslt/FACTUR-X_EN16931.xslt
+facturx-2.5.2	CrossIndustryInvoice	urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended	facturx/2.5.2_1.09.2/xsd/extended/FACTUR-X_EXTENDED.xsd	facturx/2.5.2_1.09.2/xslt/FACTUR-X_EXTENDED.xslt
+facturx-2.6	CrossIndustryInvoice	urn:factur-x.eu:1p0:minimum	facturx/2.6_1.10.0/xsd/minimum/FACTUR-X_MINIMUM.xsd	facturx/2.6_1.10.0/xslt/FACTUR-X_MINIMUM.xslt
+facturx-2.6	CrossIndustryInvoice	urn:factur-x.eu:1p0:basicwl	facturx/2.6_1.10.0/xsd/basicwl/FACTUR-X_BASIC-WL.xsd	facturx/2.6_1.10.0/xslt/FACTUR-X_BASIC-WL.xslt
+facturx-2.6	CrossIndustryInvoice	urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic	facturx/2.6_1.10.0/xsd/basic/FACTUR-X_BASIC.xsd	facturx/2.6_1.10.0/xslt/FACTUR-X_BASIC.xslt
+facturx-2.6	CrossIndustryInvoice	urn:cen.eu:en16931:2017	facturx/2.6_1.10.0/xsd/en16931/FACTUR-X_EN16931.xsd	facturx/2.6_1.10.0/xslt/FACTUR-X_EN16931.xslt
+facturx-2.6	CrossIndustryInvoice	urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended	facturx/2.6_1.10.0/xsd/extended/FACTUR-X_EXTENDED.xsd	facturx/2.6_1.10.0/xslt/FACTUR-X_EXTENDED.xslt
+fr-ctc-1.4.0.04	Invoice	urn:cen.eu:en16931:2017	xrechnung/validator-configuration-2026-08-31/resources/ubl/2.1/xsd/maindoc/UBL-Invoice-2.1.xsd	fr/UBL/EN16931/2xslt/EN16931-UBL-validation.xslt,fr/UBL/EN16931/2xslt/BR-FR-Flux2-Schematron-UBL.xslt
+fr-ctc-1.4.0.04	Invoice	urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr	xrechnung/validator-configuration-2026-08-31/resources/ubl/2.1/xsd/maindoc/UBL-Invoice-2.1.xsd	fr/UBL/EXTENDED-CTC-FR/2xslt/EXTENDED-CTC-FR-UBL.xslt,fr/UBL/EXTENDED-CTC-FR/2xslt/BR-FR-Flux2-Schematron-UBL.xslt
+fr-ctc-1.4.0.04	CreditNote	urn:cen.eu:en16931:2017	xrechnung/validator-configuration-2026-08-31/resources/ubl/2.1/xsd/maindoc/UBL-CreditNote-2.1.xsd	fr/UBL/EN16931/2xslt/EN16931-UBL-validation.xslt,fr/UBL/EN16931/2xslt/BR-FR-Flux2-Schematron-UBL.xslt
+fr-ctc-1.4.0.04	CreditNote	urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr	xrechnung/validator-configuration-2026-08-31/resources/ubl/2.1/xsd/maindoc/UBL-CreditNote-2.1.xsd	fr/UBL/EXTENDED-CTC-FR/2xslt/EXTENDED-CTC-FR-UBL.xslt,fr/UBL/EXTENDED-CTC-FR/2xslt/BR-FR-Flux2-Schematron-UBL.xslt
+fr-ctc-1.4.0.04	CrossIndustryInvoice	urn:cen.eu:en16931:2017	fr/CII/1xsd-CII_D22B_uncoupled/CrossIndustryInvoice_100pD22B.xsd	fr/CII/EN16931/2xslt/EN16931-CII-validation.xslt,fr/CII/EN16931/2xslt/BR-FR-Flux2-Schematron-CII.xslt
+fr-ctc-1.4.0.04	CrossIndustryInvoice	urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr	fr/CII/1xsd-CII_D22B_uncoupled/CrossIndustryInvoice_100pD22B.xsd	fr/CII/EXTENDED-CTC-FR/2xslt/EXTENDED-CTC-FR-CII.xslt,fr/CII/EXTENDED-CTC-FR/2xslt/BR-FR-Flux2-Schematron-CII.xslt
+fr-ctc-1.4.0.04	CrossIndustryInvoice	urn:factur-x.eu:1p0:basicwl	fr/Factur-X/BASICWL/1xsd/Factur-X_BASICWL.xsd	fr/Factur-X/BASICWL/2xslt/FACTUR-X_BASIC-WL.xslt,fr/Factur-X/BASICWL/2xslt/BR-FR-Flux2-Schematron-CII.xslt
+fr-ctc-1.4.0.04	CrossIndustryInvoice	urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended	fr/Factur-X/EXTENDED/1xsd/Factur-X_EXTENDED.xsd	fr/Factur-X/EXTENDED/2xslt/FACTUR-X_EXTENDED.xslt,fr/Factur-X/EXTENDED/2xslt/BR-FR-Flux2-Schematron-CII.xslt
+ubl.be-1.31	Invoice	*	xrechnung/validator-configuration-2026-08-31/resources/ubl/2.1/xsd/maindoc/UBL-Invoice-2.1.xsd	be/ubl.be-1.31/GLOBALUBL.BE.xslt
+ubl.be-1.31	CreditNote	*	xrechnung/validator-configuration-2026-08-31/resources/ubl/2.1/xsd/maindoc/UBL-CreditNote-2.1.xsd	be/ubl.be-1.31/GLOBALUBL.BE.xslt

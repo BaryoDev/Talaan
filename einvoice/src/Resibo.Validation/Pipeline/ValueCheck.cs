@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.Schema;
 
 namespace Resibo.Validation.Pipeline;
@@ -191,39 +192,79 @@ internal sealed class ValueCheck
         return sb.ToString();
     }
 
+    // The characters of XML names as the content of a character class.
+    private static readonly Lazy<string> NameStart = new(() => ClassOf(c => c == ':' || XmlConvert.IsStartNCNameChar(c)));
+    private static readonly Lazy<string> NameChar = new(() => ClassOf(c => c == ':' || XmlConvert.IsNCNameChar(c)));
+
+    private static string ClassOf(Func<char, bool> contains)
+    {
+        var sb = new StringBuilder();
+        for (var i = 0; i < 0xD800; i++)
+        {
+            if (!contains((char)i)) continue;
+            var first = i;
+            while (i + 1 < 0xD800 && contains((char)(i + 1))) i++;
+            sb.Append("\\u").Append(first.ToString("X4")).Append("-\\u").Append(i.ToString("X4"));
+        }
+        return sb.ToString();
+    }
+
     /// <summary>
     /// Rewrites an XML Schema pattern for .NET: it always covers the whole value, ^ and $ are
     /// ordinary characters, and the dot, \s, \w, \i and \c have fixed meanings.
     /// </summary>
     internal static Regex ToRegex(string pattern)
     {
-        const string space = " \\t\\r\\n", nameStart = ":_\\p{L}\\p{Nl}", nameChar = "\\-.:_\\p{L}\\p{N}\\p{M}";
+        // .NET counts a character beyond U+FFFF as two, XML Schema as one.
+        const string surrogates = "\\uD800-\\uDFFF", orPair = "|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])";
         var sb = new StringBuilder("\\A(?:");
         var depth = 0;
+        var negated = false;
         for (var i = 0; i < pattern.Length; i++)
         {
             var c = pattern[i];
             if (c == '\\' && i + 1 < pattern.Length)
             {
                 c = pattern[++i];
-                var set = c switch { 's' or 'S' => space, 'i' or 'I' => nameStart, 'c' or 'C' => nameChar,
-                    'w' => "\\p{L}\\p{M}\\p{N}\\p{S}", 'W' => "\\p{P}\\p{Z}\\p{C}", _ => null };
+                var set = c switch
+                {
+                    's' or 'S' => " \\t\\r\\n",
+                    'i' or 'I' => NameStart.Value,
+                    'c' or 'C' => NameChar.Value,
+                    'w' => "\\p{L}\\p{M}\\p{N}\\p{S}",
+                    'W' => "\\p{P}\\p{Z}\\p{C}",
+                    _ => null,
+                };
                 if (set is null) sb.Append('\\').Append(c);
                 else if (c is 'S' or 'I' or 'C')
                 {
                     if (depth > 0) throw new NotSupportedException($"\\{c} inside a character class is not supported: {pattern}");
-                    sb.Append("[^").Append(set).Append(']');
+                    sb.Append("(?:[^").Append(set).Append(surrogates).Append(']').Append(orPair);
                 }
                 else if (depth > 0) sb.Append(set);
+                else if (c == 'w') sb.Append("(?:[").Append(set).Append(']').Append(orPair);
                 else sb.Append('[').Append(set).Append(']');
                 continue;
             }
-            if (c == '[') depth++;
-            else if (c == ']') depth--;
+            if (c == '[')
+            {
+                negated = depth++ == 0 && i + 1 < pattern.Length && pattern[i + 1] == '^';
+                if (negated)
+                {
+                    sb.Append("(?:[^").Append(surrogates);
+                    i++;
+                    continue;
+                }
+            }
+            else if (c == ']' && --depth == 0 && negated)
+            {
+                sb.Append(']').Append(orPair);
+                continue;
+            }
             else if (depth == 0 && (c is '^' or '$')) sb.Append('\\');
             else if (depth == 0 && c == '.')
             {
-                sb.Append("[^\\n\\r]");
+                sb.Append("(?:[^\\n\\r\\u2028\\u2029").Append(surrogates).Append(']').Append(orPair);
                 continue;
             }
             sb.Append(c);

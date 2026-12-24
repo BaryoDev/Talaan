@@ -105,7 +105,10 @@ public static class Runner
         }
     }
 
-    /// <summary>PDF bytes hold dates and random ids, so the invoice inside is compared instead.</summary>
+    /// <summary>
+    /// PDF bytes hold dates and random ids, so the invoice inside is compared: it must be the one that Save writes.
+    /// What Save writes is compared by <see cref="FromScenarios"/>.
+    /// </summary>
     public static IEnumerable<KeyValuePair<string, byte[]>> FromPdf(string sourcePdf)
     {
         foreach (string name in new[] { "standard", "allowances", "references", "attachments" })
@@ -123,10 +126,26 @@ public static class Runner
                             InvoicePdfProcessor.SaveToPdf(target, version, profile, format, source, build());
                         }
                         target.Position = 0;
-                        return Encoding.UTF8.GetBytes(Dump.Of(InvoicePdfProcessor.LoadFromPdf(target)));
+                        string inside = Dump.Of(InvoicePdfProcessor.LoadFromPdf(target));
+                        string saved = Dump.Of(InvoiceDescriptor.Load(new MemoryStream(Save(build(), version, profile, format, null))));
+                        return Encoding.UTF8.GetBytes(inside == saved ? "same invoice as written by Save" : inside);
                     });
                 }
             }
+        }
+    }
+
+    public static void ExportPdf(string folder, string sourcePdf)
+    {
+        Directory.CreateDirectory(folder);
+        foreach ((ZUGFeRDVersion version, Profile profile) in new[]
+                 {
+                     (ZUGFeRDVersion.Version1, Profile.Comfort), (ZUGFeRDVersion.Version20, Profile.Comfort), (ZUGFeRDVersion.Version23, Profile.Minimum),
+                     (ZUGFeRDVersion.Version23, Profile.Comfort), (ZUGFeRDVersion.Version23, Profile.Extended), (ZUGFeRDVersion.Version23, Profile.XRechnung)
+                 })
+        {
+            string target = Path.Combine(folder, Path.GetFileNameWithoutExtension(sourcePdf).Replace(' ', '_') + "." + version + "." + profile + ".pdf");
+            InvoicePdfProcessor.SaveToPdf(target, version, profile, ZUGFeRDFormats.CII, sourcePdf, Scenarios.All().First(s => s.Key == "standard").Value());
         }
     }
 
@@ -176,9 +195,9 @@ public static class Runner
                     .EnableXmlComments().AddHeaderXmlComment("Kommentar").AutomaticallyCleanInvalidCharacters().Build();
                 yield return Capture(prefix + "|options", () => Save(build(), version, profile, format, options));
 
-                if (readBack && !IsError(plain.Value))
+                if (readBack)
                 {
-                    yield return Capture(prefix + "|read", () => Encoding.UTF8.GetBytes(Dump.Of(InvoiceDescriptor.Load(new MemoryStream(plain.Value)))));
+                    yield return new KeyValuePair<string, byte[]>(prefix + "|read", IsError(plain.Value) ? new byte[0] : Read(plain.Value));
                 }
             }
         }

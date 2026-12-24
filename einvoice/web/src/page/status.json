@@ -1,25 +1,47 @@
 {
  "updated": "2026-12-24",
- "summary": "First working version. German rules are checked. France, Belgium and Poland are being built.",
+ "summary": "German rules are checked. Poland's FA(3) format is added. France and Belgium are being built.",
  "numbers": [
-  { "value": "338 of 339", "label": "German test files where our library gives the same verdict and the same rule numbers as the official Java checker.", "note": "The one difference is an amount written as minus zero. It is being fixed." },
-  { "value": "406 of 406", "label": "tests of the old ZUGFeRD-csharp package that pass with the replacement.", "note": "For PDF it is 14 of 16, the same as the old package on this machine, which has no Arial font." },
-  { "value": "555 of 555", "label": "files where the official column on this page agrees with the official Java checker.", "note": "This measures the right-hand column, not our library." }
+  {
+   "value": "339 of 339",
+   "label": "German test files where our library gives the same verdict, the same rule numbers and the same places as the official Java checker.",
+   "note": "These are the open files. The hidden set has not been run yet."
+  },
+  {
+   "value": "406 of 406",
+   "label": "tests of the old ZUGFeRD-csharp package that pass with the replacement.",
+   "note": "For PDF it is 14 of 16, the same as the old package on this machine, which has no Arial font."
+  },
+  {
+   "value": "20,021 of 20,024",
+   "label": "Polish FA(3) files, real samples and generated ones, where the format verdict equals the Java reference (Xerces).",
+   "note": "This is the lower of two runs. The 3 others look like a counting bug in the reference. KSeF's own online checks cannot be compared."
+  },
+  {
+   "value": "555 of 555",
+   "label": "files where the official column on this page agrees with the official Java checker.",
+   "note": "This measures the right-hand column, not our library."
+  }
  ],
  "works": [
   "Check German invoices in both formats (CII and UBL), credit notes, and PDF invoices with the data inside.",
+  "Check, read and write Polish FA(3) invoices. The documented KSeF file checks are included, but nobody has compared them with KSeF itself.",
   "Build an invoice with the same code as before, using the new package."
  ],
  "notProven": [
   "These files are public, so passing them is not enough. A separate agent holds a hidden set, and it has not been run yet.",
   "Output equal to the old package, byte for byte, across many kinds of invoice.",
   "PDF/A quality of the PDF files we write.",
-  "The rules of France, Belgium and Poland."
+  "The rules of France and Belgium."
  ],
  "next": [
   "Run a very large number of generated invoices through both checkers and explain every difference.",
-  "Add Poland, then France and Belgium.",
+  "Add France, then Belgium.",
   "Write the guides in English and German."
  ],
- "officialColumn": { "files": 555, "same": 555, "date": "2026-12-24" }
+ "officialColumn": {
+  "files": 555,
+  "same": 555,
+  "date": "2026-12-24"
+ }
 }

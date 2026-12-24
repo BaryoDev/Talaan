@@ -1,0 +1,303 @@
+# Expression => value on document.xml as Saxon-HE 12.9 gives it. ERR alone: Saxon fails without an error code.
+# "string:a | integer:1" is a sequence of two; \n is a line break.
+# paths and axes
+//a  =>  ELEMENT:a:10 | ELEMENT:a:2 | ELEMENT:a:-0
+/r/a[2]  =>  ELEMENT:a:2
+/r/a[last()]  =>  ELEMENT:a:2
+/r/a[position() < 2]  =>  ELEMENT:a:10
+(//a)[3]  =>  ELEMENT:a:-0
+//a[3]  =>  
+//p:c/*  =>  ELEMENT:a:-0 | ELEMENT:d:-0.00 | ELEMENT:e:1.005
+//*:c/a  =>  ELEMENT:a:-0
+//p:*  =>  ELEMENT:c:-0-0.001.005
+/r/a/@x  =>  ATTRIBUTE:x:1 | ATTRIBUTE:x:b
+//@x[. = 'b']/..  =>  ELEMENT:a:2
+//e/preceding-sibling::*  =>  ELEMENT:a:-0 | ELEMENT:d:-0.00
+//e/preceding-sibling::*[1]  =>  ELEMENT:d:-0.00
+//d/following-sibling::node()  =>  COMMENT::note | PROCESSING_INSTRUCTION:pi:data | ELEMENT:e:1.005
+//i/ancestor::*  =>  ELEMENT:r:102 x  y -0-0.001.005NaNabcStraßeonetwothree | ELEMENT:m:onetwothree
+//i/ancestor-or-self::*[2]  =>  ELEMENT:m:onetwothree
+//i/parent::m/text()  =>  TEXT::one | TEXT::three
+//e/preceding::a[1]  =>  ELEMENT:a:-0
+//d/following::*[1]  =>  ELEMENT:e:1.005
+//p:c/comment()  =>  COMMENT::note
+//p:c/processing-instruction()  =>  PROCESSING_INSTRUCTION:pi:data
+//p:c/processing-instruction('pi')  =>  PROCESSING_INSTRUCTION:pi:data
+//p:c/node()[4]  =>  PROCESSING_INSTRUCTION:pi:data
+/r/descendant::a/@y  =>  ATTRIBUTE:y:2.50
+/r/(a | b)/name()  =>  string:a | string:a | string:b
+/r/(b, a)/name()  =>  string:a | string:a | string:b
+//a/..  =>  ELEMENT:r:102 x  y -0-0.001.005NaNabcStraßeonetwothree | ELEMENT:c:-0-0.001.005
+count(//a union //b)  =>  integer:4
+//a intersect /r/a  =>  ELEMENT:a:10 | ELEMENT:a:2
+//a except /r/a  =>  ELEMENT:a:-0
+/r/a ! string()  =>  string:10 | string:2
+//a[@x][2]  =>  ELEMENT:a:2
+//a[2.0]  =>  ELEMENT:a:2
+/r/*[self::b or self::t]  =>  ELEMENT:b: x  y  | ELEMENT:t:abc
+/r/a[1] << /r/a[2]  =>  boolean:true
+/r/a[1] is (//a)[1]  =>  boolean:true
+//m  =>  ELEMENT:m:onetwothree
+# numbers
+1 div 3  =>  decimal:0.333333333333333333
+2 div 3  =>  decimal:0.666666666666666667
+10 div 4  =>  decimal:2.5
+-1 div 700  =>  decimal:-0.00142857142857142857
+1 div 700  =>  decimal:0.001428571428571429
+0.5 div 3  =>  decimal:0.1666666666666666667
+1.5 div 524288  =>  decimal:0.0000028610229492187
+6 div 3  =>  integer:2
+7 idiv 2  =>  integer:3
+-7 idiv 2  =>  integer:-3
+-7 mod 3  =>  integer:-1
+7 mod -3  =>  integer:1
+5.5 mod 2  =>  decimal:1.5
+1e0 div 0  =>  double:INF
+-1e0 div 0  =>  double:-INF
+0e0 div 0  =>  double:NaN
+1 div 0  =>  ERR
+1 idiv 0  =>  ERR
+0.1 + 0.2  =>  decimal:0.3
+0.1e0 + 0.2e0  =>  double:0.30000000000000004
+100.10 * 3  =>  decimal:300.3
+1.10 - 0.10  =>  decimal:1
+xs:decimal('100.00')  =>  decimal:100
+xs:decimal('+.5')  =>  decimal:0.5
+xs:decimal('1e2')  =>  ERR FORG0001
+xs:decimal('5.')  =>  decimal:5
+xs:decimal(' 7 ')  =>  decimal:7
+xs:decimal(0.1e0)  =>  decimal:0.1000000000000000055511151231257827021181583404541015625
+xs:integer(2.9)  =>  integer:2
+xs:integer(-2.9)  =>  integer:-2
+xs:integer('2.0')  =>  ERR FORG0001
+xs:integer(1e22)  =>  integer:10000000000000000000000
+xs:int('2147483648')  =>  ERR FORG0001
+xs:nonNegativeInteger('-1')  =>  ERR FORG0001
+99999999999999999999999999.99 * 10  =>  decimal:999999999999999999999999999.9
+round(2.5)  =>  decimal:3
+round(-2.5)  =>  decimal:-2
+round(1.005, 2)  =>  decimal:1.01
+round(1.005e0, 2)  =>  double:1
+round(2.675, 2)  =>  decimal:2.68
+round(-0.5e0)  =>  double:-0
+round(1234.5678, -2)  =>  decimal:1200
+round-half-to-even(2.5)  =>  decimal:2
+round-half-to-even(0.125, 2)  =>  decimal:0.12
+round-half-to-even(35540, -3)  =>  integer:36000
+floor(-1.5)  =>  decimal:-2
+ceiling(-1.5)  =>  decimal:-1
+abs(-3.20)  =>  decimal:3.2
+round(sum((33.333, 33.333, 33.334)) * 10 * 10) div 100  =>  decimal:100
+sum(())  =>  integer:0
+sum((), ())  =>  
+sum((1, 2.5, 3e0))  =>  double:6.5
+sum(/r/a)  =>  double:12
+sum(//t)  =>  ERR
+avg((1, 2, 2))  =>  decimal:1.666666666666666667
+avg(())  =>  
+max((1, 2.5))  =>  decimal:2.5
+max(('b', 'a', 'c'))  =>  string:c
+min((1, 'a'))  =>  ERR
+max((//n, 3))  =>  double:NaN
+count((1, 2, 3))  =>  integer:3
+number('abc')  =>  double:NaN
+number(//z)  =>  double:NaN
+number(' 12.50 ')  =>  double:12.5
+-(//a)[1]  =>  double:-10
+1 to 4  =>  integer:1 | integer:2 | integer:3 | integer:4
+4 to 1  =>  
+string(1e6)  =>  string:1.0E6
+string(1e7)  =>  string:1.0E7
+string(123456.789e0)  =>  string:123456.789
+string(0.000001e0)  =>  string:0.000001
+string(1e-7)  =>  string:1.0E-7
+string(1.0)  =>  string:1
+string(1e0)  =>  string:1
+string(xs:float(0.1))  =>  string:0.1
+string(xs:double('-INF'))  =>  string:-INF
+string(-0e0)  =>  string:-0
+# comparisons
+//a = 2  =>  boolean:true
+//a != 2  =>  boolean:true
+//a = '2'  =>  boolean:true
+//a = ('x', '2')  =>  boolean:true
+//t = 5  =>  ERR
+//t > 'abb'  =>  boolean:true
+//t = number('x')  =>  boolean:false
+//n > 0  =>  boolean:true
+//n = 0  =>  boolean:false
+//n != 0  =>  boolean:true
+//p:c/a = 0  =>  boolean:true
+//p:c/a = 0.0  =>  boolean:false
+//p:c/a = 0 div 100  =>  boolean:true
+//p:c/a = sum(//q/xs:decimal(.)) div 100  =>  boolean:false
+//d = 0  =>  boolean:false
+//d < 0  =>  boolean:true
+number(//d) = 0  =>  boolean:true
+xs:decimal(//d) = 0  =>  boolean:true
+-0e0 = 0  =>  boolean:true
+() = ()  =>  boolean:false
+not(() = 1)  =>  boolean:true
+1 eq 1.0  =>  boolean:true
+(1, 2) eq 1  =>  ERR XPTY0004
+() eq 1  =>  
+'a' lt 'B'  =>  boolean:false
+'10' < '9'  =>  boolean:true
+1 = '1'  =>  ERR XPTY0004
+true() = 'true'  =>  ERR XPTY0004
+true() > false()  =>  boolean:true
+0.1 = 0.1e0  =>  boolean:true
+100.005 = 100.005e0  =>  boolean:true
+xs:date('2024-01-01') < xs:date('2024-02-01')  =>  boolean:true
+xs:date('2024-01-01+02:00') < xs:date('2024-01-01Z')  =>  boolean:true
+//z = ''  =>  boolean:true
+# logic
+true() and false()  =>  boolean:false
+//t/xs:decimal(.) = 1 or //t = 'abc'  =>  boolean:true
+//t = 'abc' or //t/xs:decimal(.) = 1  =>  boolean:true
+//t/xs:decimal(.) = 1 and //t = 'x'  =>  boolean:false
+//t/xs:decimal(.) = 1 or //t = 'x'  =>  ERR
+if (//a) then 'yes' else 'no'  =>  string:yes
+if (()) then 1 else 2  =>  integer:2
+some $x in //a satisfies $x = 2  =>  boolean:true
+every $x in //a satisfies $x = 2  =>  boolean:false
+every $x in () satisfies false()  =>  boolean:true
+some $x in (1, 2), $y in (2, 3) satisfies $x = $y  =>  boolean:true
+for $x in 1 to 3 return $x * $x  =>  integer:1 | integer:4 | integer:9
+for $x in (1, 2), $y in (10, 20) return $x + $y  =>  integer:11 | integer:21 | integer:12 | integer:22
+let $x := 5 return $x + 1  =>  integer:6
+boolean((1, 2))  =>  ERR FORG0006
+boolean(('', ''))  =>  ERR FORG0006
+boolean('0')  =>  boolean:true
+boolean(0)  =>  boolean:false
+boolean(//z)  =>  boolean:true
+boolean(number('x'))  =>  boolean:false
+exists(())  =>  boolean:false
+empty(//q)  =>  boolean:true
+# strings
+concat('a', 1, (), 2.50, 1e0)  =>  string:a12.51
+'a' || 'b' || ()  =>  string:ab
+string-join(('a', 'b', 'c'), '-')  =>  string:a-b-c
+string-join(//a, ',')  =>  string:10,2,-0
+substring('12345', 2, 3)  =>  string:234
+substring('12345', 0)  =>  string:12345
+substring('12345', 1.5, 2.6)  =>  string:234
+substring('12345', 0, 3)  =>  string:12
+substring('12345', -42, 1 div 0e0)  =>  string:12345
+substring('12345', 0 div 0e0)  =>  string:
+substring('b', 1.4)  =>  string:
+string-length('a€b')  =>  integer:3
+string-length(//z)  =>  integer:0
+normalize-space(//b)  =>  string:x y
+upper-case(//s)  =>  string:STRASSE
+lower-case('ÄÖÜ')  =>  string:äöü
+translate('bar', 'abc', 'AB')  =>  string:BAr
+translate('--aaa--', 'abc-', 'ABC')  =>  string:AAA
+contains('tattoo', 'tat')  =>  boolean:true
+contains('', '')  =>  boolean:true
+starts-with((), '')  =>  boolean:true
+ends-with('tattoo', 'too')  =>  boolean:true
+substring-before('tattoo', 'attoo')  =>  string:t
+substring-after('tattoo', 'tat')  =>  string:too
+substring-after('tattoo', '')  =>  string:tattoo
+string-to-codepoints('aß')  =>  integer:97 | integer:223
+codepoints-to-string((72, 105))  =>  string:Hi
+codepoints-to-string(0)  =>  ERR
+compare('abc', 'abd')  =>  integer:-1
+string(/r/m)  =>  string:onetwothree
+name(//p:c)  =>  string:p:c
+local-name(//p:c)  =>  string:c
+namespace-uri(//p:c)  =>  anyURI:urn:p
+string((1, 2))  =>  ERR XPTY0004
+encode-for-uri('a b/ü')  =>  string:a%20b%2F%C3%BC
+format-integer(7, '000')  =>  string:007
+# regular expressions
+matches('abc', '^a.c$')  =>  boolean:true
+matches('abc', 'B', 'i')  =>  boolean:true
+matches('aXb', '[a-z-[x]]X')  =>  boolean:true
+matches('٣', '\d')  =>  boolean:true
+matches('a:b', '^\i\c*$')  =>  boolean:true
+matches('-a', '^\i')  =>  boolean:false
+matches('AB', '^\p{Lu}+$')  =>  boolean:true
+matches('é', '^\p{IsBasicLatin}$')  =>  boolean:false
+matches('a b', 'a b', 'x')  =>  boolean:false
+matches('ab', '(')  =>  ERR
+matches('a', '[')  =>  ERR
+matches('ab', 'a(?=b)')  =>  ERR
+matches('a', 'a{2,1}')  =>  ERR
+matches(concat('a', codepoints-to-string(10), 'b'), '^a$')  =>  boolean:false
+matches(concat('a', codepoints-to-string(10), 'b'), '^a$', 'm')  =>  boolean:true
+matches(concat('a', codepoints-to-string(10)), '^a$')  =>  boolean:false
+matches(concat('a', codepoints-to-string(10), 'b'), 'a.b')  =>  boolean:false
+matches(concat('a', codepoints-to-string(10), 'b'), 'a.b', 's')  =>  boolean:true
+matches('aa', '(a)\1')  =>  boolean:true
+replace('abracadabra', 'bra', '*')  =>  string:a*cada*
+replace('abracadabra', 'a(.)', 'a$1$1')  =>  string:abbraccaddabbra
+replace('abc', '(b)', '[$1]$0')  =>  string:a[b]bc
+replace('abc', 'x*', '-')  =>  ERR
+replace('abc', 'b', '$')  =>  ERR
+replace('a.b', '.', '-', 'q')  =>  string:a-b
+tokenize('a, b,c', ',\s*')  =>  string:a | string:b | string:c
+tokenize('a b  c')  =>  string:a | string:b | string:c
+tokenize('', ',')  =>  
+tokenize(',a', ',')  =>  string: | string:a
+# types
+'1' castable as xs:integer  =>  boolean:true
+'x' castable as xs:integer  =>  boolean:false
+() castable as xs:integer  =>  boolean:false
+() castable as xs:integer?  =>  boolean:true
+() cast as xs:integer  =>  ERR XPTY0004
+xs:integer(())  =>  
+'2024-02-30' castable as xs:date  =>  boolean:false
+'2024-2-3' castable as xs:date  =>  boolean:false
+'20240203' castable as xs:date  =>  boolean:false
+'2024-02-29' castable as xs:date  =>  boolean:true
+5 instance of xs:decimal  =>  boolean:true
+5.0 instance of xs:integer  =>  boolean:false
+(6 div 3) instance of xs:integer  =>  boolean:true
+//a instance of element()+  =>  boolean:true
+//a instance of element(b)*  =>  boolean:false
+data(//t) instance of xs:untypedAtomic  =>  boolean:true
+xs:boolean('1')  =>  boolean:true
+xs:boolean('yes')  =>  ERR FORG0001
+xs:string(true())  =>  string:true
+'a' + 1  =>  ERR XPTY0004
+//t + 1  =>  ERR
+(1, 2) + 1  =>  ERR XPTY0004
+unknown-function()  =>  ERR XPST0017
+$undeclared  =>  ERR XPST0008
+q:a  =>  ERR XPST0081
+1 +  =>  ERR XPST0003
+# dates
+xs:date('2024-02-29') + xs:yearMonthDuration('P1Y')  =>  date:2025-02-28
+xs:date('2024-01-31') + xs:yearMonthDuration('P1M')  =>  date:2024-02-29
+xs:date('2024-03-01') - xs:date('2024-02-01')  =>  dayTimeDuration:P29D
+xs:date('2024-01-01') - xs:dayTimeDuration('P1D')  =>  date:2023-12-31
+xs:dateTime('2024-01-01T24:00:00')  =>  dateTime:2024-01-02T00:00:00
+xs:date('0000-01-01')  =>  date:0000-01-01
+xs:date('-0001-01-01')  =>  date:-0001-01-01
+xs:date('12024-01-01')  =>  date:12024-01-01
+xs:date(' 2024-06-30 ')  =>  date:2024-06-30
+year-from-date(xs:date('2024-06-30'))  =>  integer:2024
+month-from-date(xs:date('2024-06-30+02:00'))  =>  integer:6
+timezone-from-date(xs:date('2024-06-30+02:00'))  =>  dayTimeDuration:PT2H
+xs:dayTimeDuration('PT36H')  =>  dayTimeDuration:P1DT12H
+xs:dayTimeDuration('P1DT2H') div 3  =>  dayTimeDuration:PT8H39M59.999999999S
+days-from-duration(xs:dayTimeDuration('PT49H'))  =>  integer:2
+xs:date('2024-06-30') lt xs:dateTime('2024-06-30T00:00:00')  =>  ERR XPTY0004
+# sequences
+distinct-values((1, 1.0, '1', 1e0))  =>  integer:1 | string:1
+distinct-values(//a)  =>  untypedAtomic:10 | untypedAtomic:2 | untypedAtomic:-0
+index-of((10, 20, 10), 10)  =>  integer:1 | integer:3
+reverse(1 to 3)  =>  integer:3 | integer:2 | integer:1
+subsequence((1, 2, 3, 4), 2, 2)  =>  integer:2 | integer:3
+insert-before((1, 2), 2, 9)  =>  integer:1 | integer:9 | integer:2
+remove((1, 2, 3), 2)  =>  integer:1 | integer:3
+deep-equal((1, 'a'), (1.0, 'a'))  =>  boolean:true
+deep-equal(//a[1], //a[1])  =>  boolean:true
+(1, 2, 3)[. > 1]  =>  integer:2 | integer:3
+(1, 2, 3)[2]  =>  integer:2
+('a', 'b')[position() = last()]  =>  string:b
+exactly-one((1, 2))  =>  ERR
+zero-or-one(())  =>  
+data(//a[1]/@x)  =>  untypedAtomic:1

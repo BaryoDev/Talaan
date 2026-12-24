@@ -11,6 +11,7 @@ const parts = [
     `${read(config, "NOTICE")}\n\n${read(config, "LICENSE")}`],
   ["EN 16931 validation artefacts (CEN), official/EN16931-*.json", "Licensed under the European Union Public Licence 1.2, https://eupl.eu/1.2/en/\nSource: https://github.com/ConnectingEurope/eInvoicing-EN16931"],
   ["UBL 2.1 schemas, official/schema-ubl.json", "Copyright OASIS Open. Their notices are kept inside each schema."],
+  ["FA(3) schemas of the Polish Ministry of Finance, official/schema-pl.json", read(__dirname, "../../../src/Resibo.Rules.Poland/Schemas/LICENSE.txt")],
   [".NET runtime, dotnet/", "MIT licence. Copyright (c) .NET Foundation and Contributors. https://github.com/dotnet/runtime/blob/main/LICENSE.TXT"],
 ];
 fs.writeFileSync(out, parts.map(([title, text]) => `${title}\n${"-".repeat(title.length)}\n${text}\n`).join("\n\n"));

@@ -36,6 +36,8 @@ public class Fa3ModelTests
         foreach (var (path, set) in Properties(typeof(Fa3Invoice), "", root => root))
         {
             var invoice = Fa3Samples.Simple();
+            // The kinds of tax number exclude each other.
+            if (path.StartsWith("Buyer.") && path != "Buyer.Nip") invoice.Buyer.Nip = null;
             var before = Dump(Reload(invoice));
             set(invoice);
             var after = Dump(Reload(invoice));
@@ -48,7 +50,9 @@ public class Fa3ModelTests
         string[] documented =
         {
             "Seller.InternalId", "Seller.EuVatPrefix", "Seller.EuVatNumber", "Seller.OtherIdCountry", "Seller.OtherId", "Seller.CustomerNumber", "Seller.BuyerKey",
-            "Buyer.VatPrefix", "Buyer.Status", "ThirdParties.VatPrefix", "ThirdParties.Status",
+            "Buyer.VatPrefix", "Buyer.Status",
+            // These need the number they belong to.
+            "Buyer.EuVatPrefix", "Buyer.OtherIdCountry", "ThirdParties.VatPrefix", "ThirdParties.Status",
         };
         var unexpected = lost.Where(p => !documented.Contains(p) && !p.StartsWith("AuthorisedParty.") && !p.StartsWith("Correction.SellerBefore.")
             && !p.StartsWith("Correction.BuyersBefore.") && !p.StartsWith("Order.Lines.")).ToList();

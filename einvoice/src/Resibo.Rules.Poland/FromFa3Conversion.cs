@@ -378,14 +378,13 @@ internal sealed class FromFa3Conversion
             if (p.PaidOn is { } on)
             {
                 paid = total;
-                _out.AddAdvancePayment(total, on);
+                Text("DataZaplaty", "Zapłacono", Day(on));
             }
             else
                 foreach (var part in p.PartialPayments)
                 {
                     paid += _sign * (part.Amount ?? 0);
-                    _out.AddAdvancePayment(_sign * (part.Amount ?? 0), part.Date);
-                    if ((part.Method ?? (object?)part.OtherMethod) is not null) Unmapped("ZaplataCzesciowa/FormaPlatnosci", MethodText(part.Method, part.OtherMethod));
+                    Text("ZaplataCzesciowa", "Zapłacono", Join(" ", part.Date is { } day ? Day(day) : null, Plain(part.Amount ?? 0), MethodText(part.Method, part.OtherMethod)));
                 }
         }
         if (_in.Settlement is { } s)

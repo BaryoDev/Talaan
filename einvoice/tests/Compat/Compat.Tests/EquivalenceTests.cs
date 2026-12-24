@@ -55,6 +55,7 @@ public class EquivalenceTests
     private static void Compare(string name, IEnumerable<Output> before, IEnumerable<Output> after, int atLeast)
     {
         int total = 0, errors = 0, documents = 0, identical = 0, documented = 0, different = 0;
+        HashSet<string> kinds = new HashSet<string>(StringComparer.Ordinal); // report each kind once
         byte[] lastDocument = null;
         StringBuilder report = new StringBuilder();
         using IEnumerator<Output> right = after.GetEnumerator();
@@ -70,7 +71,7 @@ public class EquivalenceTests
             if (left.Key.EndsWith("|read", StringComparison.Ordinal))
             {
                 // Both readers get the released document, so that a difference comes from the reader.
-                ours = New.Runner.Read(lastDocument);
+                ours = left.Value.Length == 0 ? left.Value : New.Runner.Read(lastDocument);
             }
             else
             {
@@ -91,13 +92,13 @@ public class EquivalenceTests
             }
             else
             {
-                first = KnownDifferences.IsKnown(left.Key, oldText, newText) ? null : FirstDifference(oldText, newText);
+                first = KnownDifferences.FirstUnknown(oldText, newText);
             }
             if (first == null)
             {
                 documented++;
             }
-            else if (++different <= 20)
+            else if (++different > 0 && kinds.Add(string.Join("\n", first.Split('\n').Skip(1))) && kinds.Count <= 20)
             {
                 report.Append(left.Key).Append('\n').Append(first);
             }

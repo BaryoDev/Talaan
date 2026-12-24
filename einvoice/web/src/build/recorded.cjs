@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path");
 const [, , reports, samplesFile, out, version] = process.argv;
 const verdicts = {};
-for (const sample of JSON.parse(fs.readFileSync(samplesFile, "utf8"))) {
+for (const sample of JSON.parse(fs.readFileSync(samplesFile, "utf8")).filter((s) => s.country === "de")) {
   const file = path.join(reports, `${path.parse(sample.file).name}-report.xml`);
   if (!fs.existsSync(file)) throw new Error(`The Java validator wrote no report for ${sample.file}. See obj/java.log.`);
   const report = fs.readFileSync(file, "utf8");

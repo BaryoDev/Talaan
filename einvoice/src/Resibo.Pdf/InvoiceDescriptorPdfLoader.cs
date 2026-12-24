@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: error text names the files that were looked for; no NullReferenceException for damaged attachments.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -109,7 +110,7 @@ namespace s2industries.ZUGFeRD.PDF
 
             if (!document.Internals.Catalog.Elements.ContainsKey("/AF"))
             {
-                throw new Exception($"Could not find PDF Element AF containing {xmlFileName}");
+                throw new Exception($"Could not find PDF Element AF containing {String.Join(", ", potentialFilenames)}");
             }
 
             var element = document.Internals.Catalog.Elements["/AF"];
@@ -159,12 +160,12 @@ namespace s2industries.ZUGFeRD.PDF
                         }
 
                         var efDict = efElement as PdfDictionary;
-                        var fDict = efDict.Elements["/F"] as PdfReference;
+                        var fDict = efDict?.Elements["/F"] as PdfReference;
 
                         if (fDict != null)
                         {
                             var embeded = fDict.Value as PdfDictionary;
-                            return embeded.Stream;
+                            return embeded?.Stream;
                         }
                     }
                 } // !foreach(pdfElement)

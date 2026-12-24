@@ -16,6 +16,7 @@ const xrechnung = text.match(/Schematron Rules version ([\d.]+) for XRechnung/)[
 const scenarios = all("/s:scenarios/s:scenario", doc).map((node) => {
   const schema = one("s:validateWithXmlSchema/s:resource[1]/s:location", node);
   return {
+    country: "de",
     name: one("s:name", node),
     match: one("s:match", node),
     namespaces: Object.fromEntries(all("s:namespace", node).map((n) => [one("@prefix", n), one(".", n)])),
@@ -24,15 +25,11 @@ const scenarios = all("/s:scenarios/s:scenario", doc).map((node) => {
     schema: schema.replace(/^resources\//, ""),
     rules: all("s:validateWithSchematron/s:resource", node).map((r) => {
       const file = path.basename(one("s:location", r), ".xsl");
-      return { name: one("s:name", r), file: `${file}.sef.json`, version: file.startsWith("XRechnung") ? xrechnung : cen };
+      return { name: one("s:name", r), file: `${file}.json`, version: file.startsWith("XRechnung") ? xrechnung : cen };
     }),
     severities: Object.fromEntries(all("s:createReport/s:customLevel", node).map((c) => [one(".", c), one("@level", c)])),
   };
 });
-// File sizes next to the output, so the page can show real loading progress.
-const beside = path.dirname(out);
-const sizes = Object.fromEntries(fs.readdirSync(beside).filter((name) => /sef|schema/.test(name))
-  .map((name) => [name, fs.statSync(path.join(beside, name)).size]));
 fs.writeFileSync(out, JSON.stringify({
-  configuration: one("/s:scenarios/s:name", doc), date: one("/s:scenarios/s:date", doc), cen, xrechnung, sizes, scenarios }, null, 1));
+  configuration: one("/s:scenarios/s:name", doc), date: one("/s:scenarios/s:date", doc), cen, xrechnung, scenarios }, null, 1));
 console.log(`${scenarios.length} scenarios, CEN ${cen}, XRechnung ${xrechnung}`);

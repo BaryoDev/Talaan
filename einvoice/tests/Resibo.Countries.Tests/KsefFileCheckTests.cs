@@ -118,7 +118,7 @@ public class KsefFileCheckTests
     public void HostileOrForeignInput()
     {
         Assert.IsFalse(Check("<!DOCTYPE Faktura [<!ENTITY a \"b\">]>" + Good.Substring(Good.IndexOf("?>") + 2)).IsValid);
-        Assert.IsFalse(Check(Good.Replace("version=\"1.0\"", "version=\"1.1\"")).IsValid);
+        Rejected("KSEF-XML-VERSION", Check(Good.Replace("version=\"1.0\"", "version=\"1.1\"")));
         Assert.IsFalse(Check(string.Concat(Enumerable.Repeat("<a>", 100_000))).IsValid);
         Assert.IsFalse(Check("").IsValid);
         var other = Check(Good.Replace("2025/06/25/13775", "2023/06/29/12648"));

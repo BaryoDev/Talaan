@@ -50,6 +50,7 @@ internal static class Comparison
             case Primitive.Decimal:
             case Primitive.Double:
             case Primitive.Float:
+                if (double.IsNaN(((NumericItem)typed).ToDouble())) return op == CompareOp.Ne;
                 if (!NumberFormat.TryParseXPathDouble(Casting.Trim(untyped), out double d))
                     throw new XPathException("FORG0001", "Cannot convert the string \"" + Casting.Shorten(untyped) + "\" to xs:double.");
                 return AgainstUntyped((NumericItem)typed, untyped, d, op);
@@ -134,7 +135,6 @@ internal static class Comparison
     private static bool AgainstUntyped(NumericItem typed, string text, double value, CompareOp op)
     {
         double number = typed.ToDouble();
-        if (double.IsNaN(number)) return op == CompareOp.Ne;
         if (double.IsNaN(value)) return Holds(-1, op);
         int order = CompareDoubles(number, value);
         if (order == 0 && number == 0 && !(typed is IntegerItem && IsShortInteger(Casting.Trim(text)))) order = (1 / number).CompareTo(1 / value);

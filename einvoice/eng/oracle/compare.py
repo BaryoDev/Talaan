@@ -8,7 +8,7 @@ severity, place) and the same message texts, then groups the differences by caus
 Ids of format errors (cvc-*) are left out of the rule comparison: the two XML parsers split one
 mistake into different numbers of errors. Exit code 0 only when verdicts and rule ids all agree.
 """
-import argparse, collections, json
+import argparse, collections, json, os, re, shutil
 
 
 def read(path):
@@ -16,23 +16,43 @@ def read(path):
         return {r['file']: r for r in map(json.loads, f)}
 
 
+# Compiled files made with the older ISO skeleton write *:Name[namespace-uri()='...'][1] in place
+# of Q{...}Name[1], and leave out namespaces for attributes.
+def place(path):
+    return re.sub(r"\*:([\w.-]+)\[namespace-uri\(\)='([^']*)'\]", r'Q{\2}\1', path or '')
+
+
 def rules(r):
-    return [f for f in r['findings'] if not (f['id'] or '').startswith('cvc-')]
+    return [f for f in r['findings'] if not (f['id'] or '').startswith(('cvc-', 'generic-error'))]
 
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument('official')
-    a.add_argument('ours')
+    a.add_argument('official', nargs='?')
+    a.add_argument('ours', nargs='?')
     a.add_argument('--show', type=int, default=3, help='example files per difference')
+    a.add_argument('--rules-only', action='store_true', help='for run-oracle.sh xslt: ignore scenarios and format errors, the verdict is that of the rules')
     a.add_argument('--groups', type=int, default=40, help='most differences to list')
     a.add_argument('--skip-unmatched', action='store_true', help='leave out files without a scenario on both sides')
+    a.add_argument('--keep', help='folder to copy files with a difference to')
+    a.add_argument('--totals', help='file that collects the counts of several runs')
+    a.add_argument('--print-totals', help='show such a file and stop')
     a = a.parse_args()
+    if a.print_totals:
+        with open(a.print_totals) as f:
+            t = json.load(f)
+        fired = t.pop('fired')
+        print(', '.join('%s %d' % x for x in t.items()) + ', different rules fired %d' % len(fired))
+        return
     official, ours = read(a.official), read(a.ours)
     same = collections.Counter()
     groups = collections.defaultdict(list)
     total = 0
     fired = collections.Counter()
+    if a.rules_only:
+        for r in list(official.values()) + list(ours.values()):
+            r['scenario'], r['schemaValid'] = '', True
+            r['valid'] = not any(f['severity'] in ('fatal', 'error') for f in rules(r))
     for name, x in official.items():
         y = ours.get(name)
         if y is None:
@@ -58,7 +78,7 @@ def main():
             groups['%s not found' % i].append(name)
         for i in iy - ix:
             groups['%s found, but not by the official checker' % i].append(name)
-        key = lambda f: (f['id'], f['severity'].replace('fatal', 'error'), f['location'])
+        key = lambda f: (f['id'], f['severity'].replace('fatal', 'error'), place(f['location']))
         kx, ky = collections.Counter(map(key, fx)), collections.Counter(map(key, fy))
         same['findings'] += kx == ky
         if ix == iy and kx != ky:
@@ -70,6 +90,22 @@ def main():
         if kx == ky and tx != ty:
             for k in {k[0] for k in tx - ty}:
                 groups['%s with another text' % k].append(name)
+    if a.keep:
+        for n in {n for names in groups.values() for n in names}:
+            shutil.copy(n, a.keep)
+    if a.totals:
+        t = {'files': 0, 'fired': {}}
+        if os.path.exists(a.totals):
+            with open(a.totals) as f:
+                t = json.load(f)
+        t['files'] += total
+        for k in ('verdict', 'rule ids', 'findings', 'messages'):
+            t['same ' + k] = t.get('same ' + k, 0) + same[k]
+        t['valid for the official checker'] = t.get('valid for the official checker', 0) + sum(r['valid'] for r in official.values())
+        for k, v in fired.items():
+            t['fired'][k] = t['fired'].get(k, 0) + v
+        with open(a.totals, 'w') as f:
+            json.dump(t, f)
     print('%d files' % total)
     for k in ('verdict', 'rule ids', 'findings', 'messages'):
         print('  same %-9s %d of %d%s' % (k, same[k], total, '' if same[k] == total else '  (%d differ)' % (total - same[k])))

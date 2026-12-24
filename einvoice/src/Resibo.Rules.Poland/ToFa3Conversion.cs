@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using s2industries.ZUGFeRD;
 using static Resibo.Ksef.Fa3NoteKind;
 
@@ -9,10 +10,15 @@ internal sealed class ToFa3Conversion
 {
     private const string FieldLimitKey = "Pełna treść";
 
+    // The lowest date of type TData in the schema.
+    private static readonly DateTime FirstDate = new(2016, 7, 1);
+
     private readonly InvoiceDescriptor _in;
     private readonly Fa3Options _options;
     private readonly Fa3Invoice _out = new();
     private readonly List<Fa3Note> _notes = new();
+
+    private static readonly Regex Swift = new("^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$", RegexOptions.CultureInvariant);
 
     // A credit note has positive amounts in EN 16931. A Polish correction states the difference.
     private int _sign = 1;
@@ -157,12 +163,13 @@ internal sealed class ToFa3Conversion
             Unmapped("SellerTaxRegistration", other, "FA(3) takes one tax number of the seller, the NIP.");
         if (_out.Seller.Name is null) Note(Missing, "Podmiot1/Nazwa", "The seller has no name.");
         if (_out.Seller.Address is null) Note(Missing, "Podmiot1/Adres", "The seller has no address.");
-        Unmapped("SellerElectronicAddress", _in.SellerElectronicAddress?.Address, "KSeF does not deliver to electronic addresses.");
+        Unmapped("SellerElectronicAddress", Address(_in.SellerElectronicAddress), "KSeF does not deliver to electronic addresses.");
         Describe("SellerReferenceNo", "Numer referencyjny sprzedawcy", _in.SellerReferenceNo);
 
         _out.Buyer = Party(new Fa3Party(), "Buyer", _in.Buyer, _in.BuyerContact, _in.BuyerTaxRegistration);
         if (_in.Buyer?.ID?.ID is { } id && Has(id)) _out.Buyer.CustomerNumber = Fit("Buyer.ID", id, 256);
-        Unmapped("BuyerElectronicAddress", _in.BuyerElectronicAddress?.Address, "KSeF does not deliver to electronic addresses.");
+        if (_in.Buyer?.ID?.SchemeID is { } scheme) Unmapped("Buyer.ID.SchemeID", scheme.ToString());
+        Unmapped("BuyerElectronicAddress", Address(_in.BuyerElectronicAddress), "KSeF does not deliver to electronic addresses.");
 
         if (_in.SellerTaxRepresentative is { } representative)
         {
@@ -187,6 +194,8 @@ internal sealed class ToFa3Conversion
             Note(Assumed, "Payee", "The payee was written as factor (role 1) and its bank account as the account of the factor.");
     }
 
+    private static string? Address(ElectronicAddress? address) => address is null || !Has(address.Address) ? null : address.ElectronicAddressSchemeID + " " + address.Address;
+
     private void Third(string field, Party? party, Contact? contact, List<TaxRegistration>? registrations, int? role, string? otherRole)
     {
         if (party is null)
@@ -199,7 +208,7 @@ internal sealed class ToFa3Conversion
         }
         var third = Party(new Fa3ThirdParty { Role = role, OtherRole = otherRole }, field, party, contact, registrations);
         if (Clean(party.ID?.ID) is { } id && third is { Nip: null, EuVatNumber: null, OtherId: null }) third.OtherId = Fit(field + ".ID", id, 50);
-        else Unmapped(field + ".ID", party.ID?.ID);
+        else Unmapped(field + ".ID", Id(party.ID));
         if (third.Name is null && third.Address is null && third.Nip is null && third.OtherId is null && third.EuVatNumber is null)
         {
             Note(NotMapped, field, "The party has neither a name, an address nor a number and was left out.");
@@ -220,10 +229,10 @@ internal sealed class ToFa3Conversion
             if (from.GlobalID is { ID: var global, SchemeID: var scheme } && Has(global))
             {
                 if (scheme == GlobalIDSchemeIdentifiers.GLN && to.Address is not null && global.Trim().Length <= 13) to.Address.Gln = global.Trim();
-                else Unmapped(field + ".GlobalID", global);
+                else Unmapped(field + ".GlobalID", Id(from.GlobalID));
             }
-            if (field == "Seller") Unmapped("Seller.ID", from.ID?.ID);
-            Unmapped(field + ".SpecifiedLegalOrganization.ID", from.SpecifiedLegalOrganization?.ID?.ID,
+            if (field == "Seller") Unmapped("Seller.ID", Id(from.ID));
+            Unmapped(field + ".SpecifiedLegalOrganization.ID", Id(from.SpecifiedLegalOrganization?.ID),
                 "It may belong into KRS or REGON of the footer (Registers), but the invoice does not say which register it is from.");
             if (Clean(from.SpecifiedLegalOrganization?.TradingBusinessName) is { } trading && trading != to.Name)
                 Unmapped(field + ".SpecifiedLegalOrganization.TradingBusinessName", trading);
@@ -236,6 +245,11 @@ internal sealed class ToFa3Conversion
             phone = null;
         }
         var email = Clean(contact?.EmailAddress);
+        if (email is not null && (email.Trim('@') != email || email.IndexOf('@') < 0 || email.Length > 255))
+        {
+            Unmapped(field + "Contact.EmailAddress", email, "It does not have the form of an e-mail address.");
+            email = null;
+        }
         if (phone is not null || email is not null) to.Contacts.Add(new Fa3Contact { Email = email, Phone = phone });
         ContactNotes(field + "Contact", contact);
         if (registrations is not null) Identify(to, field, from, registrations);
@@ -270,6 +284,21 @@ internal sealed class ToFa3Conversion
 
     private static string Join(string separator, params string?[] parts) =>
         string.Join(separator, parts.Where(Has).Select(p => p!.Trim()));
+
+    private static string? Id(GlobalID? id) => id is null ? null : Join(" ", id.SchemeID?.ToString(), id.ID);
+
+    /// <summary>A whole party in one text, for places where FA(3) has no party.</summary>
+    private static string Whole(Party party) => Join(", ", Id(party.ID), Id(party.GlobalID), party.Name, Id(party.SpecifiedLegalOrganization?.ID),
+        party.SpecifiedLegalOrganization?.TradingBusinessName, party.ContactName, party.Street, party.Street2, party.AddressLine3,
+        Join(" ", party.Postcode, party.City), party.CountrySubdivisionName, party.Country?.ToString(), party.Description);
+
+    private static string Whole(AbstractTradeAllowanceCharge a) => Join(", ", (a.ChargeIndicator ? "+" : "-") + Plain(a.ActualAmount) + " " + a.Currency,
+        a.Amount != 0 && a.Amount != a.ActualAmount ? Plain(a.Amount) : null, a.Reason, a.BasisAmount is { } b ? "od " + Plain(b) : null, a.ChargePercentage is { } p ? Plain(p) + "%" : null,
+        (a as TradeAllowance)?.ReasonCode?.ToString() ?? (a as TradeCharge)?.ReasonCode?.ToString(), a.Tax is null ? null : Whole(a.Tax));
+
+    private static string Whole(Tax t) => Join(" ", t.TypeCode?.ToString(), t.CategoryCode?.ToString(), Plain(t.Percent) + "%", t.BasisAmount == 0 ? null : Plain(t.BasisAmount),
+        t.TaxAmount == 0 ? null : Plain(t.TaxAmount), t.LineTotalBasisAmount is { } l ? Plain(l) : null, t.AllowanceChargeBasisAmount is { } a ? Plain(a) : null,
+        t.ExemptionReasonCode?.ToString(), t.ExemptionReason, t.TaxPointDate is { } d ? Day(d) : null, t.DueDateTypeCode?.ToString());
 
     private static List<string> Registrations(IEnumerable<TaxRegistration>? registrations) =>
         (registrations ?? Array.Empty<TaxRegistration>()).Select(r => Clean(r?.No)).OfType<string>().Distinct().ToList();
@@ -357,7 +386,9 @@ internal sealed class ToFa3Conversion
         foreach (var tax in _in.Taxes)
         {
             if (tax.TaxPointDate is { } point) Unmapped("Tax.TaxPointDate", Day(point));
-            if (tax.DueDateTypeCode is { } code and not DateTypeCodes.PaymentDate) Unmapped("Tax.DueDateTypeCode", code.ToString());
+            if (tax.DueDateTypeCode is { } code && (code != DateTypeCodes.PaymentDate || !_out.CashMethod)) Unmapped("Tax.DueDateTypeCode", code.ToString());
+            if (tax.LineTotalBasisAmount is { } lines) Unmapped("Tax.LineTotalBasisAmount", Plain(lines), "It is part of the taxable amount.");
+            if (tax.AllowanceChargeBasisAmount is { } charges) Unmapped("Tax.AllowanceChargeBasisAmount", Plain(charges), "It is part of the taxable amount.");
         }
         _out.SplitPayment = Choice(_options.SplitPayment, "P_18A", "split payment is not mandatory");
         _out.ReverseCharge = _in.Taxes.Any(t => t.CategoryCode == TaxCategoryCodes.AE)
@@ -375,12 +406,12 @@ internal sealed class ToFa3Conversion
             var code = tax.ExemptionReasonCode?.ToString().Replace('_', '-');
             if (tax.CategoryCode != TaxCategoryCodes.E || MarginOf(tax.ExemptionReasonCode) != Fa3Margin.None)
             {
-                Unmapped("Tax.ExemptionReason", reason, "FA(3) expresses it with the VAT rate code.");
+                Unmapped("Tax.ExemptionReason", Join(" ", code, reason), "FA(3) expresses it with the VAT rate code or the margin scheme.");
                 continue;
             }
             if (_out.Exemption is not null)
             {
-                Unmapped("Tax.ExemptionReason", reason ?? code, "FA(3) takes one legal basis for the whole invoice.");
+                Unmapped("Tax.ExemptionReason", Join(" ", code, reason), "FA(3) takes one legal basis for the whole invoice.");
                 continue;
             }
             _out.Exemption = new Fa3Exemption();
@@ -430,6 +461,7 @@ internal sealed class ToFa3Conversion
 
         var taxed = _out.VatTotals.Where(t => t.Group < Fa3VatGroup.OneStopShop).ToList();
         var inPln = _in.TaxCurrency is null or CurrencyCodes.PLN ? _in.TaxTotalAmountInAccountingCurrency : null;
+        if (_in.TaxCurrency is { } currency && _in.TaxTotalAmountInAccountingCurrency is null) Unmapped("TaxCurrency", currency.ToString());
         if (_in.TaxTotalAmountInAccountingCurrency is { } accounting && inPln is null)
             Unmapped("TaxTotalAmountInAccountingCurrency", Plain(accounting) + " " + _in.TaxCurrency, "FA(3) wants the tax in PLN.");
         if (_in.Currency == CurrencyCodes.PLN)
@@ -448,6 +480,8 @@ internal sealed class ToFa3Conversion
         var terms = new Fa3Terms();
         AddReference(terms.Orders, "OrderNo", _in.OrderNo, _in.OrderDate);
         AddReference(terms.Contracts, "ContractReferencedDocument", _in.ContractReferencedDocument?.ID, _in.ContractReferencedDocument?.IssueDateTime);
+        Unmapped("ContractReferencedDocument.LineID", _in.ContractReferencedDocument?.LineID);
+        Unmapped("DeliveryNoteReferencedDocument.LineID", _in.DeliveryNoteReferencedDocument?.LineID);
         terms.DeliveryTerms = _in.ApplicableTradeDeliveryTermsCode?.ToString();
         foreach (var batch in _in.TradeLineItems.Select(l => Clean(l.BatchID)).OfType<string>().Distinct())
             terms.BatchNumbers.Add(Fit("TradeLineItem.BatchID", batch, 256)!);
@@ -468,7 +502,11 @@ internal sealed class ToFa3Conversion
         foreach (var reference in _in.GetInvoiceReferencedDocuments())
         {
             var number = Clean(reference.ID);
-            if (number is null) continue;
+            if (number is null)
+            {
+                Unmapped("InvoiceReferencedDocument", WithDate(reference), "It has no number.");
+                continue;
+            }
             var ksef = _options.KsefNumbers.TryGetValue(number, out var known) ? known : null;
             if (_out.Kind == Fa3Kind.KOR)
             {
@@ -498,8 +536,8 @@ internal sealed class ToFa3Conversion
         if (Has(number) || date is not null) list.Add(new Fa3Reference { Number = Fit(field, number, 256), Date = date });
     }
 
-    private static string? WithDate(BaseReferencedDocument? document) => document is null || !Has(document.ID) ? null
-        : document.IssueDateTime is { } date ? document.ID + " (" + Day(date) + ")" : document.ID;
+    private static string? WithDate(BaseReferencedDocument? document) => document is null ? null
+        : Join(" ", document.ID, document.IssueDateTime is { } date ? "(" + Day(date) + ")" : null, (document as InvoiceReferencedDocument)?.TypeCode?.ToString());
 
     private void Warehouse(string field, BaseReferencedDocument? document)
     {
@@ -514,7 +552,8 @@ internal sealed class ToFa3Conversion
 
     private void Additional(string field, AdditionalReferencedDocument document, int? line)
     {
-        Describe(field, "Dokument dodatkowy", Join(" ", WithDate(document), document.Name, document.URIID), line);
+        Describe(field, "Dokument dodatkowy", Join(" ", WithDate(document), document.LineID, document.Name, document.URIID, document.Filename,
+            document.TypeCode?.ToString(), document.ReferenceTypeCode?.ToString()), line);
         if (document.AttachmentBinaryObject is { Length: > 0 } bytes)
             Note(NotMapped, field, $"The attached file {document.Filename} ({bytes.Length} bytes) was left out. FA(3) cannot hold files.");
     }
@@ -539,6 +578,7 @@ internal sealed class ToFa3Conversion
             _out.Lines.Add(line);
             if (id != n.ToString(CultureInfo.InvariantCulture))
                 Note(Changed, "TradeLineItem.LineID", $"Line '{id}' has the number {n}. FA(3) numbers the lines 1, 2, 3.");
+            if (item.AssociatedDocument?.LineStatusCode is { } state) Unmapped($"Line {n} LineStatusCode", state.ToString());
             if (Has(item.AssociatedDocument?.ParentLineID))
                 Unmapped($"Line {n} ParentLineID", item.AssociatedDocument!.ParentLineID, "FA(3) has no sub-lines.");
 
@@ -559,9 +599,9 @@ internal sealed class ToFa3Conversion
                 else Describe($"Line {n} GlobalID", "Identyfikator globalny " + global.SchemeID, global.ID, n);
             }
             Classifications(item, line);
-            foreach (var c in item.ApplicableProductCharacteristics) Describe($"Line {n} characteristic", Clean(c.Description) ?? "Cecha", c.Value, n);
+            foreach (var c in item.ApplicableProductCharacteristics) Describe($"Line {n} characteristic", Clean(c.Description) ?? "Cecha", Clean(c.Value) ?? (Has(c.Description) ? "-" : null), n);
             foreach (var p in item.IncludedReferencedProducts)
-                Describe($"Line {n} IncludedReferencedProducts", "Składnik", Join(" ", p.Name, p.Description, p.SellerAssignedID, p.GlobalID?.ID, p.UnitQuantity is { } q ? Plain(q) : null, p.UnitCode?.ToString()), n);
+                Describe($"Line {n} IncludedReferencedProducts", "Składnik", Join(" ", p.Name, p.Description, p.SellerAssignedID, p.BuyerAssignedID, p.IndustryAssignedID, Id(p.GlobalID), p.UnitQuantity is { } q ? Plain(q) : null, p.UnitCode?.ToString()), n);
             if (item.OriginTradeCountry is { } origin) Describe($"Line {n} OriginTradeCountry", "Kraj pochodzenia", origin.ToString(), n);
 
             Prices(item, line);
@@ -575,7 +615,7 @@ internal sealed class ToFa3Conversion
             LineReference(n, "DeliveryNoteReferencedDocument", "Dokument dostawy", item.DeliveryNoteReferencedDocument, item.DeliveryNoteReferencedDocument?.LineID);
             foreach (var document in item.AdditionalReferencedDocuments) Additional($"Line {n} AdditionalReferencedDocuments", document, n);
             foreach (var account in item.ReceivableSpecifiedTradeAccountingAccounts ?? new List<ReceivableSpecifiedTradeAccountingAccount>())
-                Describe($"Line {n} ReceivableSpecifiedTradeAccountingAccounts", "Konto księgowe", account.TradeAccountID, n);
+                Describe($"Line {n} ReceivableSpecifiedTradeAccountingAccounts", "Konto księgowe", Join(" ", account.TradeAccountID, account.TradeAccountTypeCode?.ToString()), n);
             LineParty(n, "ShipTo", item.ShipTo);
             LineParty(n, "UltimateShipTo", item.UltimateShipTo);
         }
@@ -584,14 +624,13 @@ internal sealed class ToFa3Conversion
     private void LineReference(int n, string field, string key, BaseReferencedDocument? document, string? line)
     {
         if (document is null) return;
-        Describe($"Line {n} {field}", key, Join(", poz. ", WithDate(document) ?? (document.IssueDateTime is { } d ? Day(d) : null), line), n);
+        Describe($"Line {n} {field}", key, Join(", poz. ", WithDate(document), line), n);
     }
 
     private void LineParty(int n, string field, Party? party)
     {
         if (party is not null)
-            Describe($"Line {n} {field}", field == "ShipTo" ? "Miejsce dostawy" : "Końcowy odbiorca dostawy",
-                Join(", ", party.Name, party.Street, party.Street2, party.AddressLine3, Join(" ", party.Postcode, party.City), party.Country?.ToString()), n);
+            Describe($"Line {n} {field}", field == "ShipTo" ? "Miejsce dostawy" : "Końcowy odbiorca dostawy", Whole(party), n);
     }
 
     private void Classifications(TradeLineItem item, Fa3Line line)
@@ -603,9 +642,9 @@ internal sealed class ToFa3Conversion
             {
                 line.Cn = c.ClassCode;
                 Note(Changed, $"Line {line.Number} classification", "The HS code was written as code of the combined nomenclature (CN).");
-                Unmapped($"Line {line.Number} classification name", c.ClassName);
+                Unmapped($"Line {line.Number} classification name", Join(" ", c.ListVersionID, c.ClassName));
             }
-            else Describe($"Line {line.Number} classification", "Klasyfikacja " + c.ListID, Join(" ", c.ClassCode, c.ClassName), line.Number);
+            else Describe($"Line {line.Number} classification", "Klasyfikacja", Join(" ", c.ListID?.ToString(), c.ListVersionID, c.ClassCode, c.ClassName), line.Number);
         }
     }
 
@@ -628,17 +667,15 @@ internal sealed class ToFa3Conversion
         if (item.GrossUnitPrice is { } gross && gross != item.NetUnitPrice)
             Unmapped($"Line {n} GrossUnitPrice", Plain(gross), "The net price already contains the discount.");
         foreach (var a in item.TradeAllowanceCharges)
-            if (a.ActualAmount != 0) Unmapped($"Line {n} price discount or charge", Plain(a.ActualAmount), "The net price already contains it.");
+            Unmapped($"Line {n} price discount or charge", Whole(a), "The net price already contains it.");
+        if (item.GrossQuantity is { } grossBasis && grossBasis != 1) Unmapped($"Line {n} GrossQuantity", Plain(grossBasis));
 
         decimal discount = 0;
         foreach (var a in item.SpecifiedTradeAllowanceCharges)
         {
-            if (a.ChargeIndicator) Describe($"Line {n} charge", "Dopłata", Join(" ", Plain(a.ActualAmount), a.Reason), n);
-            else
-            {
-                discount += a.ActualAmount;
-                Describe($"Line {n} allowance reason", "Powód rabatu", a.Reason, n);
-            }
+            if (!a.ChargeIndicator) discount += a.ActualAmount;
+            if (a.ChargeIndicator || Has(a.Reason) || a.BasisAmount is not null || a.ChargePercentage is not null || a.Tax is not null || a.Amount != 0)
+                Describe($"Line {n} allowance or charge", a.ChargeIndicator ? "Dopłata" : "Rabat", Whole(a), n);
         }
         if (discount != 0) line.Discount = _sign * discount;
         if (item.TotalAllowanceChargeAmount is { } sum && sum != 0 && item.SpecifiedTradeAllowanceCharges.Count == 0)
@@ -661,8 +698,8 @@ internal sealed class ToFa3Conversion
             Describe($"Line {n} TaxExemptionReason", "Podstawa zwolnienia", item.TaxExemptionReason, n);
         if (item.TaxExemptionReasonCode is { } code && !_in.Taxes.Any(t => t.ExemptionReasonCode == code))
             Unmapped($"Line {n} TaxExemptionReasonCode", code.ToString().Replace('_', '-'));
-        if (item.ChargeFreeQuantity is { } free) Describe($"Line {n} ChargeFreeQuantity", "Ilość bezpłatna", Join(" ", Plain(free), item.ChargeFreeUnitCode?.ToString()), n);
-        if (item.PackageQuantity is { } packages) Describe($"Line {n} PackageQuantity", "Liczba opakowań", Join(" ", Plain(packages), item.PackageUnitCode?.ToString()), n);
+        Describe($"Line {n} ChargeFreeQuantity", "Ilość bezpłatna", Join(" ", item.ChargeFreeQuantity is { } free ? Plain(free) : null, item.ChargeFreeUnitCode?.ToString()), n);
+        Describe($"Line {n} PackageQuantity", "Liczba opakowań", Join(" ", item.PackageQuantity is { } packages ? Plain(packages) : null, item.PackageUnitCode?.ToString()), n);
     }
 
     // FA(3) has no allowances and charges for the whole invoice. As lines they keep the sum of the
@@ -700,7 +737,9 @@ internal sealed class ToFa3Conversion
         foreach (var advance in _in.AdvancePayments)
         {
             if (advance.InvoiceSpecifiedReferencedDocument is { } invoice) Describe("AdvancePayment", "Faktura zaliczkowa", WithDate(invoice));
-            if (advance.IncludedTradeTaxes.Count > 0) Note(NotMapped, "AdvancePayment.IncludedTradeTaxes", "The tax in the advance payment was left out. FA(3) states it on the advance invoice.");
+            foreach (var tax in advance.IncludedTradeTaxes) Unmapped("AdvancePayment.IncludedTradeTaxes", Whole(tax), "FA(3) states it on the advance invoice.");
+            if (advance.PaidAmount is null != advance.FormattedReceivedDateTime is null)
+                Unmapped("AdvancePayment", advance.PaidAmount is { } amount ? Plain(amount) : Day(advance.FormattedReceivedDateTime!.Value), "FA(3) wants both amount and date of a payment.");
         }
         foreach (var p in dated)
             payment.PartialPayments.Add(new Fa3PartialPayment { Amount = Amount("AdvancePayment.PaidAmount", p.PaidAmount), Date = p.FormattedReceivedDateTime });
@@ -741,15 +780,21 @@ internal sealed class ToFa3Conversion
         foreach (var account in _in.CreditorBankAccounts)
         {
             var number = Clean(account.IBAN)?.Replace(" ", "") ?? Clean(account.ID);
+            var swift = Clean(account.BIC)?.Replace(" ", "").ToUpperInvariant();
             if (number is null || number.Length is < 10 or > 34)
             {
-                Unmapped("CreditorBankAccount", number ?? account.Name ?? account.BankName, "FA(3) takes account numbers of 10 to 34 characters.");
+                Unmapped("CreditorBankAccount", Join(", ", number, swift, account.Bankleitzahl, account.BankName, account.Name), "FA(3) takes account numbers of 10 to 34 characters.");
                 continue;
+            }
+            if (swift is not null && !Swift.IsMatch(swift))
+            {
+                Unmapped("CreditorBankAccount.BIC", swift, "It does not have the form of a BIC.");
+                swift = null;
             }
             (_in.Payee is null ? payment.Accounts : payment.FactorAccounts).Add(new Fa3BankAccount
             {
                 Number = number,
-                Swift = Clean(account.BIC)?.Replace(" ", "").ToUpperInvariant(),
+                Swift = swift,
                 BankName = Fit("CreditorBankAccount.BankName", account.BankName, 256),
                 Description = Fit("CreditorBankAccount.Name", account.Name, 256),
             });
@@ -757,7 +802,7 @@ internal sealed class ToFa3Conversion
             Unmapped("CreditorBankAccount.Bankleitzahl", account.Bankleitzahl);
         }
         foreach (var account in _in.DebitorBankAccounts)
-            Unmapped("DebitorBankAccount", account.IBAN ?? account.ID ?? account.Name, "FA(3) states the accounts of the seller only.");
+            Unmapped("DebitorBankAccount", Join(", ", account.IBAN, account.ID, account.BIC, account.Bankleitzahl, account.BankName, account.Name), "FA(3) states the accounts of the seller only.");
 
         if (payment.PaidOn is not null || payment.PartialPayments.Count + payment.DueDates.Count + payment.Accounts.Count + payment.FactorAccounts.Count > 0
             || (payment.Method ?? (object?)payment.OtherMethod ?? payment.CashDiscount) is not null) _out.Payment = payment;
@@ -765,7 +810,11 @@ internal sealed class ToFa3Conversion
 
     private void Term(Fa3Payment payment, PaymentTerms term)
     {
-        if (term.DueDate is { } due) payment.DueDates.Add(new Fa3DueDate { Date = due });
+        if (term.DueDate is { } due)
+        {
+            if (due >= FirstDate) payment.DueDates.Add(new Fa3DueDate { Date = due });
+            else Unmapped("PaymentTerms.DueDate", Day(due), "FA(3) takes dates from 1 July 2016 here.");
+        }
         var isDiscount = term.PaymentTermsType == PaymentTermsType.Skonto || (term.PaymentTermsType is null && term.Percentage is > 0);
         if (isDiscount && payment.CashDiscount is null && (term.Percentage ?? term.ActualAmount) is not null)
         {

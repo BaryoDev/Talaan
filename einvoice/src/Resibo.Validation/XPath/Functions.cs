@@ -28,11 +28,30 @@ internal static class Functions
         return e.Create(args, context);
     }
 
+    private static StaticNumber NumberOf(string name, Expr[] a)
+    {
+        switch (name)
+        {
+            case "count" or "string-length" or "position" or "last" or "string-to-codepoints" or "index-of":
+                return StaticNumber.Integer;
+            case "abs" or "ceiling" or "floor" or "round" or "round-half-to-even" or "max" or "min" or "data" or "distinct-values" or "reverse"
+                or "subsequence" or "remove" or "unordered" or "head" or "tail" or "zero-or-one" or "one-or-more" or "exactly-one":
+                return a.Length == 0 ? StaticNumber.Unknown : a[0].Number;
+            case "avg":
+                return a[0].Number == StaticNumber.Decimal ? StaticNumber.Decimal : StaticNumber.Unknown;
+            case "sum":
+                StaticNumber n = a[0].Number, zero = a.Length == 1 ? StaticNumber.Integer : a[1].Number;
+                return n == StaticNumber.Unknown || zero == StaticNumber.Unknown ? StaticNumber.Unknown : n > zero ? n : zero;
+            default:
+                return StaticNumber.Unknown;
+        }
+    }
+
     private static Dictionary<string, Entry> Build()
     {
         var t = new Dictionary<string, Entry>();
         void Item(string name, int min, int max, ItemFunction f, ValueKind kind = ValueKind.Unknown, bool context = false) =>
-            t.Add(name, new Entry { Min = min, Max = max, DefaultsToContext = context, Create = (a, _) => new BuiltInCall(f, a, kind) });
+            t.Add(name, new Entry { Min = min, Max = max, DefaultsToContext = context, Create = (a, _) => new BuiltInCall(f, a, kind, NumberOf(name, a)) });
         void Text(string name, int min, int max, StringFunction f, bool context = false) =>
             t.Add(name, new Entry { Min = min, Max = max, DefaultsToContext = context, Create = (a, _) => new BuiltInStringCall(f, a) });
         void Bool(string name, int min, int max, BooleanFunction f, bool context = false) =>
@@ -422,11 +441,13 @@ internal static class Functions
     private static string Substring(Context c, Expr[] a)
     {
         string s = Str(c, a, 0);
-        double start = RoundedDouble(a[1].EvalAtomic(c));
-        double end = a.Length > 2 ? start + RoundedDouble(a[2].EvalAtomic(c)) : double.PositiveInfinity;
+        double start = RoundedDouble(a[1].EvalAtomic(c), out double exact);
+        double end = a.Length > 2 ? start + RoundedDouble(a[2].EvalAtomic(c), out _) : double.PositiveInfinity;
         // Positions p with p >= start and p < end; every comparison with NaN is false.
         if (double.IsNaN(start) || double.IsNaN(end) || s.Length == 0) return "";
         int length = LengthInCodepoints(s);
+        // Saxon compares before it rounds: substring('b', 1.4) is empty there.
+        if (exact > length) return "";
         int from = start <= 1 ? 0 : start > length ? length : (int)start - 1;
         int to = end > length ? length : end <= 1 ? 0 : (int)end - 1;
         if (to <= from) return "";
@@ -442,10 +463,11 @@ internal static class Functions
         return i;
     }
 
-    private static double RoundedDouble(AtomicValue? v)
+    private static double RoundedDouble(AtomicValue? v, out double exact)
     {
         NumericItem n = OptionalNumber(v) ?? throw new XPathException("XPTY0004", "substring needs a number.");
-        return n is IntegerItem ? n.ToDouble() : Rounding.RoundDouble(n.ToDouble());
+        exact = n.ToDouble();
+        return n is IntegerItem ? exact : Rounding.RoundDouble(exact);
     }
 
     private static string Translate(string s, string from, string to)
@@ -604,11 +626,11 @@ internal static class Functions
         public XdmValue Tokenize(Context c, Expr[] a)
         {
             string s = Str(c, a, 0);
+            if (s.Length == 0) return XdmValue.Empty;
             Regex r = Get(c, a);
             try
             {
                 if (r.IsMatch("")) throw new XPathException("FORX0003", "The regular expression matches the empty string.");
-                if (s.Length == 0) return XdmValue.Empty;
                 var tokens = new SequenceBuilder();
                 int from = 0;
                 for (Match m = r.Match(s); m.Success; m = m.NextMatch())
@@ -649,12 +671,15 @@ internal static class Functions
         return a[1].EvalAtomic(c) ?? XdmValue.Empty;
     }
 
-    private static AtomicValue Total(Context c, XdmValue v)
+    private static bool IsNaN(AtomicValue v) => v is DoubleItem or FloatItem && double.IsNaN(((NumericItem)v).ToDouble());
+
+    // Saxon stops at the first NaN in avg, max and min, so that text after it cannot cause an error; sum goes on.
+    private static AtomicValue Total(Context c, XdmValue v, bool stopAtNaN = false)
     {
         int n = v.Count;
         c.Env.Spend(n);
         AtomicValue total = Summand(v[0]);
-        for (int i = 1; i < n; i++)
+        for (int i = 1; i < n && !(stopAtNaN && IsNaN(total)); i++)
         {
             AtomicValue next = Summand(v[i]);
             if (total is NumericItem != next is NumericItem || total is DurationItem && total.Primitive != next.Primitive)
@@ -675,7 +700,7 @@ internal static class Functions
     private static XdmValue Average(Context c, Expr[] a)
     {
         XdmValue v = a[0].Eval(c);
-        return v.Count == 0 ? v : Arithmetic.Compute(Total(c, v), IntegerItem.Of(v.Count), ArithmeticOp.Divide, c.Env);
+        return v.Count == 0 ? v : Arithmetic.Compute(Total(c, v, stopAtNaN: true), IntegerItem.Of(v.Count), ArithmeticOp.Divide, c.Env);
     }
 
     private static XdmValue Extreme(XdmValue v, Env env, int sign)
@@ -692,18 +717,14 @@ internal static class Functions
             else if (a.Primitive == Primitive.AnyUri) a = new StringItem(a.StringValue);
             anyDouble |= a is DoubleItem;
             anyFloat |= a is FloatItem;
+            if (IsNaN(a) && best is null or NumericItem) return a;
             if (best is null)
             {
                 if (a is QNameItem || a.Primitive == Primitive.Duration || a is DateTimeItem && a.Primitive >= Primitive.GYear) throw new XPathException("FORG0006", "max and min need ordered values.");
                 best = a;
                 continue;
             }
-            if (best is NumericItem bn && a is NumericItem an)
-            {
-                if (double.IsNaN(bn.ToDouble())) continue;
-                if (double.IsNaN(an.ToDouble())) { best = a; continue; }
-            }
-            else if (best.GetType() != a.GetType())
+            if (!(best is NumericItem && a is NumericItem) && best.GetType() != a.GetType())
             {
                 throw new XPathException("FORG0006", "max and min need values of one kind.");
             }
@@ -785,8 +806,8 @@ internal static class Functions
     private static XdmValue Subsequence(Context c, Expr[] a)
     {
         XdmValue v = a[0].Eval(c);
-        double start = RoundedDouble(a[1].EvalAtomic(c));
-        double end = a.Length > 2 ? start + RoundedDouble(a[2].EvalAtomic(c)) : double.PositiveInfinity;
+        double start = RoundedDouble(a[1].EvalAtomic(c), out double exact);
+        double end = a.Length > 2 ? start + RoundedDouble(a[2].EvalAtomic(c), out _) : double.PositiveInfinity;
         if (double.IsNaN(start) || double.IsNaN(end)) return XdmValue.Empty;
         int n = v.Count;
         int from = start <= 1 ? 0 : start > n ? n : (int)start - 1;

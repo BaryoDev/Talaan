@@ -73,7 +73,7 @@ internal static class Casting
             case Primitive.Integer:
                 if (value is BooleanItem b4) return IntegerItem.Of(b4.Value ? 1 : 0);
                 if (value is not NumericItem n4) return NotAllowed(value, target, out failure);
-                return NotFinite(n4) ? Fail("FOCA0002", "Cannot convert " + n4.StringValue + " to xs:integer.", out failure) : IntegerItem.Of(n4.ToBigDecimal().Truncate());
+                return NotFinite(n4) ? Fail("FOCA0002", "Cannot convert " + n4.StringValue + " to xs:integer.", out failure) : IntegerItem.Of(n4 is DoubleItem or FloatItem ? BigDecimal.IntegerFromDouble(n4.ToDouble()) : n4.ToBigDecimal().Truncate());
             case Primitive.HexBinary:
                 return value is BinaryItem h ? new BinaryItem(h.Value, AtomicType.HexBinary) : NotAllowed(value, target, out failure);
             case Primitive.Base64Binary:

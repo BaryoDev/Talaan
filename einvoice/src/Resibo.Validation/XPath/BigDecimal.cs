@@ -86,16 +86,27 @@ internal readonly struct BigDecimal : IEquatable<BigDecimal>, IComparable<BigDec
     public static BigDecimal operator -(BigDecimal a, BigDecimal b) => a + -b;
     public static BigDecimal operator *(BigDecimal a, BigDecimal b) => new(a.Unscaled * b.Unscaled, a.Scale + b.Scale);
 
-    /// <summary>Division to max(18, both scales) digits after the point, half rounded towards zero, as Saxon does.</summary>
-    public static BigDecimal Divide(BigDecimal a, BigDecimal b)
+    /// <summary>Division as Saxon does it, since rules round and compare the result: 18 digits after the point plus the
+    /// scale of a minus the scale of b, never below 18, half rounded towards zero. The scale of a decimal such as 700 is
+    /// -2 there; <paramref name="wholeA"/> and <paramref name="wholeB"/> say that an operand is an xs:integer with scale 0.</summary>
+    public static BigDecimal Divide(BigDecimal a, BigDecimal b, bool wholeA = false, bool wholeB = false)
     {
-        int scale = Math.Max(DivisionPrecision, Math.Max(a.Scale, b.Scale));
+        int scale = DivisionPrecision + Math.Max(0, (wholeA ? 0 : a.StrippedScale()) - (wholeB ? 0 : b.StrippedScale()));
         int shift = scale - a.Scale + b.Scale;
-        BigInteger numerator = a.Unscaled * Pow10(shift);
-        BigInteger q = BigInteger.DivRem(numerator, b.Unscaled, out BigInteger rem);
-        if (!rem.IsZero && BigInteger.Abs(rem) * 2 > BigInteger.Abs(b.Unscaled))
-            q += numerator.Sign * b.Unscaled.Sign;
+        BigInteger numerator = a.Unscaled, denominator = b.Unscaled;
+        if (shift >= 0) numerator *= Pow10(shift); else denominator *= Pow10(-shift);
+        BigInteger q = BigInteger.DivRem(numerator, denominator, out BigInteger rem);
+        if (!rem.IsZero && BigInteger.Abs(rem) * 2 > BigInteger.Abs(denominator))
+            q += numerator.Sign * denominator.Sign;
         return new(q, scale);
+    }
+
+    /// <summary>The scale without trailing zeros, below zero for multiples of ten.</summary>
+    private int StrippedScale()
+    {
+        if (Scale != 0 || Unscaled.IsZero || !(Unscaled % 10).IsZero) return Scale;
+        string digits = Unscaled.ToString(CultureInfo.InvariantCulture);
+        return digits.TrimEnd('0').Length - digits.Length;
     }
 
     /// <summary>The integer part of a / b, truncated towards zero.</summary>
@@ -161,6 +172,9 @@ internal readonly struct BigDecimal : IEquatable<BigDecimal>, IComparable<BigDec
 
     // round(x, -1000000000) must not build a power of ten with a billion digits.
     private bool TooCoarse(int digits) => digits < 0 && -(long)digits > MaxDigits * 4L;
+
+    /// <summary>Cuts to nine digits after the point.</summary>
+    public BigDecimal TruncateToNanos() => Scale <= 9 ? this : new(BigInteger.Divide(Unscaled, Pow10(Scale - 9)), 9);
 
     public int CompareTo(BigDecimal other)
     {
@@ -229,6 +243,20 @@ internal readonly struct BigDecimal : IEquatable<BigDecimal>, IComparable<BigDec
             ? new(m << exponent, 0)
             : new(m * BigInteger.Pow(5, -exponent), -exponent);
     }
+
+    /// <summary>The value of the shortest decimal form that reads back as this double, which is not its exact value.</summary>
+    public static BigDecimal ShortestFromDouble(double d)
+    {
+        string s = d.ToString("R", CultureInfo.InvariantCulture);
+        if (double.Parse(s, CultureInfo.InvariantCulture) != d) s = d.ToString("E16", CultureInfo.InvariantCulture);
+        int e = s.IndexOf('E');
+        if (!TryParse(e < 0 ? s : s.Substring(0, e), out BigDecimal value)) return FromDouble(d);
+        return e < 0 ? value : new(value.Unscaled, value.Scale - int.Parse(s.Substring(e + 1), CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>The whole number xs:integer makes of a double: beyond the range of a long, Saxon reads the shortest
+    /// decimal form and fills up with zeros instead of taking the exact value.</summary>
+    public static BigInteger IntegerFromDouble(double d) => Math.Abs(d) < 9.2e18 ? (long)d : ShortestFromDouble(d).Truncate();
 
     /// <summary>For a value in [0, 1] with at most nine digits after the point: that fraction in billionths.</summary>
     public long ToNanos() => (long)(Unscaled * Pow10(9 - Scale));

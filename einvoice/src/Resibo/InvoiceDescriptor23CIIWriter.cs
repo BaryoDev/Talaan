@@ -689,7 +689,7 @@ namespace s2industries.ZUGFeRD
             #region SellerTaxRepresentativeTradeParty
             // BT-63: the tax taxRegistration of the SellerTaxRepresentativeTradeParty
             // BG-11 (SellerTaxRepresentativeTradeParty)
-            _writeOptionalParty(_Writer, PartyTypes.SellerTaxRepresentativeTradeParty, this._Descriptor.SellerTaxRepresentative, NOT_IN_MINIMUM, null, null, this._Descriptor.SellerTaxRepresentativeTaxRegistration);
+            _writeOptionalParty(_Writer, PartyTypes.SellerTaxRepresentativeTradeParty, this._Descriptor.SellerTaxRepresentative, ALL_PROFILES ^ Profile.Minimum, null, null, this._Descriptor.SellerTaxRepresentativeTaxRegistration);
             #endregion
 
             #region 1. SellerOrderReferencedDocument (BT-14-00: Comfort+)
@@ -921,7 +921,7 @@ namespace s2industries.ZUGFeRD
                 this._Descriptor.TaxTotalAmountInAccountingCurrency.HasValue;
             if (writeAccountingCurrency)
             {
-                _Writer.WriteElementString("ram", "TaxCurrencyCode", this._Descriptor.TaxCurrency.Value.EnumToString(), profile: NOT_IN_MINIMUM);
+                _Writer.WriteElementString("ram", "TaxCurrencyCode", this._Descriptor.TaxCurrency.Value.EnumToString(), profile: ALL_PROFILES ^ Profile.Minimum);
             }
 
             //   4. InvoiceCurrencyCode (optional), BT-5

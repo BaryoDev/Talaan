@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- One element per type; used to compare value checks with the parser of the official checker. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="decimal" type="xs:decimal"/>
+  <xs:element name="integer" type="xs:integer"/>
+  <xs:element name="nonNegativeInteger" type="xs:nonNegativeInteger"/>
+  <xs:element name="positiveInteger" type="xs:positiveInteger"/>
+  <xs:element name="negativeInteger" type="xs:negativeInteger"/>
+  <xs:element name="long" type="xs:long"/>
+  <xs:element name="int" type="xs:int"/>
+  <xs:element name="short" type="xs:short"/>
+  <xs:element name="byte" type="xs:byte"/>
+  <xs:element name="unsignedByte" type="xs:unsignedByte"/>
+  <xs:element name="boolean" type="xs:boolean"/>
+  <xs:element name="date" type="xs:date"/>
+  <xs:element name="dateTime" type="xs:dateTime"/>
+  <xs:element name="time" type="xs:time"/>
+  <xs:element name="gYear" type="xs:gYear"/>
+  <xs:element name="base64Binary" type="xs:base64Binary"/>
+  <xs:element name="anyURI" type="xs:anyURI"/>
+  <xs:element name="language" type="xs:language"/>
+  <xs:element name="string" type="xs:string"/>
+  <xs:element name="normalizedString" type="xs:normalizedString"/>
+  <xs:element name="token" type="xs:token"/>
+  <xs:element name="amount">
+    <xs:simpleType>
+      <xs:restriction base="xs:decimal">
+        <xs:totalDigits value="18"/>
+        <xs:fractionDigits value="2"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="amountPattern">
+    <xs:simpleType>
+      <xs:restriction base="xs:decimal">
+        <xs:totalDigits value="18"/>
+        <xs:fractionDigits value="2"/>
+        <xs:whiteSpace value="collapse"/>
+        <xs:pattern value="-?([1-9]\d{0,15}|0)(\.\d{1,2})?"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="digits">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\d{10}"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="line">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="a.c|^x$|\s+|[^a-c]{3}"/>
+        <xs:maxLength value="5"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="words">
+    <xs:simpleType>
+      <xs:restriction base="xs:token">
+        <xs:pattern value="\w+( \w+)*"/>
+        <xs:minLength value="1"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="names">
+    <xs:simpleType>
+      <xs:restriction base="xs:token">
+        <xs:pattern value="\i\c*"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="brief">
+    <xs:simpleType>
+      <xs:restriction base="xs:token">
+        <xs:minLength value="0"/>
+        <xs:maxLength value="4"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="exact">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:length value="3"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="dateFrom">
+    <xs:simpleType>
+      <xs:restriction base="xs:date">
+        <xs:minInclusive value="2006-01-01"/>
+        <xs:maxInclusive value="2050-01-01"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="dateTimeFrom">
+    <xs:simpleType>
+      <xs:restriction base="xs:dateTime">
+        <xs:minInclusive value="2025-09-01T00:00:00Z"/>
+        <xs:maxInclusive value="2050-01-01T23:59:59Z"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="dateTimeLocal">
+    <xs:simpleType>
+      <xs:restriction base="xs:dateTime">
+        <xs:minExclusive value="2025-09-01T00:00:00"/>
+        <xs:maxExclusive value="2050-01-01T23:59:59.5"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="year">
+    <xs:simpleType>
+      <xs:restriction base="xs:gYear">
+        <xs:minInclusive value="2006"/>
+        <xs:maxInclusive value="2050"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="range">
+    <xs:simpleType>
+      <xs:restriction base="xs:decimal">
+        <xs:minExclusive value="-1.50"/>
+        <xs:maxExclusive value="100"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="code">
+    <xs:simpleType>
+      <xs:restriction base="xs:token">
+        <xs:enumeration value="A"/>
+        <xs:enumeration value="B c"/>
+        <xs:enumeration value="1"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="numberCode">
+    <xs:simpleType>
+      <xs:restriction base="xs:decimal">
+        <xs:enumeration value="1.0"/>
+        <xs:enumeration value="23"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="small">
+    <xs:simpleType>
+      <xs:restriction base="xs:integer">
+        <xs:minInclusive value="1"/>
+        <xs:maxInclusive value="9999999999999999999999999999"/>
+        <xs:totalDigits value="25"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="bytes">
+    <xs:simpleType>
+      <xs:restriction base="xs:base64Binary">
+        <xs:maxLength value="3"/>
+        <xs:minLength value="1"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="either">
+    <xs:simpleType>
+      <xs:union memberTypes="xs:integer xs:boolean"/>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="several">
+    <xs:simpleType>
+      <xs:list itemType="xs:integer"/>
+    </xs:simpleType>
+  </xs:element>
+</xs:schema>

@@ -35,23 +35,21 @@ internal sealed class Predicate
     {
         c.Env.Spend(1);
         if (!ErrorIsFalse) return Evaluate(c);
-        Item? item = c.Item, current = c.Current;
-        int position = c.Position, size = c.Size;
-        c.Current = item;
+        var state = new Context.State(c);
+        c.Current = c.Item;
         try
         {
             return Evaluate(c);
         }
-        catch (XPathException e) when (!e.Code.StartsWith("RESIBO", StringComparison.Ordinal))
+        catch (XPathException e) when (!e.IsLimit)
         {
-            c.Item = item;
-            c.Position = position;
-            c.Size = size;
+            c.Restore(state);
+            c.Env.SpendOnError();
             return false;
         }
         finally
         {
-            c.Current = current;
+            c.Current = state.Current;
         }
     }
 
@@ -113,7 +111,31 @@ internal sealed class FilterExpr : Expr
     }
 
     public override ValueKind Kind => Base.Kind;
+    public override StaticNumber Number => Base.Number;
     public override XdmValue Eval(Context c) => Predicate.Filter(Base.Eval(c), c);
+    public override bool Test(Context c) => Kind == ValueKind.Nodes ? Exists(c) : base.Test(c);
+
+    public override bool Exists(Context c)
+    {
+        XdmValue items = Base.Eval(c);
+        int n = items.Count;
+        if (n == 0) return false;
+        if (Predicate.Index != 0) return Predicate.Index <= n;
+        Item? outer = c.Item;
+        int position = c.Position, size = c.Size;
+        c.Size = n;
+        bool found = false;
+        for (int i = 0; i < n && !found; i++)
+        {
+            c.Item = items[i];
+            c.Position = i + 1;
+            found = Predicate.Holds(c);
+        }
+        c.Item = outer;
+        c.Position = position;
+        c.Size = size;
+        return found;
+    }
 }
 
 /// <summary>axis::test[predicates]</summary>
@@ -378,6 +400,7 @@ internal sealed class PathExpr : Expr
     }
 
     public override ValueKind Kind => Right.Kind;
+    public override StaticNumber Number => Right.Number;
 
     public override XdmValue Eval(Context c)
     {
@@ -485,6 +508,8 @@ internal sealed class SimpleMapExpr : Expr
         _left = left;
         _right = right;
     }
+
+    public override StaticNumber Number => _right.Number;
 
     public override XdmValue Eval(Context c)
     {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace Compat.Tests;
@@ -26,6 +27,7 @@ internal static class KnownDifferences
         string version = parts[start], profile = parts[start + 1], format = parts[start + 2];
 
         XDocument left = Parse(before), right = Parse(after);
+        Reader(left.Root, right.Root);
         if (format == "UBL")
         {
             Ubl(left.Root, right.Root);
@@ -33,6 +35,9 @@ internal static class KnownDifferences
         else if (version == "Version1")
         {
             Cii1(left.Root);
+            // xml comments keep their parent, also if nothing else is left in it
+            RemoveIfEmpty(left.Descendants(Ram1 + "ApplicableSupplyChainTradeAgreement").FirstOrDefault());
+            RemoveIfEmpty(right.Descendants(Ram1 + "ApplicableSupplyChainTradeAgreement").FirstOrDefault());
         }
         else if (version == "Version23")
         {
@@ -41,10 +46,77 @@ internal static class KnownDifferences
         return (left.ToString(), right.ToString());
     }
 
-    /// <summary>Differences that are not between two documents: exceptions and what the readers return.</summary>
-    public static bool IsKnown(string key, string before, string after)
+    // What the readers return for the same file: property, released value, our value.
+    private static readonly (string Rule, Regex Property, Regex Before, Regex After)[] ReaderRules =
     {
-        return false;
+        ("R1 missing reason codes", Pattern(@"\.ReasonCode"), Pattern("BonusForWorksAheadOfSchedule|Advertising"), Pattern("null")),
+        ("R2 missing base amounts", Pattern(@"\.BasisAmount"), Pattern("0"), Pattern("null")),
+        ("R2 missing base amounts", Pattern(@"\.Currency"), Pattern("AED"), Pattern(".*")),
+        ("R4 type of supporting documents", Pattern(@"\.AdditionalReferencedDocuments\[\d+\]\.TypeCode"), Pattern("0"), Pattern("ReferenceDocument")),
+        ("R5 name and tax id of the seller tax representative", Pattern(@"^\.SellerTaxRepresentative(\.Name|TaxRegistration.*)"), Pattern(".*"), Pattern(".*")),
+        ("R8 documents of a line only from the line", Pattern(@"^\.TradeLineItems\[\d+\]\.AdditionalReferencedDocuments.*"), Pattern(".*"), Pattern(".*")),
+        ("R6 accounting cost of a line", Pattern(@"^\._?ReceivableSpecifiedTradeAccountingAccounts.*"), Pattern(".*"), Pattern(@"0|\(missing\)")),
+        ("R6 accounting cost of a line", Pattern(@"^\.TradeLineItems\[\d+\]\._?ReceivableSpecifiedTradeAccountingAccounts.*"), Pattern(@"0|\(missing\)"), Pattern(".*")),
+        ("R7 header values only from the header", Pattern(@"^\.(InvoiceDate|InvoiceNo|BusinessProcess)"), Pattern(".*"), Pattern("null|\"\"")),
+        ("R8 a line does not repeat what its sub-lines contain", Pattern(@"^\.TradeLineItems\[\d+\]\..+"), Pattern(".*"), Pattern(@"null|\(missing\)")),
+        ("R8 a line does not repeat what its sub-lines contain", Pattern(@"^\.TradeLineItems\[\d+\]\..+\.Count"), Pattern(".*"), Pattern(@"\d+")),
+        ("R3 creditor identifier is no seller id", Pattern(@"^\.Seller\.(Global)?ID\.(ID|SchemeID)"), Pattern(".*"), Pattern(".*")),
+    };
+
+    private static Regex Pattern(string pattern)
+    {
+        return new Regex("(?:" + pattern + ")$", RegexOptions.CultureInvariant);
+    }
+
+    /// <summary>Differences that are not between two documents: exceptions and what the readers return.</summary>
+    /// <returns>null if all differences are documented, otherwise the first one that is not</returns>
+    public static string FirstUnknown(string before, string after)
+    {
+        if (before.StartsWith("EXCEPTION System.NullReferenceException", StringComparison.Ordinal) && after.TrimStart('\uFEFF').StartsWith("<", StringComparison.Ordinal))
+        {
+            Use("U15 no exception for accounts without payment means and charges without tax");
+            return null;
+        }
+        if (!before.StartsWith(" : InvoiceDescriptor", StringComparison.Ordinal) || !after.StartsWith(" : InvoiceDescriptor", StringComparison.Ordinal))
+        {
+            return "  released: " + before[..Math.Min(300, before.Length)] + "\n  ours:     " + after[..Math.Min(300, after.Length)] + "\n";
+        }
+        Dictionary<string, string> left = Properties(before), right = Properties(after);
+        foreach (string property in left.Keys.Union(right.Keys))
+        {
+            string l = left.TryGetValue(property, out string value) ? value : "(missing)", r = right.TryGetValue(property, out value) ? value : "(missing)";
+            if (l == r)
+            {
+                continue;
+            }
+            string rule = ReaderRules.FirstOrDefault(x => x.Property.IsMatch(property) && x.Before.IsMatch(l) && x.After.IsMatch(r)).Rule;
+            if (rule == null)
+            {
+                return "  " + property + "\n  released: " + l + "\n  ours:     " + r + "\n";
+            }
+            Use(rule);
+        }
+        return null;
+    }
+
+    private static Dictionary<string, string> Properties(string dump)
+    {
+        Dictionary<string, string> result = new Dictionary<string, string>(StringComparer.Ordinal);
+        string last = null;
+        foreach (string line in dump.Split('\n'))
+        {
+            int separator = line.StartsWith('.') ? line.IndexOf(" = ", StringComparison.Ordinal) : -1;
+            if (separator > 0)
+            {
+                last = line[..separator];
+                result[last] = line[(separator + 3)..];
+            }
+            else if (last != null && !line.StartsWith('.'))
+            {
+                result[last] += "\n" + line; // text with line breaks
+            }
+        }
+        return result;
     }
 
     private static XDocument Parse(string text)
@@ -53,6 +125,60 @@ internal static class KnownDifferences
         // Xml comments follow the elements they describe.
         document.DescendantNodes().OfType<XComment>().Remove();
         return document;
+    }
+
+    /// <summary>Effects of the reader on files that were loaded and saved again.</summary>
+    private static void Reader(XElement old, XElement ours)
+    {
+        foreach (string name in new[] { "SpecifiedTradeAllowanceCharge", "AppliedTradeAllowanceCharge", "AllowanceCharge" })
+        {
+            // Header and lines on their own: ours can have more charges in the header (C5, U6).
+            foreach ((XElement charge, XElement ourCharge) in Named(old, name).Where(InHeader).Zip(Named(ours, name).Where(InHeader))
+                         .Concat(Named(old, name).Where(c => !InHeader(c)).Zip(Named(ours, name).Where(c => !InHeader(c)))))
+            {
+                XElement code = charge.Elements().FirstOrDefault(e => e.Name.LocalName is "ReasonCode" or "AllowanceChargeReasonCode");
+                if (code != null && code.Value is "41" or "AA" && ourCharge.Element(code.Name) == null)
+                {
+                    Remove("R1 missing reason codes", new[] { code });
+                }
+                XElement basis = charge.Elements().FirstOrDefault(e => e.Name.LocalName is "BasisAmount" or "BaseAmount");
+                if (basis != null && Number(new[] { basis }) == 0 && ourCharge.Element(basis.Name) == null)
+                {
+                    Remove("R2 missing base amounts", new[] { basis });
+                }
+            }
+        }
+        string[] accounts = { "AccountingCost", "ReceivableSpecifiedTradeAccountingAccount" };
+        ILookup<bool, XElement> costs = accounts.SelectMany(n => Named(old, n)).ToLookup(InHeader), ourCosts = accounts.SelectMany(n => Named(ours, n)).ToLookup(InHeader);
+        if (!ourCosts[true].Any())
+        {
+            Remove("R6 accounting cost of a line", costs[true]);
+        }
+        if (!costs[false].Any())
+        {
+            Remove("R6 accounting cost of a line", ourCosts[false]);
+        }
+        foreach (XElement party in Named(old, "SellerTaxRepresentativeTradeParty").Where(p => !p.Elements().Any(e => e.Name.LocalName == "Name")
+                     && Named(ours, "SellerTaxRepresentativeTradeParty").Elements().Any(e => e.Name.LocalName == "Name")))
+        {
+            Remove("R5 name and tax id of the seller tax representative", Named(ours, "SellerTaxRepresentativeTradeParty").Elements()
+                .Where(e => e.Name.LocalName is "Name" or "SpecifiedTaxRegistration"));
+        }
+        foreach (XElement code in Named(old, "AdditionalReferencedDocument").Elements().Where(e => e.Name.LocalName == "TypeCode" && e.Value == "0"))
+        {
+            Use("R4 type of supporting documents");
+            code.Value = "916";
+        }
+    }
+
+    private static bool InHeader(XElement charge)
+    {
+        return charge.Parent.Parent == null || charge.Parent.Name.LocalName is "ApplicableHeaderTradeSettlement" or "ApplicableSupplyChainTradeSettlement";
+    }
+
+    private static XElement[] Named(XElement root, string name)
+    {
+        return root.Descendants().Where(e => e.Name.LocalName == name).ToArray();
     }
 
     private static void Cii23(XElement old, XElement ours, string profile)
@@ -66,6 +192,9 @@ internal static class KnownDifferences
         if (profile == "Minimum")
         {
             Minimum(transaction);
+            // xml comments keep their parent, also if nothing else is left in it
+            RemoveIfEmpty(ourTransaction.Element(Ram + "ApplicableHeaderTradeAgreement"));
+            RemoveIfEmpty(ourSettlement.Element(Ram + "SpecifiedTradeSettlementHeaderMonetarySummation"));
         }
         if (!extended)
         {
@@ -136,8 +265,8 @@ internal static class KnownDifferences
         {
             foreach (XElement note in settlement.Elements(Ram + "SpecifiedTradePaymentTerms").Elements(Ram + "Description"))
             {
-                string text = System.Text.RegularExpressions.Regex.Replace(note.Value,
-                    @"#VERZUG#TAGE=(\d+)#PROZENT=(-?[0-9.]+)(?:#BASISBETRAG=(-?[0-9.]+))?#",
+                string text = Regex.Replace(note.Value,
+                    @"#VERZUG#TAGE=(-?\d+)#PROZENT=(-?[0-9.]+)(?:#BASISBETRAG=(-?[0-9.]+))?#",
                     m => "Verzugszinsen nach " + m.Groups[1].Value + " Tagen: " + m.Groups[2].Value + " %" + (m.Groups[3].Success ? " auf " + m.Groups[3].Value : ""));
                 if (text != note.Value)
                 {
@@ -175,9 +304,11 @@ internal static class KnownDifferences
         Remove(rule, transaction.Elements(Ram + "ApplicableHeaderTradeDelivery").Elements(Ram + "ActualDeliverySupplyChainEvent"));
         RemoveIfEmpty(transaction.Element(Ram + "ApplicableHeaderTradeDelivery"));
         Remove(rule, settlement.Elements(Ram + "ApplicableTradeTax"));
+        Remove(rule, settlement.Elements(Ram + "SpecifiedLogisticsServiceCharge"));
         XElement totals = settlement.Element(Ram + "SpecifiedTradeSettlementHeaderMonetarySummation");
         Remove(rule, totals?.Elements(Ram + "TotalPrepaidAmount"));
-        Remove(rule, totals?.Elements(Ram + "TaxTotalAmount").Skip(1));
+        Remove(rule, totals?.Elements(Ram + "TaxTotalAmount").Where(a => (string)a.Attribute("currencyID") != (string)settlement.Element(Ram + "InvoiceCurrencyCode")));
+        RemoveIfEmpty(totals);
     }
 
     private static void Cii1(XElement old)
@@ -200,7 +331,7 @@ internal static class KnownDifferences
         foreach (XElement party in old.Descendants(Ram1 + "Description").Select(d => d.Parent).Where(p => p.Name.LocalName.EndsWith("TradeParty", StringComparison.Ordinal)).ToArray())
         {
             Remove("V5 elements unknown to ZUGFeRD 1.0", party.Elements(Ram1 + "Description"));
-            RemoveIfEmpty(party);
+            RemoveWithEmptyParents(party);
         }
         foreach (XElement mandate in old.Descendants(Ram1 + "DirectDebitMandateID").ToArray())
         {
@@ -226,6 +357,7 @@ internal static class KnownDifferences
         XElement[] documents = old.Elements(Cac + "AdditionalDocumentReference").Where(d => (string)d.Element(Cbc + "DocumentTypeCode") != "130").ToArray();
         Remove("U3 type of supporting documents", documents.Elements(Cbc + "DocumentTypeCode"));
         Remove("U3 type of supporting documents", documents.Elements(Cbc + "ID").Attributes("schemeID"));
+        Remove("U14 no empty elements", old.Elements(Cac + "AdditionalDocumentReference").Elements(Cbc + "ID").Where(i => string.IsNullOrWhiteSpace(i.Value)));
         Remove("U4 network of a card", ours.Descendants(Cac + "CardAccount").Elements(Cbc + "NetworkID"));
         if (old.Name.LocalName == "CreditNote")
         {
@@ -259,6 +391,7 @@ internal static class KnownDifferences
             {
                 Remove("U9 " + side, p.Elements(Cac + "PartyName"));
                 Remove("U9 " + side, p.Elements(Cac + "PartyTaxScheme"));
+                Remove("U9 " + side, p.Elements(Cac + "PartyLegalEntity"));
                 RemoveIfEmpty(p);
             }
         }
@@ -283,6 +416,7 @@ internal static class KnownDifferences
             RoundTo(2, "U13 quantities and price parts", ourLine.Elements(Cac + "Price").Elements(Cac + "AllowanceCharge").Elements());
         }
         RemoveEmpty("U14 no empty elements", old);
+        Remove("U14 no empty elements", old.Descendants(Cac + "PartyTaxScheme").Where(s => s.Element(Cbc + "CompanyID") == null));
     }
 
     private static IEnumerable<XElement> Lines(XElement root)

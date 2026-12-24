@@ -7,9 +7,13 @@ self.el = function (tag, properties = {}, ...children) {
     else if (name in node && !name.startsWith("aria")) node[name] = value;
     else node.setAttribute(name, value === true ? "" : value);
   }
-  node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  node.append(...present(children));
   return node;
 };
+
+// Leaves out null, undefined, false, 0 and "", so "condition && element" can stand in a list.
+const present = (children) => children.flat().filter(Boolean);
+self.fill = (node, ...children) => node.replaceChildren(...present(children));
 
 self.copyText = async function (text, button) {
   const before = button.textContent;

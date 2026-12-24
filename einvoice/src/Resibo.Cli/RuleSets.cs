@@ -20,6 +20,11 @@ internal static class RuleSets
         new("xrechnung", "EN 16931 rules 1.3.16 and XRechnung rules 2.6.0, whatever profile the invoice declares", true, _ => XRechnung()),
         new("peppol-3.0.22", "Peppol BIS Billing 3, release 3.0.22", false, root => Unconditional(PeppolRules.Load(root, "3.0.22"))),
         new("peppol-3.1.0", "Peppol BIS Billing 3, release 3.1.0, mandatory from 22 February 2027", false, root => Unconditional(PeppolRules.Load(root, "3.1.0"))),
+        new("facturx-2.5.2", "ZUGFeRD 2.5.2 / Factur-X 1.09.2, all profiles, in force since 1 September 2026", false, root => FrenchRules.LoadFacturX(root, "2.5.2")),
+        new("facturx-2.6", "ZUGFeRD 2.6 / Factur-X 1.10.0, all profiles, in force from 4 January 2027", false, root => FrenchRules.LoadFacturX(root, "2.6")),
+        new("fr-ctc-1.4.0.04", "French reform, FNFE-MPE rules 1.4.0.04 (not from the tax administration itself)", false, FrenchRules.Load),
+        new("ubl.be-1.31", "UBL.BE 1.31, a vendor format; Belgian law asks for Peppol, not for this", false, BelgianRules.LoadUblBe),
+        new("ksef-fa3", "Polish KSeF FA(3): schema and documented file checks", true, _ => PolishRules.Fa3),
     };
 
     /// <summary>Where fetched rule files are kept.</summary>
@@ -82,6 +87,16 @@ internal static class RuleSets
                 SchematronAfterSchemaFailure = true,
             };
         }).ToList();
+        // Another UBL document, such as an order, is never a valid invoice, but the rules that
+        // apply to it are still shown. The schema step reports the wrong root element.
+        var ubl = scenarios[0];
+        scenarios.Add(new Scenario("Not an invoice (UBL)", d => d.RootNamespace.StartsWith("urn:oasis:names:specification:ubl:schema:xsd:", StringComparison.Ordinal))
+        {
+            Schema = ubl.Schema,
+            SchemaInfo = ubl.SchemaInfo,
+            Schematrons = ubl.Schematrons,
+            SchematronAfterSchemaFailure = true,
+        });
         return new RuleSet(set.Id, set.Info, scenarios);
     }
 }

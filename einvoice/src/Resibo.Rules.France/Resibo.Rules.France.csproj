@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Resibo.Rules</RootNamespace>
+    <IsTrimmable Condition="'$(TargetFramework)' == 'net8.0'">true</IsTrimmable>
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <Description>The French CTC rules of FNFE-MPE and the Factur-X rules for Resibo.Validation. The rule files are fetched, not included.</Description>
+    <PackageTags>einvoice;factur-x;france;ctc;schematron;ubl;cii</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Resibo.Validation\Resibo.Validation.csproj" />
+    <ProjectReference Include="..\Resibo.Rules.EN16931\Resibo.Rules.EN16931.csproj" />
+    <InternalsVisibleTo Include="Resibo.Cli" />
+    <InternalsVisibleTo Include="Resibo.Countries.Tests" />
+  </ItemGroup>
+
+</Project>

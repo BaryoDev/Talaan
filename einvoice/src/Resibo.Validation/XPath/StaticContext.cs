@@ -8,7 +8,21 @@ internal sealed class StaticContext
     private readonly Func<string, string?> _prefixes;
     private readonly Dictionary<string, GlobalDeclaration> _globals;
     private readonly Dictionary<string, FunctionDeclaration> _functions;
-    private readonly List<KeyValuePair<string, int>> _locals = new();
+    private readonly List<Local> _locals = new();
+
+    private readonly struct Local
+    {
+        public readonly string Name;
+        public readonly int Slot;
+        public readonly StaticNumber Number;
+
+        public Local(string name, int slot, StaticNumber number)
+        {
+            Name = name;
+            Slot = slot;
+            Number = number;
+        }
+    }
 
     /// <summary>Number of local variable slots a frame needs.</summary>
     public int SlotCount { get; private set; }
@@ -40,9 +54,9 @@ internal sealed class StaticContext
 
     public static string FunctionKey(XName name, int arity) => name + "#" + arity;
 
-    public int DeclareLocal(string name)
+    public int DeclareLocal(string name, StaticNumber number = StaticNumber.Unknown)
     {
-        _locals.Add(new(name, SlotCount));
+        _locals.Add(new(name, SlotCount, number));
         return SlotCount++;
     }
 
@@ -55,7 +69,7 @@ internal sealed class StaticContext
     {
         string key = name.ToString();
         for (int i = _locals.Count - 1; i >= 0; i--)
-            if (_locals[i].Key == key) return new LocalVariable(_locals[i].Value);
+            if (_locals[i].Name == key) return new LocalVariable(_locals[i].Slot, _locals[i].Number);
         if (_globals.TryGetValue(key, out GlobalDeclaration? g)) return new GlobalVariable(g);
         throw new XPathException("XPST0008", "The variable $" + name + " is not declared.");
     }
