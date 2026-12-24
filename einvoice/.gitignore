@@ -1,0 +1,5 @@
+bin/
+obj/
+artifacts/
+rules-cache/
+TestResults/
