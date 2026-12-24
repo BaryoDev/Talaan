@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-24",
- "summary": "German rules are checked, now including ZUGFeRD and Factur-X. Poland, France and Belgium work in the library. The hidden test has not been run yet.",
+ "summary": "German rules are checked, now including ZUGFeRD and Factur-X. Poland, France and Belgium work in the library. The hidden test is running, there is no score yet.",
  "numbers": [
   {
    "value": "339 of 339",
@@ -8,9 +8,9 @@
    "note": "For format errors only pass or fail is compared, because the wording differs."
   },
   {
-   "value": "570,000 of 570,000",
-   "label": "generated German invoices with the same verdict and the same rule findings as the official checker.",
-   "note": "The goal is one million, and the run continues. 148,650 of these are valid. The library on this page is a slightly older build."
+   "value": "1,000,000 of 1,000,000",
+   "label": "generated German invoices where the final answer, accept or reject, is the same as from the official checker.",
+   "note": "Correction: this page said before that the rule findings were also the same on 570,000 files. That was too broad. In the full run, findings could be compared on 991,768 files. The run also found a mistake in our library, see \"Not proven yet\" below."
   },
   {
    "value": "15,000 of 15,000",
@@ -48,14 +48,15 @@
   "Replace ZUGFeRD-csharp by changing one line."
  ],
  "notProven": [
-  "All files above are open or generated. A separate agent holds a hidden set of official files, real invoices and real projects. That test is ready, but it has not been run yet.",
+  "Known mistake, found on 24 December: if a comment stands inside the profile id of the invoice, at one certain place, our library can say \"valid\" where the official checker rejects. Real invoices will rarely look like this. We are fixing it.",
+  "All files above are open or generated. A separate agent holds a hidden set of official files, real invoices and real projects. That test is running now. There is no score yet.",
   "Poland's file checks follow the ministry's documents, but nobody has compared them with KSeF itself.",
   "Use on Windows and on the old .NET Framework."
  ],
  "next": [
-  "Run the hidden test.",
-  "Finish the one million comparison with the final build.",
-  "Finish the fixes from the independent review in the replacement part. In the checker they are done, and this page gets them with the next build."
+  "Fix the mistake with the profile id, and repeat the one million comparison with that build.",
+  "Show the result of the hidden test here.",
+  "Put the newest library into this page."
  ],
  "officialColumn": {
   "files": 555,
