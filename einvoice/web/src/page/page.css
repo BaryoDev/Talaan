@@ -50,6 +50,7 @@ input[type=file]:focus-visible { outline: none; }
 .country { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .country label { font-weight: 600; }
 .country select { width: auto; max-width: 100%; }
+@media (max-width: 460px) { .country { display: block; } .country select { width: 100%; margin-top: 4px; } }
 .samples { display: flex; flex-wrap: wrap; gap: 8px; }
 .samples button { background: none; border: 1px solid var(--edge); color: var(--ink); padding-inline: 14px; gap: 8px; }
 .samples button span { color: var(--soft); font-size: 14px; }

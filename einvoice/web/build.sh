@@ -2,11 +2,12 @@
 # Builds the try-it page into web/dist: static files with relative paths, nothing from a CDN
 # except the Google Fonts stylesheet.
 # WITHOUT_RULES=1 leaves our checker out, for the days when the engine does not compile yet.
+# LIBRARY_COMMIT=HEAD builds the library as committed, not as it lies in the folder right now.
 # Needs: dotnet 10, node 20 or newer. With java and the KoSIT validator present it also records
 # the official Java verdict for every sample; otherwise it keeps the ones recorded before.
 set -euo pipefail
 
-name="${PRODUCT_NAME:-Resibo}"       # the only place the page gets its product name from
+readonly name="${PRODUCT_NAME:-Resibo}"       # the only place the page gets its product name from
 web="$(cd "$(dirname "$0")" && pwd)"
 lab="${EINVOICE_LAB:-/home/user/einvoice-lab}"
 config="$lab/rules/xrechnung/validator-configuration-2026-08-31"
@@ -22,8 +23,12 @@ rm -rf "$dist"; mkdir -p "$dist/lib" "$dist/official" "$dist/samples" "$dist/dot
 echo "== our library, to WebAssembly"
 # A copy, so that this build never touches the bin and obj folders of the real projects.
 rm -rf "$work/stage/wasm" "$work/stage/pdf-sample"; mkdir -p "$work/stage"
-if [ -d "$work/stage/src" ]; then find "$work/stage/src" -type f -not -path '*/bin/*' -not -path '*/obj/*' -delete; fi
-tar -C "$web/.." --exclude=bin --exclude=obj --exclude=oracle -cf - src eng Directory.Build.props NOTICE | tar -C "$work/stage" -xf -
+if [ -d "$work/stage/src" ]; then (cd "$work/stage/src" && find . -type f -not -path '*/bin/*' -not -path '*/obj/*' -delete); fi
+if [ -n "${LIBRARY_COMMIT:-}" ]; then
+  git -C "$web/.." archive "$LIBRARY_COMMIT" src eng Directory.Build.props NOTICE | tar -C "$work/stage" -xf -
+else
+  tar -C "$web/.." --exclude=bin --exclude=obj --exclude=oracle -cf - src eng Directory.Build.props NOTICE | tar -C "$work/stage" -xf -
+fi
 # The page only runs the German rules, which use version 1.3.16 of the European ones.
 rm -rf "$work"/stage/src/Resibo.Rules.EN16931/rules/1.3.17
 # The German rules check the ZUGFeRD profile EN 16931, so the ZUGFeRD files for it are never used here.
@@ -42,7 +47,13 @@ compile() {  # <rule file>, sets sef to the compiled file, which is kept for the
   sef="$work/rules/${file%.*}.$(sha256sum "$1" | cut -c1-16).sef.json"
   [ -f "$sef" ] && return
   # The compiled file remembers where its source was, so compile from a neutral place.
-  local neutral="${TMPDIR:-/tmp}/official-rules"; mkdir -p "$neutral"; cp "$1" "$neutral/"
+  local neutral="${TMPDIR:-/tmp}/official-rules"; mkdir -p "$neutral"
+  # The xslt3 2.7 compiler takes the result of round() for a decimal number when it is divided by
+  # xs:decimal(100), and SaxonJS then breaks off. Divided by 100 it is right. Both mean the same in
+  # XPath. Only the ZUGFeRD EXTENDED rules break off, so only they are changed; test/ZugferdReport.java compares the
+  # outcome with Saxon for Java and the untouched files.
+  cp "$1" "$neutral/$file"
+  [[ "$file" != FACTUR-X_EXTENDED* ]] || sed -i 's/ \* xs:decimal(100)) div xs:decimal(100)/ * xs:decimal(100)) div 100/g' "$neutral/$file"
   node "$modules/xslt3/xslt3.js" -xsl:"$neutral/$file" -export:"$sef" -nogo -relocate:on
 }
 for xsl in "$config"/resources/*/*/xsl/*.xsl; do
@@ -54,7 +65,7 @@ node "$web/src/build/schemas.cjs" "$config/resources" ubl/2.1/xsd "$dist/officia
 node "$web/src/build/scenarios.cjs" "$config" "$modules" "$dist/official/scenarios.json"
 node "$web/src/build/poland.cjs" "$web/../src/Resibo.Rules.Poland/Schemas" "$dist/official"
 rm -rf "$work/zugferd"; mkdir -p "$work/zugferd"
-while read -r xsl name; do compile "$xsl"; cp "$sef" "$work/zugferd/$name.sef.json"; done < <(node "$web/src/build/zugferd.cjs" "$lab/rules/facturx" "$dist/official" --list)
+while read -r xsl target; do compile "$xsl"; cp "$sef" "$work/zugferd/$target.sef.json"; done < <(node "$web/src/build/zugferd.cjs" "$lab/rules/facturx" "$dist/official" --list)
 node "$web/src/build/zugferd.cjs" "$lab/rules/facturx" "$dist/official" "$work/zugferd"
 
 echo "== page"

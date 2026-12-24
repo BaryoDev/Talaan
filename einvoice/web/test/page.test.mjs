@@ -41,6 +41,7 @@ async function answers(frame, about) {
     ids: [...document.querySelectorAll(".finding h4")].map((h) => h.firstChild.textContent).sort(),
     different: document.querySelectorAll(".mark.different").length,
     summary: document.getElementById("summary").textContent,
+    name: document.getElementById("ours-title").textContent,
     leftovers: document.getElementById("checked-body").textContent.match(/undefined|null|NaN|false(?! warning)/)?.[0],
   }));
 }
@@ -49,13 +50,14 @@ const word = (accepted) => accepted ? "Accepted" : "Rejected";
 for (const [name, port, options, framed] of [["normal page", 8131, {}, false], ["sandboxed frame, wrong content types", 8132, { wrongTypes: true }, true]]) {
   test(`every sample gives the recorded verdict: ${name}`, { timeout: 300000 }, async (t) => {
     const { frame, problems, close } = await open(port, options, framed);
-    for (const sample of samples.filter((s) => s.country === "de" && (withRules || s.kind !== "PDF"))) {
+    for (const sample of samples.filter((s) => s.country === "de" && s.family !== "zugferd")) {
       await t.test(sample.id, async () => {
         await frame.click(`#samples [data-id="${sample.id}"]`);
         const seen = await answers(frame, sample.about);
         assert.equal(seen.official, word(recorded[sample.id].accepted));
         assert.deepEqual(seen.ids, recorded[sample.id].ids);
         assert.equal(seen.leftovers, undefined);
+        assert.match(seen.name, /\w/);
         if (withRules) {
           assert.equal(seen.ours, word(recorded[sample.id].accepted));
           assert.equal(seen.different, 0, seen.summary);
@@ -174,4 +176,35 @@ test("Poland: the official schema and our extra checks", { timeout: 60000 }, asy
   await frame.selectOption("#country", "de");
   assert.equal((await answers(frame, samples[0].about)).summary, "Both accept this invoice.");
   await close();
+});
+
+test("ZUGFeRD: the rules of the profile, of the version in force on the day", { timeout: 180000 }, async () => {
+  for (const [day, version] of [["2027-01-03", "2.5.2"], ["2027-01-04", "2.6"]]) {
+    const server = await serve(dist, 8153), page = await browser.newPage(), requests = [];
+    page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+    await page.clock.setFixedTime(new Date(`${day}T12:00:00`));
+    await page.goto("http://127.0.0.1:8153/");
+    await answers(page, samples[0].about);
+    assert.equal(requests.some((path) => path.includes("zugferd")), false, "nothing of ZUGFeRD is loaded before it is needed");
+    const expected = { "factur-x": ["Accepted", []], "zugferd-total": ["Rejected", ["BR-CO-16"]], "zugferd-minimum": ["Accepted", []] };
+    for (const [id, [verdict, ids]] of Object.entries(expected)) {
+      await page.click(`#samples [data-id="${id}"]`);
+      const seen = await answers(page, samples.find((sample) => sample.id === id).about);
+      assert.deepEqual([seen.ours, seen.official, seen.ids, seen.different, seen.leftovers], [verdict, verdict, ids, 0, undefined], `${id}, ${day}`);
+      const checked = await page.locator("#checked-body li").allTextContents();
+      assert.equal(checked.length, 4);
+      for (const line of checked) assert.match(line, new RegExp(`version ${version.replaceAll(".", "\\.")}( |$)`));
+      assert.equal(await page.isVisible("#note"), id === "zugferd-minimum");
+    }
+    assert.ok(requests.some((path) => path.includes(`zugferd-${version}`)));
+    // A format error does not hide the rule findings here.
+    await page.click('#samples [data-id="zugferd-total"]');
+    await answers(page, samples.find((sample) => sample.id === "zugferd-total").about);
+    await page.fill("#xml", (await page.inputValue("#xml")).replace("<ram:Name>Brake pads, pair</ram:Name>", "<ram:Colour>red</ram:Colour>"));
+    await page.waitForFunction(() => /because of its format/.test(document.getElementById("summary").textContent), null, { timeout: 30000 });
+    const both = await answers(page, "changed by you");
+    assert.ok(both.ids.includes("BR-CO-16"));
+    assert.equal(both.different, 0, both.summary);
+    await page.close(); server.close();
+  }
 });
