@@ -60,8 +60,17 @@ invoice.pdf
 Diese Datei hat das Profil EN 16931, deshalb haben die deutschen Regeln sie geprüft. Bei einem anderen Profil wie
 EXTENDED nennt der Bericht die Regeln für ZUGFeRD / Factur-X.
 
-Ein PDF kann mehrere XML-Dateien enthalten. Eine mit einem üblichen Namen wie `factur-x.xml` hat Vorrang. Bei mehreren
-unterschiedlichen Rechnungen löst `Extract` eine `InvalidDataException` aus, denn niemand kann sagen, welche gemeint ist.
+Ein PDF kann mehrere XML-Dateien enthalten. Solche mit einem üblichen Namen wie `factur-x.xml` haben Vorrang. Bleiben
+mehrere übrig, vergleicht `Extract` fünf Werte: Rechnungsnummer, Rechnungsdatum, Name des Verkäufers, Währung und
+Gesamtbetrag mit Umsatzsteuer.
+
+- **Alle fünf sind in jeder Datei gleich:** Es ist eine Rechnung in mehreren Formaten, etwa ZUGFeRD 1.0 neben ZUGFeRD 2.
+  `Extract` nimmt das neueste Format. In `Note` steht, welche Datei verwendet wurde und welche nicht. Dateinamen und der
+  Eintrag `AFRelationship` entscheiden nur zwischen gleich neuen Formaten. Geprüft wird nur die verwendete Datei, die
+  anderen können also Fehler enthalten.
+- **Ein Wert weicht ab, fehlt oder ist nicht lesbar:** `Extract` löst eine `InvalidDataException` aus, denn niemand kann
+  sagen, welche Rechnung gemeint ist. Das gilt auch, wenn nichts eine der Dateien vor die andere stellt.
+
 `InvoicePdfProcessor.LoadFromPdf` folgt derselben Regel.
 
 Geprüft wird nur das XML. Ob das PDF dieselben Beträge zeigt wie das XML, prüft niemand. Weichen sie voneinander ab,

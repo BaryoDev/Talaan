@@ -130,7 +130,7 @@ internal sealed class XdmDocument
         private void StartElement()
         {
             if (++_depth > MaxDepth) throw new XmlException("Elements are nested more than " + MaxDepth + " levels deep.");
-            var element = new XdmNode(_doc, NodeKind.Element, Intern(_reader.NamespaceURI, _reader.LocalName), _reader.Prefix, null)
+            var element = new XdmNode(_doc, NodeKind.Element, Intern(Namespace(_reader.NamespaceURI), _reader.LocalName), _reader.Prefix, null)
             {
                 Order = _order++,
                 Line = Line,
@@ -159,10 +159,10 @@ internal sealed class XdmDocument
                 if (_reader.NamespaceURI == "http://www.w3.org/2000/xmlns/")
                 {
                     _declarations.Add(_reader.Prefix.Length == 0 ? "" : _reader.LocalName);
-                    _declarations.Add(_reader.Value);
+                    _declarations.Add(Namespace(_reader.Value));
                     continue;
                 }
-                _attributes.Add(new XdmNode(_doc, NodeKind.Attribute, Intern(_reader.NamespaceURI, _reader.LocalName), _reader.Prefix, _reader.Value)
+                _attributes.Add(new XdmNode(_doc, NodeKind.Attribute, Intern(Namespace(_reader.NamespaceURI), _reader.LocalName), _reader.Prefix, _reader.Value)
                 {
                     Parent = element,
                     Order = _order,
@@ -175,6 +175,10 @@ internal sealed class XdmDocument
             if (_attributes.Count != 0) element.Attributes = _attributes.ToArray();
             if (_declarations.Count != 0) element.NamespaceDeclarations = _declarations.ToArray();
         }
+
+        // Saxon drops white space around a namespace when it builds its tree. The schema check does not.
+        private static string Namespace(string uri) =>
+            uri.Length > 0 && (uri[0] <= ' ' || uri[uri.Length - 1] <= ' ') ? uri.Trim(' ', '\t', '\r', '\n') : uri;
 
         private void AddText(string value)
         {

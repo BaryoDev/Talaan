@@ -35,6 +35,9 @@ jede Datei wenig Aufwand macht.
   nötig, gehört die Prüfung in einen eigenen Prozess.
 - **Für empfangene PDF-Dateien `EmbeddedInvoice` verwenden.** `InvoicePdfProcessor.LoadFromPdf` liest das PDF mit
   PDFsharp, einer allgemeinen PDF-Bibliothek ohne diese Grenzen.
+- **`EmbeddedInvoice.Note` beachten.** Ein PDF kann eine Rechnung in mehreren Formaten enthalten. Verglichen werden nur
+  fünf Werte. In der nicht verwendeten Datei kann daher zum Beispiel eine andere Bankverbindung stehen. Bezahlt werden
+  sollte nach der geprüften Datei.
 - **Dem Inhalt nicht vertrauen.** Texte, Links, Bankverbindungen und Dateinamen in einer Rechnung stammen vom Absender. Vor
   der Anzeige sind sie zu maskieren. Eine bestandene Prüfung sagt nichts darüber, wer die Rechnung geschickt hat.
 

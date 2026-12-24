@@ -35,6 +35,8 @@ cheap to handle.
   limit, run the checks in a separate process.
 - **Use `EmbeddedInvoice` for PDF files you receive.** `InvoicePdfProcessor.LoadFromPdf` reads the PDF with
   PDFsharp, a general PDF library without these limits.
+- **Look at `EmbeddedInvoice.Note`.** A PDF can hold one invoice in several formats. Only five values are compared, so
+  the file that was not used may still name another bank account. Pay from the file that was checked.
 - **Do not trust the content.** Texts, links, bank details and file names in an invoice come from the sender.
   Encode them when you show them. A passed check says nothing about who sent the invoice.
 

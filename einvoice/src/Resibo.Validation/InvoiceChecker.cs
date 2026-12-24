@@ -17,8 +17,9 @@ public sealed class InvoiceChecker
     private readonly RuleSet[] _ruleSets;
 
     /// <summary>
-    /// Creates a checker. For each document the first scenario that matches decides, going
-    /// through the rule sets in the given order.
+    /// Creates a checker. For each document the first rule set that knows its profile decides, going
+    /// through the rule sets in the given order. If two scenarios of the official German configuration
+    /// match, there is no verdict: the official checker rejects such a document too.
     /// </summary>
     public InvoiceChecker(params RuleSet[] ruleSets)
     {
@@ -63,9 +64,16 @@ public sealed class InvoiceChecker
     private CheckResult Check(InvoiceDocument document)
     {
         foreach (var ruleSet in _ruleSets)
-            foreach (var scenario in ruleSet.Scenarios)
-                if (scenario.Matches(document))
-                    return ScenarioRunner.Run(scenario, document, advisory: false);
+            if (ruleSet.Scenarios.FirstOrDefault(s => s.Matches(document)) is { } scenario)
+            {
+                if (scenario.MustMatchAlone && ruleSet.Scenarios.Count(s => s.Matches(document)) > 1)
+                    return new CheckResult
+                    {
+                        Error = "The profile id matches more than one scenario, so none can be chosen. Is it split by a comment?",
+                        ProfileId = document.ProfileId,
+                    };
+                return ScenarioRunner.Run(scenario, document, advisory: false);
+            }
 
         var name = document.ProfileId is { Length: > 0 } id ? $"profile '{Describe(id)}'" : $"root element '{document.RootName}' and no profile id";
         var error = new StringBuilder("No scenario of the loaded rule sets covers a document with ").Append(name).Append('.');

@@ -186,7 +186,7 @@ internal sealed class SchemaStep
             // For an unknown root System.Xml only warns and then accepts everything below.
             if (parent is null && _info.SchemaElement is null && _findings.Count == 0) Add(_code, _message);
 
-            CheckAttributes(type as XmlSchemaComplexType);
+            CheckAttributes(type);
             _ignoreEvents = true;
             _validator.ValidateEndOfAttributes(_info);
             _ignoreEvents = false;
@@ -196,9 +196,9 @@ internal sealed class SchemaStep
 
         // Attributes that are checked here never reach System.Xml, so its view of what is missing
         // is wrong. Required attributes are checked here too.
-        private void CheckAttributes(XmlSchemaComplexType? type)
+        private void CheckAttributes(XmlSchemaType? type)
         {
-            var uses = type?.AttributeUses;
+            var uses = (type as XmlSchemaComplexType)?.AttributeUses;
             var seen = 0;
             if (_reader.MoveToFirstAttribute())
             {
@@ -206,7 +206,16 @@ internal sealed class SchemaStep
                 {
                     var name = _reader.LocalName;
                     var ns = _reader.NamespaceURI;
-                    if (ns is XmlnsNamespace or XsiNamespace) continue;
+                    if (ns is XmlnsNamespace) continue;
+                    if (ns is XsiNamespace)
+                    {
+                        // System.Xml lets the first pass on an unknown element and the second always.
+                        if (name == "nil" && _reader.Value.Trim(' ', '\t', '\r', '\n') is not ("true" or "false" or "1" or "0"))
+                            Add("cvc-datatype-valid.1.2.1", $"The value '{Shorten(_reader.Value)}' of attribute 'xsi:nil' is not valid.");
+                        else if (type is not null && name is not ("type" or "nil" or "schemaLocation" or "noNamespaceSchemaLocation"))
+                            Add("cvc-complex-type.3.2.2", $"Attribute 'xsi:{name}' is not allowed here.");
+                        continue;
+                    }
                     if (uses?[new XmlQualifiedName(name, ns)] is not XmlSchemaAttribute declared)
                     {
                         Doing("cvc-complex-type.3.2.2", $"Attribute '{name}' is not allowed here.");

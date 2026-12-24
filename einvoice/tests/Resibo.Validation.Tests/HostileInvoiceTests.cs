@@ -296,15 +296,95 @@ public class PdfTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => EmbeddedInvoice.Extract(pdf, 0));
     }
 
-    private static byte[] WithFiles(params (string Name, string Xml, bool InNames)[] files)
+    private static byte[] WithFiles(params (string Name, string Xml, bool InNames)[] files) =>
+        WithFiles(files, _ => "");
+
+    private static byte[] WithFiles((string Name, string Xml, bool InNames)[] files, Func<int, string> relationship)
     {
         var specs = files.Select((f, i) => (f.InNames, Ref: $"{10 + 2 * i} 0 R", f.Name)).ToList();
         var pdf = "%PDF-1.7\n1 0 obj <</Type/Catalog/AF[" + string.Join(" ", specs.Where(s => !s.InNames).Select(s => s.Ref))
             + "]/Names<</EmbeddedFiles<</Names[" + string.Join(" ", specs.Where(s => s.InNames).Select(s => $"({s.Name}) {s.Ref}")) + "]>>>>>> endobj\n";
         for (var i = 0; i < files.Length; i++)
-            pdf += $"{10 + 2 * i} 0 obj <</Type/Filespec/F({files[i].Name})/EF<</F {11 + 2 * i} 0 R>>>> endobj\n"
+            pdf += $"{10 + 2 * i} 0 obj <</Type/Filespec{relationship(i)}/F({files[i].Name})/EF<</F {11 + 2 * i} 0 R>>>> endobj\n"
                 + $"{11 + 2 * i} 0 obj <</Length {files[i].Xml.Length}>> stream\n{files[i].Xml}\nendstream endobj\n";
         return Latin(pdf + "trailer <</Root 1 0 R>>");
+    }
+
+    // The five values that make two files the same invoice, in each format.
+    private static string Zugferd1(string number = "R-1", string date = "20250131", string seller = "Muster GmbH", string currency = "EUR", string total = "119.00") =>
+        $"<rsm:CrossIndustryDocument xmlns:rsm='urn:ferd:CrossIndustryDocument:invoice:1p0' xmlns:ram='r'><rsm:HeaderExchangedDocument><ram:ID>{number}</ram:ID>"
+        + $"<ram:IssueDateTime><DateTimeString format='102'>{date}</DateTimeString></ram:IssueDateTime></rsm:HeaderExchangedDocument><rsm:SpecifiedSupplyChainTradeTransaction>"
+        + $"<ram:ApplicableSupplyChainTradeAgreement><ram:SellerTradeParty><ram:Name>{seller}</ram:Name></ram:SellerTradeParty></ram:ApplicableSupplyChainTradeAgreement>"
+        + $"<ram:ApplicableSupplyChainTradeSettlement><ram:InvoiceCurrencyCode>{currency}</ram:InvoiceCurrencyCode><ram:SpecifiedTradeSettlementMonetarySummation>"
+        + $"<ram:GrandTotalAmount>{total}</ram:GrandTotalAmount></ram:SpecifiedTradeSettlementMonetarySummation></ram:ApplicableSupplyChainTradeSettlement></rsm:SpecifiedSupplyChainTradeTransaction></rsm:CrossIndustryDocument>";
+
+    private static string Cii(string profile, string total = "119", string more = "") =>
+        $"<rsm:CrossIndustryInvoice xmlns:rsm='x' xmlns:ram='r'><rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>{profile}</ram:ID>"
+        + "</ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext><rsm:ExchangedDocument><ram:ID>R-1</ram:ID><ram:IssueDateTime><DateTimeString format='102'>20250131</DateTimeString>"
+        + "</ram:IssueDateTime></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty><ram:Name>Muster  GmbH </ram:Name></ram:SellerTradeParty>"
+        + "</ram:ApplicableHeaderTradeAgreement><ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+        + $"<ram:GrandTotalAmount>{total}</ram:GrandTotalAmount>{more}</ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>";
+
+    private const string UblVersion = "<Invoice xmlns='u'><ID>R-1</ID><IssueDate>2025-01-31</IssueDate><DocumentCurrencyCode>EUR</DocumentCurrencyCode><AccountingSupplierParty><Party><PartyLegalEntity>"
+        + "<RegistrationName>Muster GmbH</RegistrationName></PartyLegalEntity></Party></AccountingSupplierParty><LegalMonetaryTotal><TaxInclusiveAmount>119.0</TaxInclusiveAmount></LegalMonetaryTotal></Invoice>";
+
+    [TestMethod]
+    public void TheNewestFormatOfOneInvoiceIsTaken()
+    {
+        var old = Zugferd1();
+        var v20 = Cii("urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic");
+        var now = Cii("urn:cen.eu:en16931:2017");
+        foreach (var files in new[]
+        {
+            new[] { ("ZUGFeRD-invoice.xml", old, true), ("factur-x.xml", now, true) },
+            new[] { ("factur-x.xml", now, false), ("ZUGFeRD-invoice.xml", old, true) },
+            // The format counts, not the name.
+            new[] { ("factur-x.xml", old, true), ("zugferd.xml", now, true) },
+            new[] { ("a.xml", old, true), ("b.xml", v20, true), ("c.xml", now, true), ("d.xml", old, true) },
+        })
+        {
+            var found = EmbeddedInvoice.Extract(WithFiles(files));
+            Assert.AreEqual(now, Encoding.UTF8.GetString(found.Xml));
+            StringAssert.Contains(found.Note, "Used: " + found.FileName + " (CII). Not used: ");
+            StringAssert.Contains(found.Note, "(ZUGFeRD 1.0)");
+        }
+        Assert.AreEqual(v20, Encoding.UTF8.GetString(EmbeddedInvoice.Extract(WithFiles(("a.xml", old, true), ("b.xml", v20, true))).Xml));
+        Assert.IsNull(EmbeddedInvoice.Extract(WithFiles(("factur-x.xml", now, true), ("factur-x.xml", now, false))).Note);
+    }
+
+    [TestMethod]
+    public void NameAndRelationshipBreakATie()
+    {
+        var cii = Cii("urn:cen.eu:en16931:2017");
+        string Name(params (string, string, bool)[] files) => EmbeddedInvoice.Extract(WithFiles(files)).FileName;
+        Assert.AreEqual("factur-x.xml", Name(("xrechnung.xml", UblVersion, true), ("factur-x.xml", cii, true)));
+        Assert.AreEqual("xrechnung.xml", Name(("zugferd.xml", cii, true), ("xrechnung.xml", UblVersion, true)));
+
+        var two = new[] { ("a.xml", cii, true), ("b.xml", UblVersion, true) };
+        Assert.AreEqual("b.xml", EmbeddedInvoice.Extract(WithFiles(two, i => i == 0 ? "/AFRelationship/Data" : "/AFRelationship/Alternative")).FileName);
+        Assert.AreEqual("a.xml", EmbeddedInvoice.Extract(WithFiles(two, i => i == 0 ? "/AFRelationship/Source" : "/AFRelationship/Unspecified")).FileName);
+        // Nothing puts one before the other.
+        Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(WithFiles(two)));
+    }
+
+    [TestMethod]
+    public void OneDifferentValueMakesItAnotherInvoice()
+    {
+        var now = Cii("urn:cen.eu:en16931:2017");
+        foreach (var other in new[]
+        {
+            Zugferd1(number: "R-2"), Zugferd1(date: "20250130"), Zugferd1(seller: "Muster AG"), Zugferd1(currency: "CHF"), Zugferd1(total: "119.01"),
+            // Not readable.
+            Zugferd1(number: " "), Zugferd1(date: "31.01.2025"), Zugferd1(total: "119,00"), Zugferd1(seller: "<b>Muster GmbH</b>"),
+            Zugferd1().Replace("format='102'", "format='610'"), Zugferd1().Replace("GrandTotalAmount", "Total"), Zugferd1().Replace("</rsm:CrossIndustryDocument>", ""),
+            Cii("urn:zugferd.de:2p0:minimum", more: "<ram:GrandTotalAmount>119</ram:GrandTotalAmount>"),
+        })
+        {
+            var e = Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(WithFiles(("ZUGFeRD-invoice.xml", other, true), ("factur-x.xml", now, true))), other);
+            Assert.AreEqual("The PDF holds more than one invoice: ZUGFeRD-invoice.xml, factur-x.xml.", e.Message);
+        }
+        // One of three is enough.
+        Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(WithFiles(("a.xml", now, true), ("b.xml", Zugferd1(), true), ("c.xml", Zugferd1(total: "1"), true))));
     }
 
     [TestMethod]

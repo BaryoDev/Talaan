@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Generates invoices for comparing resibo with the official checkers.
 
-  generate.py --out DIR --count N [--seed S] [--first I] [--corpus LIST [--corpus-only]] [--kind valid|mixed|xsd]
+  generate.py --out DIR --count N [--seed S] [--first I] [--corpus LIST [--corpus-only]] [--kind valid|mixed|xsd|header]
 
 Every file depends only on the seed and its number, so a run can be repeated and split into
 parts (--first). About a third is meant to be valid. The rest gets one to three mistakes: wrong
 sums, rounding edges, wrong codes, missing or doubled elements, odd number and date spellings,
-broken VAT categories. --corpus also mutates existing invoices (a file with one path per line).
+broken VAT categories. The kind "header" leaves the amounts alone and changes what decides how a
+file is read and which rules it gets: root, namespaces, profile id, comments, encodings. --corpus also mutates existing invoices (a file with one path per line).
 Writes DIR/<number>.xml and DIR/list.txt. Standard library only.
 """
 import argparse, base64, os, random, re
@@ -495,8 +496,150 @@ def damage_tree(r, root, xsd=False):
     return 'none'
 
 
+# Changes around the header -------------------------------------------------------------------
+
+PROFILES = [EN, XR, XR_EXT, XR_CVD]
+OTHER_PROFILES = [EN + '#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0', 'urn:factur-x.eu:1p0:minimum', 'urn:factur-x.eu:1p0:basicwl',
+                  EN + '#compliant#urn:factur-x.eu:1p0:basic', EN + '#conformant#urn:factur-x.eu:1p0:extended', XR + '.1', XR[:-1],
+                  EN + '#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3', EN.upper(), EN + ':', EN[:-1], 'x', 'urn:cen.eu:en16931:2017#', '']
+SEPARATORS = ['<!-- c -->', '<!---->', '<!-- c --><!-- d -->', '<?p x?>', '<?p?>', '<![CDATA[]]>', ' ', '\n', '\t', '&#x20;', '&#13;', '&#xA0;', '&#x200B;',
+              '<!-- c --> ', ' <?p x?>', '<x/>', '&amp;']
+WRONG_ROOTS = ['Invoice', 'CreditNote', 'CrossIndustryInvoice', 'invoice', 'DebitNote', 'Order', 'CrossIndustryDocument', 'Faktura']
+NAMESPACES = [UBL[''] % 'Invoice', UBL[''] % 'CreditNote', UBL[''] % 'Order', UBL['cac'], UBL['cbc'], *CII.values(), 'urn:x',
+              'urn:oasis:names:specification:ubl:schema:xsd:Invoice-3', 'urn:ferd:CrossIndustryDocument:invoice:1p0',
+              'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:120', 'http://www.w3.org/2001/XMLSchema-instance']
+MISC = ['<!-- c -->', '<?p x?>', '<?xml-stylesheet type="text/xsl" href="a.xsl"?>', '\n\n', '<!-- <Invoice> -->', '<!-- \u00e4\u20ac -->', '<?xmlx?>']
+# What the declaration says, how the bytes are written, and what stands in front of them.
+ENCODINGS = [('UTF-8', 'utf-8', b''), ('utf-8', 'utf-8', b'\xef\xbb\xbf'), ('Utf-8', 'utf-8', b''), (None, 'utf-8', b''), (None, 'utf-8', b'\xef\xbb\xbf'),
+             ('UTF-16', 'utf-16-le', b'\xff\xfe'), ('UTF-16', 'utf-16-be', b'\xfe\xff'), ('utf-16', 'utf-16-le', b''), ('UTF-16LE', 'utf-16-le', b''),
+             ('UTF-16BE', 'utf-16-be', b''), ('UTF-16BE', 'utf-16-be', b'\xfe\xff'), (None, 'utf-16-le', b'\xff\xfe'), (None, 'utf-16-be', b''),
+             ('UTF-8', 'utf-16-le', b'\xff\xfe'), ('UTF-16', 'utf-8', b''), ('UTF-16', 'utf-8', b'\xef\xbb\xbf'),
+             ('ISO-8859-1', 'latin-1', b''), ('iso-8859-1', 'latin-1', b''), ('latin1', 'latin-1', b''), ('ISO-8859-15', 'iso8859-15', b''),
+             ('ISO-8859-2', 'iso8859-2', b''), ('windows-1252', 'cp1252', b''), ('Windows-1252', 'cp1252', b''), ('cp1252', 'cp1252', b''), ('windows-1250', 'cp1250', b''),
+             ('IBM850', 'cp850', b''), ('US-ASCII', 'ascii', b''), ('US-ASCII', 'utf-8', b''), ('ISO-8859-1', 'utf-8', b''), ('ISO-8859-1', 'utf-8', b'\xef\xbb\xbf'),
+             ('UTF-8', 'latin-1', b''), ('UTF-8', 'cp1252', b''), (None, 'latin-1', b''), ('UTF-32', 'utf-32-be', b''), ('UTF-32', 'utf-32-le', b'\xff\xfe\0\0'),
+             ('UTF8', 'utf-8', b''), ('utf_8', 'utf-8', b''), ('', 'utf-8', b''), ('x y', 'utf-8', b''), ('nonsense', 'utf-8', b''), ('ISO-8859-16', 'utf-8', b'')]
+
+
+def id_text(r):
+    """The text of a profile id: usually a known one, often in pieces."""
+    value = r.choice(PROFILES if r.random() < .8 else OTHER_PROFILES)
+    if r.random() < .3:
+        return [value]
+    cuts = [len(EN), len(XR), 0, len(value), r.randrange(len(value) + 1), r.randrange(len(value) + 1)]
+    out, last = [], 0
+    for cut in sorted(r.sample(cuts, r.choice([1, 1, 1, 2, 3]))):
+        if last <= cut <= len(value):
+            out += [value[last:cut], Raw(r.choice(SEPARATORS))]
+            last = cut
+    if r.random() < .15:
+        return out + [Raw('<![CDATA[%s]]>' % value[last:])]
+    if r.random() < .1:
+        return out + [value[last:], Raw(r.choice(SEPARATORS)), r.choice(PROFILES)]
+    return out + [value[last:]]
+
+
+def change_header(r, root):
+    """One change of the profile id, the root, the namespaces or the attributes near them."""
+    cii = 'xmlns:ram' in root.attrs
+    ids = [(n, p) for n, p in root.walk() if n.name == ('ram:ID' if cii else 'cbc:CustomizationID') and p is not None
+           and (not cii or p.name == 'ram:GuidelineSpecifiedDocumentContextParameter')]
+    kind = r.randrange(16)
+    if kind < 7 and ids:
+        ids[0][0].children = id_text(r)
+        return 'id'
+    if kind < 9 and ids:
+        n, p = ids[0]
+        if kind == 7:
+            other = Node(n.name, *id_text(r))
+            if cii and r.random() < .5:
+                other, n, p = Node(p.name, other), p, next(x for x, _ in root.walk() if p in x.children)
+            p.children.insert(p.children.index(n) + r.choice([0, 1]), other)
+            return 'second id'
+        p.children.remove(n)
+        if r.random() < .7:
+            target = r.choice([p, root, r.choice([x for x, _ in root.walk() if x.elements()])])
+            target.children.insert(r.randrange(len(target.children) + 1), n)
+            return 'id elsewhere'
+        return 'no id'
+    if kind == 9 and ids:
+        key, value = r.choice([('schemeID', 'x'), ('schemeURI', 'http://a'), ('foo', '1'), ('xml:lang', 'de'), ('xml:space', 'preserve'), ('xml:space', 'x'), ('xml:id', 'a'),
+                               ('xsi:nil', 'true'), ('xsi:nil', 'false'), ('xsi:type', 'xs:string'), ('schemeVersionID', ''), ('xsi:foo', '1')])
+        ids[0][0].attrs[key] = value
+        if key.startswith('xsi'):
+            root.attrs.update({'xmlns:xsi': 'http://www.w3.org/2001/XMLSchema-instance', 'xmlns:xs': 'http://www.w3.org/2001/XMLSchema'})
+        return 'attribute on id'
+    if kind == 10:
+        name = r.choice(WRONG_ROOTS)
+        root.name = root.name.split(':')[0] + ':' + name if ':' in root.name else name
+        return 'root name'
+    if kind == 11:
+        key = r.choice([k for k in root.attrs if k.startswith('xmlns')] or ['xmlns'])
+        root.attrs[key] = r.choice([root.attrs.get(key, '') + r.choice([' ', '/', '']), r.choice(NAMESPACES), ''])
+        return 'namespace of ' + key
+    if kind == 12:
+        # The same document with other prefixes: must make no difference.
+        old = r.choice([k for k in root.attrs if k.startswith('xmlns')] or ['xmlns'])
+        prefix, new = old[6:], r.choice(['a', 'cbc2', 'ns0', '\u00e4', '_', 'xmlx', 'a.b-c'])
+        for n, _ in list(root.walk()):
+            if (n.name.split(':')[0] if ':' in n.name else '') == prefix:
+                n.name = new + ':' + n.name.split(':')[-1]
+        if 'xmlns:' + new not in root.attrs and old in root.attrs:
+            root.attrs['xmlns:' + new] = root.attrs.pop(old)
+        return 'other prefix'
+    if kind == 13:
+        n = r.choice([x for x, _ in root.walk()][:12])
+        n.attrs[r.choice(['xmlns', 'xmlns:cbc', 'xmlns:ram', 'xmlns:q', 'xmlns:rsm', 'xmlns:xml'])] = r.choice(
+            NAMESPACES + ['', 'http://www.w3.org/XML/1998/namespace'] + [v for k, v in root.attrs.items() if k.startswith('xmlns')] * 4)
+        return 'namespace on ' + n.name
+    if kind == 14:
+        key, value = r.choice([('xsi:schemaLocation', 'urn:x a.xsd'), ('xsi:schemaLocation', 'a'), ('xsi:noNamespaceSchemaLocation', 'a.xsd'), ('xsi:type', 'x'), ('xsi:nil', 'true'),
+                               ('xml:lang', 'de'), ('xml:lang', ''), ('version', '1'), ('xml:base', 'http://a'), ('id', 'x'), ('q:a', '1')])
+        root.attrs[key] = value
+        root.attrs['xmlns:xsi'] = 'http://www.w3.org/2001/XMLSchema-instance'
+        if r.random() < .7:
+            root.attrs['xmlns:q'] = 'urn:q'
+        return 'attribute on root'
+    root.children.insert(r.randrange(min(6, len(root.children)) + 1), Raw(r.choice(MISC + ['text', '\u00a0', '<![CDATA[]]>', '<![CDATA[ ]]>', '&#32;', '&#133;'])))
+    return 'in root'
+
+
+def make_header(r, corpus):
+    if corpus and r.random() < .3:
+        root = parse(r.choice(corpus))
+    else:
+        inv = Invoice(r)
+        root = to_cii(inv) if inv.syntax == 'cii' else to_ubl(inv)
+    for _ in range(r.choice([0, 1, 1, 1, 1, 2, 2, 3])):
+        change_header(r, root)
+    out = []
+    root.write(out)
+    text = ''.join(out)
+    if r.random() < .15:
+        text = r.choice(MISC) + text
+    if r.random() < .15:
+        text += r.choice(MISC + ['x', '&#32;', '<a/>', '\0'])
+    name, codec, mark = r.choice(ENCODINGS) if r.random() < .5 else ENCODINGS[0]
+    version = r.choice(['1.0'] * 12 + ['1.1', '1.1', '1.2', '2.0', '1', ''])
+    if name is not None or r.random() < .5:
+        parts = ['version="%s"' % version] + ([] if name is None else ['encoding="%s"' % name])
+        if r.random() < .1:
+            parts.append('standalone="%s"' % r.choice(['yes', 'no', 'YES', '']))
+        if r.random() < .03:
+            parts.reverse()
+        declaration = '<?xml %s?>' % r.choice([' ', ' ', '  ', '\n']).join(parts)
+        if r.random() < .2:
+            declaration = declaration.replace('"', "'")
+        text = (r.choice([' ', '\n', '<!-- c -->']) if r.random() < .03 else '') + declaration + r.choice(['', '\n', '\r\n']) + text
+    if r.random() < .1:
+        text = re.sub('\r?\n', r.choice(['\r\n', '\r', '\u0085', '\u2028']), text)
+    return mark + text.encode(codec, r.choice(['xmlcharrefreplace', 'xmlcharrefreplace', 'replace']))
+
+
 def make(seed, number, kind, corpus, share=.4):
     r = random.Random('%s/%s' % (seed, number))
+    if kind == 'header':
+        return make_header(r, corpus)
     if corpus and r.random() < share:
         root = parse(r.choice(corpus))
         mistakes = r.choice([1, 1, 1, 2, 3])
@@ -514,7 +657,7 @@ def make(seed, number, kind, corpus, share=.4):
     out = ['<?xml version="1.0" encoding="UTF-8"?>\n']
     root.write(out)
     out.append('\n<!-- %s -->' % ascii('; '.join(done)).replace('-', '_'))
-    return ''.join(out)
+    return ''.join(out).encode('utf-8')
 
 
 def main():
@@ -523,7 +666,7 @@ def main():
     a.add_argument('--count', type=int, required=True)
     a.add_argument('--first', type=int, default=0)
     a.add_argument('--seed', default='1')
-    a.add_argument('--kind', choices=['valid', 'mixed', 'xsd'], default='mixed')
+    a.add_argument('--kind', choices=['valid', 'mixed', 'xsd', 'header'], default='mixed')
     a.add_argument('--corpus')
     a.add_argument('--corpus-only', action='store_true', help='only change invoices of the corpus')
     a = a.parse_args()
@@ -532,7 +675,7 @@ def main():
     with open(os.path.join(a.out, 'list.txt'), 'w') as names:
         for i in range(a.first, a.first + a.count):
             path = os.path.abspath(os.path.join(a.out, '%07d.xml' % i))
-            with open(path, 'w', encoding='utf-8') as f:
+            with open(path, 'wb') as f:
                 f.write(make(a.seed, i, a.kind, corpus, 1 if a.corpus_only else .4))
             names.write(path + '\n')
 

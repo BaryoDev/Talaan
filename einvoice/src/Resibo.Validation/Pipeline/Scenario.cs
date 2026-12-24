@@ -40,6 +40,12 @@ internal sealed class Scenario
 
     public Func<InvoiceDocument, bool> Matches { get; }
 
+    /// <summary>
+    /// The KoSIT validator uses no scenario when two of its file match. That happens when a comment
+    /// splits the profile id into pieces of which one is the id of another profile.
+    /// </summary>
+    public bool MustMatchAlone { get; init; }
+
     /// <summary>The format check, or null when the scenario has none.</summary>
     public Lazy<SchemaStep>? Schema { get; init; }
 

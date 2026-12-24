@@ -19,6 +19,7 @@ internal static class ExtractCommand
             // CreateNew, so a file that appeared in the meantime is not lost either.
             using (var stream = new FileStream(target, force ? FileMode.Create : FileMode.CreateNew)) stream.Write(invoice.Xml);
             Console.WriteLine($"{invoice.FileName} written to {target}");
+            if (invoice.Note is not null) Console.WriteLine(invoice.Note);
             return 0;
         }
 
@@ -32,11 +33,12 @@ internal static class ExtractCommand
             try
             {
                 var name = Path.GetFileName(file) + ".xml";
-                var xml = EmbeddedInvoice.Extract(File.ReadAllBytes(file)).Xml;
+                var invoice = EmbeddedInvoice.Extract(File.ReadAllBytes(file));
                 if (written.TryGetValue(name, out var other))
                     throw new InvalidDataException($"not extracted, because {name} already holds the invoice of {other}.");
-                File.WriteAllBytes(Path.Combine(folder, name), xml);
+                File.WriteAllBytes(Path.Combine(folder, name), invoice.Xml);
                 written.Add(name, file);
+                if (invoice.Note is not null) Console.WriteLine($"{file}: {invoice.Note}");
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
             {

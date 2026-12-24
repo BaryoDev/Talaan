@@ -6,7 +6,9 @@
 Prints how many files have the same verdict, the same set of rule ids, the same findings (rule,
 severity, place) and the same message texts, then groups the differences by cause.
 Ids of format errors (cvc-*) are left out of the rule comparison: the two XML parsers split one
-mistake into different numbers of errors. Exit code 0 only when verdicts and rule ids all agree.
+mistake into different numbers of errors. Files for which the official checker finds no scenario have
+no findings to compare; they are counted apart. Exit code 0 only when verdicts, scenarios and rule ids
+all agree.
 """
 import argparse, collections, json, os, re, shutil
 
@@ -49,7 +51,7 @@ def main():
     official, ours = read(a.official), read(a.ours)
     same = collections.Counter()
     groups = collections.defaultdict(list)
-    total = 0
+    total = compared = missing = 0
     fired = collections.Counter()
     if a.rules_only:
         for r in list(official.values()) + list(ours.values()):
@@ -59,6 +61,7 @@ def main():
         y = ours.get(name)
         if y is None:
             groups['missing from second file'].append(name)
+            missing += 1
             continue
         if a.skip_unmatched and x['scenario'] is None and y['scenario'] is None:
             continue
@@ -67,12 +70,17 @@ def main():
             same['verdict'] += 1
         else:
             groups['verdict %s instead of %s' % (y['valid'], x['valid'])].append(name)
-        if x['scenario'] != y['scenario']:
+        if x['scenario'] == y['scenario']:
+            same['scenario'] += 1
+        else:
             groups['scenario %s instead of %s' % (y['scenario'], x['scenario'])].append(name)
         if x['schemaValid'] != y['schemaValid'] and x['scenario'] is not None:
             groups['format check %s instead of %s' % (y['schemaValid'], x['schemaValid'])].append(name)
         # Without a scenario the official checker stops; resibo goes on for information only.
-        fx, fy = (rules(x), rules(y)) if x['scenario'] is not None else ([], [])
+        if x['scenario'] is None:
+            continue
+        compared += 1
+        fx, fy = rules(x), rules(y)
         ix, iy = {f['id'] for f in fx}, {f['id'] for f in fy}
         fired.update(ix)
         same['rule ids'] += ix == iy
@@ -101,7 +109,8 @@ def main():
             with open(a.totals) as f:
                 t = json.load(f)
         t['files'] += total
-        for k in ('verdict', 'rule ids', 'findings', 'messages'):
+        t['findings compared'] = t.get('findings compared', 0) + compared
+        for k in ('verdict', 'scenario', 'rule ids', 'findings', 'messages'):
             t['same ' + k] = t.get('same ' + k, 0) + same[k]
         t['valid for the official checker'] = t.get('valid for the official checker', 0) + sum(r['valid'] for r in official.values())
         for k, v in fired.items():
@@ -109,14 +118,17 @@ def main():
         with open(a.totals, 'w') as f:
             json.dump(t, f)
     print('%d files' % total)
-    for k in ('verdict', 'rule ids', 'findings', 'messages'):
-        print('  same %-9s %d of %d%s' % (k, same[k], total, '' if same[k] == total else '  (%d differ)' % (total - same[k])))
+    if compared != total:
+        print('  %d without a scenario in the official result: no findings to compare' % (total - compared))
+    for k in ('verdict', 'scenario', 'rule ids', 'findings', 'messages'):
+        n = total if k in ('verdict', 'scenario') else compared
+        print('  same %-9s %d of %d%s' % (k, same[k], n, '' if same[k] == n else '  (%d differ)' % (n - same[k])))
     print('  %d different rules fired in the official results' % len(fired))
     for title, names in sorted(groups.items(), key=lambda g: -len(g[1]))[:a.groups]:
         print('%6d  %s' % (len(names), title))
         for n in names[:a.show]:
             print('          ' + n)
-    raise SystemExit(0 if same['verdict'] == same['rule ids'] == total else 1)
+    raise SystemExit(0 if same['verdict'] == same['scenario'] == total and same['rule ids'] == compared and not missing else 1)
 
 
 if __name__ == '__main__':

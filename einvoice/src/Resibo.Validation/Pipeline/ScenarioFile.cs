@@ -40,6 +40,7 @@ internal static class ScenarioFile
                     levels[id] = ScenarioRunner.SeverityOf((string?)level.Attribute("level"), null);
             return new Scenario(name, d => match.Matches(d.Tree))
             {
+                MustMatchAlone = true,
                 Schema = format.Item1,
                 SchemaInfo = format.Item2,
                 Schematrons = s.Elements(Ns + "validateWithSchematron").Select(e => schematron(Location(e))).ToList(),

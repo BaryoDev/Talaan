@@ -107,6 +107,12 @@ to `<dir>/<pdf file name>.xml`.
 - Asian multi-byte encodings (such as Shift_JIS, Big5, GB18030) and some Arabic, Thai and rare IBM code pages
   are not read; the official checker reads them. All ISO 8859 parts Java has except Thai, all Windows code pages from
   1250 to 1258, the common DOS and Mac pages, KOI8, UTF-16 and UTF-32 are treated as by the official checker.
+- The KoSIT validator uses no scenario when two of its scenarios match, and rejects. This library does the same
+  for the German rule set. It happens when a comment splits the profile id right after `urn:cen.eu:en16931:2017`.
+- A CII invoice with the plain EN 16931 id and a comment inside that id has no KoSIT scenario. `auto` rejects it
+  too. With `by-profile` the ZUGFeRD / Factur-X rules check it, because their profile is the id as a whole.
+- XML 1.1 files whose encoding has a name that only Java knows (such as cp1252) are rejected by both. The KoSIT
+  validator does not always give the same reason: in some runs it names a scenario, in others none.
 - A schema of your own may not use minInclusive or maxInclusive values with more than 28 digits:
   System.Xml refuses to load it. None of the official schemas does.
 

@@ -12,6 +12,26 @@ internal static class EncodingTables
     /// <summary>The characters for the bytes 128 to 255, or null. The bytes below are plain ASCII.</summary>
     public static string? Find(string name) => ByName.TryGetValue(name, out var table) ? table : null;
 
+    /// <summary>
+    /// Whether that parser also takes the name in a document that says it is XML 1.1. There it knows
+    /// the registered names only, not those of Java. For example windows-1252, but not cp1252.
+    /// </summary>
+    public static bool IsKnownInXml11(string name) => InXml11.Contains(name);
+
+    private static readonly HashSet<string> InXml11 = new((
+        "ANSI_X3.4-1968 ANSI_X3.4-1986 ASCII ASMO-708 ECMA-114 ECMA-118 ELOT_928 IBM-819 IBM00858 IBM367 IBM437 IBM775 " +
+        "IBM819 IBM850 IBM852 IBM855 IBM857 IBM860 IBM861 IBM862 IBM863 IBM865 IBM866 IBM869 ISO-8859-1 ISO-8859-13 " +
+        "ISO-8859-15 ISO-8859-2 ISO-8859-3 ISO-8859-4 ISO-8859-5 ISO-8859-6 ISO-8859-7 ISO-8859-8 ISO-8859-9 ISO646-US " +
+        "ISO_8859-1 ISO_8859-15 ISO_8859-2 ISO_8859-3 ISO_8859-4 ISO_8859-5 ISO_8859-6 ISO_8859-7 ISO_8859-8 ISO_8859-9 " +
+        "KOI8-R Latin-9 US-ASCII arabic ccsid00858 cp-gr cp-is cp00858 cp367 cp437 cp775 cp819 cp850 cp852 cp855 cp857 " +
+        "cp860 cp861 cp862 cp863 cp865 cp866 cp869 csASCII csIBM857 csIBM860 csIBM861 csIBM863 csIBM865 csIBM866 " +
+        "csIBM869 csISOLatin1 csISOLatin2 csISOLatin3 csISOLatin4 csISOLatin5 csISOLatinArabic csISOLatinCyrillic " +
+        "csISOLatinGreek csISOLatinHebrew csPCp852 cskoi8r cspc850multilingual cspc862latinhebrew cspc8codepage437 " +
+        "cyrillic greek greek8 hebrew ibm-437 ibm-775 ibm-850 ibm-852 ibm-855 ibm-857 ibm-858 ibm-860 ibm-861 ibm-862 " +
+        "ibm-863 ibm-865 ibm-866 ibm-869 iso-ir-100 iso-ir-101 iso-ir-109 iso-ir-110 iso-ir-126 iso-ir-127 iso-ir-138 " +
+        "iso-ir-144 iso-ir-148 iso-ir-6 l1 l2 l3 l4 l5 latin1 latin2 latin3 latin4 latin5 us windows-1250 windows-1251 " +
+        "windows-1252 windows-1253 windows-1254 windows-1255 windows-1256 windows-1257 windows-1258").Split(' '), StringComparer.OrdinalIgnoreCase);
+
     private static Dictionary<string, string> Build()
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

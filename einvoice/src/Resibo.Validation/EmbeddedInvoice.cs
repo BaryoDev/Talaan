@@ -8,8 +8,10 @@ namespace Resibo.Validation;
 /// <para>
 /// Which file is the invoice: if embedded files have a standard name (factur-x.xml,
 /// zugferd-invoice.xml, xrechnung.xml, zugferd.xml), only they count, else all .xml files whose
-/// root element is an invoice. If several are left and they are not identical, there is no way to
-/// tell which one is meant, and that is an error. The loader of the package Resibo.Pdf uses the
+/// root element is an invoice. If several are left that are not identical, they may be the same
+/// invoice in two formats: number, issue date, name of the seller, currency and total with VAT are
+/// equal. Then the newest format is taken and <see cref="Note"/> says so. Otherwise there is no way
+/// to tell which one is meant, and that is an error. The loader of the package Resibo.Pdf uses the
 /// same rule, so the invoice that was checked is the one that is read.
 /// </para>
 /// </summary>
@@ -28,13 +30,29 @@ public sealed class EmbeddedInvoice
 
     private static readonly string[] InvoiceRoots = { "CrossIndustryInvoice", "CrossIndustryDocument", "Invoice", "CreditNote" };
 
-    private EmbeddedInvoice(string name, byte[] xml) { FileName = name; Xml = xml; }
+    // Decides between two files of the same format and rank. Alternative means: the same content as the PDF.
+    private static readonly string[] Relationships = { "Alternative", "Source", "Data" };
+
+    private readonly string _relationship;
+
+    private EmbeddedInvoice(string name, string relationship, byte[] xml)
+    {
+        FileName = name;
+        _relationship = relationship;
+        Xml = xml;
+    }
 
     /// <summary>Name of the embedded file, for example factur-x.xml.</summary>
     public string FileName { get; }
 
     /// <summary>The XML, byte for byte as it was embedded.</summary>
     public byte[] Xml { get; }
+
+    /// <summary>
+    /// Null, or a sentence for people if the PDF holds the same invoice in other formats too: which
+    /// file was taken and which were not. Nobody has checked the others.
+    /// </summary>
+    public string? Note { get; private set; }
 
     /// <summary>True when the bytes start like a PDF.</summary>
     public static bool IsPdf(byte[] data)
@@ -83,26 +101,54 @@ public sealed class EmbeddedInvoice
         {
             var files = new PdfFile(pdf, maxXmlBytes).EmbeddedFiles().Take(MaxFiles).ToList();
             var found = files.Where(f => InvoiceNames.Contains(BareName(f.Name), StringComparer.OrdinalIgnoreCase))
-                .Select(f => new EmbeddedInvoice(f.Name, f.Content())).ToList();
+                .Select(f => new EmbeddedInvoice(f.Name, f.Relationship, f.Content())).ToList();
             if (found.Count == 0)
                 found = files.Where(f => BareName(f.Name).EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
-                    .Select(f => new EmbeddedInvoice(f.Name, f.Content())).Where(f => IsInvoice(f.Xml)).ToList();
+                    .Select(f => new EmbeddedInvoice(f.Name, f.Relationship, f.Content())).Where(f => IsInvoice(f.Xml)).ToList();
             if (found.Count == 0)
                 found = files.Where(f => OrderNames.Contains(BareName(f.Name), StringComparer.OrdinalIgnoreCase))
-                    .Take(1).Select(f => new EmbeddedInvoice(f.Name, f.Content())).ToList();
+                    .Take(1).Select(f => new EmbeddedInvoice(f.Name, f.Relationship, f.Content())).ToList();
 
             if (found.Count == 0)
                 throw new InvalidDataException(files.Count == 0
                     ? "The PDF has no embedded files, so it is not an e-invoice."
                     : "The PDF has embedded files, but none of them is an invoice in XML.");
-            if (found.Any(f => !f.Xml.SequenceEqual(found[0].Xml)))
-                throw new InvalidDataException($"The PDF holds more than one invoice: {string.Join(", ", found.Select(f => BareName(f.FileName)))}.");
-            return found[0];
+            if (found.All(f => f.Xml.SequenceEqual(found[0].Xml))) return found[0];
+            return NewestOfOneInvoice(found)
+                ?? throw new InvalidDataException($"The PDF holds more than one invoice: {string.Join(", ", found.Select(f => BareName(f.FileName)))}.");
         }
         catch (PdfFormatException e)
         {
             throw new InvalidDataException(e.Message, e);
         }
+    }
+
+    // Null when they are different invoices, when that cannot be told, or when nothing puts one first.
+    private static EmbeddedInvoice? NewestOfOneInvoice(List<EmbeddedInvoice> found)
+    {
+        var files = new List<(EmbeddedInvoice File, InvoiceIdentity Identity)>();
+        foreach (var file in found)
+        {
+            if (files.Any(f => f.File.Xml.SequenceEqual(file.Xml) && Rank(f.File) == Rank(file))) continue;
+            if (InvoiceIdentity.Read(file.Xml) is not { } identity) return null;
+            if (files.Count > 0 && identity.Key != files[0].Identity.Key) return null;
+            files.Add((file, identity));
+        }
+        var sorted = files.OrderByDescending(f => f.Identity.Age).ThenBy(f => Rank(f.File).Name).ThenBy(f => Rank(f.File).Relationship).ToList();
+        var (first, second) = (sorted[0], sorted[1]);
+        if (first.Identity.Age == second.Identity.Age && Rank(first.File) == Rank(second.File)) return null;
+
+        first.File.Note = $"The PDF holds this invoice in more than one format. Used: {Describe(first)}. Not used: {string.Join(", ", sorted.Skip(1).Select(Describe))}.";
+        return first.File;
+
+        static string Describe((EmbeddedInvoice File, InvoiceIdentity Identity) f) => $"{BareName(f.File.FileName)} ({f.Identity.Format})";
+    }
+
+    private static (int Name, int Relationship) Rank(EmbeddedInvoice file)
+    {
+        var name = Array.FindIndex(InvoiceNames, n => n.Equals(BareName(file.FileName), StringComparison.OrdinalIgnoreCase));
+        var relationship = Array.IndexOf(Relationships, file._relationship);
+        return (name < 0 ? InvoiceNames.Length : name, relationship < 0 ? Relationships.Length : relationship);
     }
 
     private static string BareName(string name) => name.Substring(name.LastIndexOfAny(new[] { '/', '\\' }) + 1);

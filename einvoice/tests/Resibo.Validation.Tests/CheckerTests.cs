@@ -225,4 +225,139 @@ public class CheckerTests
             Directory.Delete(folder, true);
         }
     }
+
+    private const string En = "urn:cen.eu:en16931:2017";
+    private const string XrId = En + "#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
+
+    // The scenario conditions look at single pieces of text, so a comment inside the profile id can
+    // make two of them match. The KoSIT validator then uses none and rejects the document.
+    // Compared with it for every place in every German profile id.
+    [TestMethod]
+    [DataRow("Invoice", XrId, 23, "<!-- c -->", false)]
+    [DataRow("Invoice", XrId, 23, "<?p x?>", false)]
+    [DataRow("Invoice", XrId, 22, "<!-- c -->", true)]
+    [DataRow("Invoice", XrId, 24, "<!-- c -->", true)]
+    [DataRow("Invoice", XrId, 23, "<![CDATA[]]>", true)]
+    [DataRow("Invoice", XrId, 0, "", true)]
+    [DataRow("CreditNote", En + XrId, 23, "<!-- c -->", false)]
+    [DataRow("CreditNote", XrId, 23, "<!-- c -->", true)]
+    [DataRow("CreditNote", XrId, 22, "<!-- c -->", false)]
+    [DataRow("CrossIndustryInvoice", En + XrId, 23, "<?p x?>", false)]
+    [DataRow("CrossIndustryInvoice", XrId, 22, "<!-- c -->", false)]
+    [DataRow("CrossIndustryInvoice", XrId, 0, "", true)]
+    public void AProfileIdInPieces(string root, string id, int at, string inserted, bool known)
+    {
+        id = id.Insert(at, inserted);
+        var xml = root == "CrossIndustryInvoice"
+            ? $"""<CrossIndustryInvoice xmlns="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"><ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>{id}</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></ExchangedDocumentContext></CrossIndustryInvoice>"""
+            : $"""<{root} xmlns="urn:oasis:names:specification:ubl:schema:xsd:{root}-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"><cbc:CustomizationID>{id}</cbc:CustomizationID></{root}>""";
+        var result = Checker.Check(xml);
+        Assert.IsFalse(result.IsValid);
+        Assert.AreEqual(known, result.Scenario is not null, result.Error);
+    }
+
+    [TestMethod]
+    [DataRow("<!-- c -->")]
+    [DataRow("<?p x?>")]
+    public void AValidInvoiceWithTwoProfilesInOneIdIsRejected(string inserted)
+    {
+        var result = Checker.Check(Ubl.Replace(XrId, XrId.Insert(En.Length, inserted)));
+        Assert.IsFalse(result.IsValid);
+        Assert.IsNull(result.Scenario);
+        StringAssert.Contains(result.Error, "more than one scenario");
+        Assert.IsTrue(Checker.Check(Ubl.Replace(XrId, XrId.Insert(En.Length - 1, inserted))).IsValid);
+    }
+
+    private const string Xsi = " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" ";
+
+    private static string WithExtension(string content) => Ubl.Insert(Ubl.IndexOf("<cbc:CustomizationID", StringComparison.Ordinal),
+        "<ext:UBLExtensions xmlns:ext=\"urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2\"><ext:UBLExtension><ext:ExtensionContent>"
+        + content + "</ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions>");
+
+    // System.Xml lets these attributes pass, the parser of the official checkers does not. In an
+    // extension with elements of its own only the value of xsi:nil counts.
+    [TestMethod]
+    [DataRow("xsi:foo=\"1\"", false, true)]
+    [DataRow("xsi:nil=\"x\"", false, false)]
+    [DataRow("xsi:nil=\" false \"", false, true)]
+    [DataRow("xsi:schemaLocation=\"a b\"", true, true)]
+    [DataRow("xml:space=\"x\"", false, true)]
+    [DataRow("xml:space=\"preserve\"", false, true)]
+    public void AttributesWithASpecialMeaning(string attribute, bool onInvoiceLine, bool inExtension)
+    {
+        var line = Checker.Check(Ubl.Replace("<cac:InvoiceLine>", "<cac:InvoiceLine" + Xsi + attribute + ">"));
+        Assert.IsNotNull(line.Scenario, line.Error);
+        Assert.AreEqual(onInvoiceLine, line.SchemaValid);
+        var extension = Checker.Check(WithExtension("<x xmlns=\"urn:x\"" + Xsi + attribute + "/>"));
+        Assert.IsNotNull(extension.Scenario, extension.Error);
+        Assert.AreEqual(inExtension, extension.SchemaValid);
+    }
+
+    [TestMethod]
+    public void AnUnknownSpaceValueBeforeABrokenByteIsAnError()
+    {
+        var bytes = Encoding.UTF8.GetBytes(Ubl.Replace("<cac:InvoiceLine>", "<cac:InvoiceLine xml:space=\"x\">")).ToList();
+        bytes.InsertRange(bytes.Count - 12, new byte[] { 0xC3, 0x28 });
+        Assert.IsNotNull(Checker.Check(new MemoryStream(bytes.ToArray())).Error);
+    }
+
+    // Saxon drops the space when it looks for the scenario, the schema check does not.
+    [TestMethod]
+    public void SpaceAroundANamespace()
+    {
+        var result = Checker.Check(Ubl.Replace("CommonBasicComponents-2\"", "CommonBasicComponents-2 \""));
+        Assert.IsNotNull(result.Scenario);
+        Assert.IsFalse(result.SchemaValid);
+    }
+
+    // In XML 1.1 the official parser knows the registered names only, and minds UTF-16 under another name.
+    [TestMethod]
+    [DataRow("1.0", "cp1252", "latin1", true)]
+    [DataRow("1.1", "cp1252", "latin1", false)]
+    [DataRow("1.1", "windows-1252", "latin1", true)]
+    [DataRow("1.0", "UTF8", "utf-8", true)]
+    [DataRow("1.1", "UTF8", "utf-8", false)]
+    [DataRow("1.1", "utf-8", "utf-8", true)]
+    [DataRow("1.1", "", "utf-8", false)]
+    [DataRow("1.1", "x y", "utf-8", false)]
+    [DataRow("1.0", "UCS-4", "utf-8", false)]
+    [DataRow("1.1", "UTF-16", "utf-16", true)]
+    [DataRow("1.1", "UTF-16LE", "utf-16", true)]
+    [DataRow("1.1", "UTF-16BE", "utf-16", false)]
+    [DataRow("1.1", "UTF-8", "utf-16", false)]
+    [DataRow("1.0", "UTF-32", "utf-32BE", true)]
+    [DataRow("1.1", "UTF-32", "utf-32BE", false)]
+    [DataRow("1.1", "ISO-10646-UCS-4", "utf-32BE", true)]
+    public void NamesOfEncodings(string version, string name, string written, bool readable)
+    {
+        var xml = Ubl.Replace("version=\"1.0\"", "version=\"" + version + "\"").Replace("UTF-8", name);
+        var result = Checker.Check(new MemoryStream(Encoding.GetEncoding(written).GetBytes(xml)));
+        Assert.AreEqual(readable, result.IsValid, result.Error + string.Join(" ", result.Findings.Select(f => f.Message)));
+    }
+
+    [TestMethod]
+    [DataRow("utf_8", false)]
+    [DataRow("US-ASCII", false)]
+    [DataRow("UTF-8", true)]
+    [DataRow("ISO-8859-1", true)]
+    public void AnXml11DeclarationWithANewLineCharacterAsSpace(string name, bool valid)
+    {
+        // The declaration is always read as UTF-8, only what follows is in the named encoding.
+        var body = Ubl.Substring(Ubl.IndexOf("?>", StringComparison.Ordinal));
+        foreach (var space in new[] { "\u0085", "\u2028" })
+            Assert.AreEqual(valid, Checker.Check(new MemoryStream(Encoding.UTF8.GetBytes("<?xml version=\"1.1\"" + space + "encoding=\"" + name + "\"")
+                .Concat((name == "ISO-8859-1" ? Encoding.Latin1 : Encoding.UTF8).GetBytes(body)).ToArray())).IsValid);
+    }
+
+    [TestMethod]
+    [DataRow("<cac:InvoiceLine xmlns:q=\"\">", true)]
+    [DataRow("<cac:InvoiceLine xmlns:q = ''>", true)]
+    [DataRow("<cac:InvoiceLine xmlns:cbc=\"\">", false)]
+    [DataRow("<!-- <a xmlns:q=\"\"> --><cac:InvoiceLine>", true)]
+    public void AXml11PrefixCanBeTakenBack(string line, bool valid)
+    {
+        var xml = Ubl.Replace("version=\"1.0\"", "version=\"1.1\"").Replace("<cac:InvoiceLine>", line);
+        Assert.AreEqual(valid, Checker.Check(xml).IsValid);
+        Assert.AreEqual(line.StartsWith("<!--", StringComparison.Ordinal), Checker.Check(xml.Replace("version=\"1.1\"", "version=\"1.0\"")).IsValid);
+    }
 }

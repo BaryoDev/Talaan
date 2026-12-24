@@ -35,16 +35,17 @@ internal static class ValidateCommand
     }
 
     /// <summary>Never throws for a bad input file: the reason ends up in the result.</summary>
-    private static (CheckResult? Result, string? Error) Check(InvoiceChecker checker, string file)
+    private static (CheckResult? Result, string? Error, string? Note) Check(InvoiceChecker checker, string file)
     {
         try
         {
-            using var stream = new MemoryStream(InvoiceFile.Read(file), false);
-            return (checker.Check(stream), null);
+            var (xml, note) = InvoiceFile.Read(file);
+            using var stream = new MemoryStream(xml, false);
+            return (checker.Check(stream), null, note);
         }
         catch (Exception e)
         {
-            return (null, e is IOException or InvalidDataException or UnauthorizedAccessException ? e.Message : e.GetType().Name + ": " + e.Message);
+            return (null, e is IOException or InvalidDataException or UnauthorizedAccessException ? e.Message : e.GetType().Name + ": " + e.Message, null);
         }
     }
 
@@ -62,7 +63,9 @@ internal static class ValidateCommand
             var next = 0;
             Parallel.For(0, slice.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, i =>
             {
-                var (result, error) = Check(checker, slice[i]);
+                var (result, error, note) = Check(checker, slice[i]);
+                // The fields of the result file are fixed, so this goes to the error output.
+                if (note is not null) Console.Error.WriteLine($"{slice[i]}: {note}");
                 if (result?.IsValid != true) Volatile.Write(ref allValid, false);
                 var json = ToJson(slice[i], result, error);
                 lock (lines)

@@ -96,14 +96,15 @@ internal sealed class InvoiceDocument
             throw WrongEncoding(e);
         }
         var document = text is null ? new InvoiceDocument(bytes, null) : FromDecoded(text);
+        document = Scan(document, bytes);
         document.Bytes = bytes;
-        return Scan(document);
+        return document;
     }
 
     public static InvoiceDocument FromText(string text)
     {
         if (text.Length > MaxBytes) throw new UnreadableDocumentException("The text is larger than the limit.");
-        return Scan(FromDecoded(text.Length > 0 && text[0] == '\uFEFF' ? text.Substring(1) : text));
+        return Scan(FromDecoded(text.Length > 0 && text[0] == '\uFEFF' ? text.Substring(1) : text), null);
     }
 
     private static InvoiceDocument FromDecoded(string text)
@@ -129,6 +130,41 @@ internal sealed class InvoiceDocument
         return _text is not null
             ? XmlReader.Create(new StringReader(_text), settings)
             : XmlReader.Create(new MemoryStream(_bytes!, false), settings);
+    }
+
+    private static InvoiceDocument Scan(InvoiceDocument document, byte[]? bytes)
+    {
+        try
+        {
+            return Scan(document);
+        }
+        catch (UnreadableDocumentException e) when (e.InnerException is XmlException && e.Message.Contains("xml:space"))
+        {
+            // All bytes that get here as they are, are UTF-8 or UTF-16 with a mark or a declaration.
+            var text = document._text;
+            if (text is null)
+            {
+                try
+                {
+                    using var reader = new StreamReader(new MemoryStream(bytes!, false), LegacyEncodings.UnicodeOf(bytes!), true);
+                    text = reader.ReadToEnd();
+                }
+                catch (DecoderFallbackException wrong)
+                {
+                    throw WrongEncoding(wrong);
+                }
+            }
+            return Scan(new InvoiceDocument(null, LegacyEncodings.WithKnownSpaceValues(text), document._isXml11));
+        }
+    }
+
+    private static void RefuseRemovedPrefix(XmlReader reader)
+    {
+        var used = reader.NamespaceURI == LegacyEncodings.RemovedPrefix;
+        while (!used && reader.MoveToNextAttribute()) used = reader.NamespaceURI == LegacyEncodings.RemovedPrefix;
+        var name = reader.Name;
+        reader.MoveToElement();
+        if (used) throw new UnreadableDocumentException($"The prefix of '{name}' has no namespace.", (reader as IXmlLineInfo)?.LineNumber);
     }
 
     // One cheap pass that proves the document is well-formed and not too deep, so that later code
@@ -159,6 +195,7 @@ internal sealed class InvoiceDocument
                     }
                 }
                 if (reader.NodeType != XmlNodeType.Element) continue;
+                if (document._isXml11) RefuseRemovedPrefix(reader);
                 if (document.ProfileId is null && !reader.IsEmptyElement
                     && (reader is { Depth: 1, LocalName: "CustomizationID" }
                         || (reader is { Depth: 3, LocalName: "ID" } && parent == "GuidelineSpecifiedDocumentContextParameter")))

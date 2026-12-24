@@ -105,9 +105,12 @@ internal sealed class Arguments
 /// <summary>Reads an invoice file, taking the XML out of a PDF when needed.</summary>
 internal static class InvoiceFile
 {
-    public static byte[] Read(string path)
+    /// <returns>The XML, and a sentence if the PDF holds the invoice in other formats too.</returns>
+    public static (byte[] Xml, string? Note) Read(string path)
     {
         var bytes = File.ReadAllBytes(path);
-        return EmbeddedInvoice.IsPdf(bytes) ? EmbeddedInvoice.Extract(bytes).Xml : bytes;
+        if (!EmbeddedInvoice.IsPdf(bytes)) return (bytes, null);
+        var invoice = EmbeddedInvoice.Extract(bytes);
+        return (invoice.Xml, invoice.Note);
     }
 }

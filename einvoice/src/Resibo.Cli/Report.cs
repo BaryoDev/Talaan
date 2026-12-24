@@ -8,7 +8,7 @@ internal static class Report
 {
     private const int MaxPerRule = 3;
 
-    public static bool Print(string file, (CheckResult? Result, string? Error) check, bool german)
+    public static bool Print(string file, (CheckResult? Result, string? Error, string? Note) check, bool german)
     {
         string T(string en, string de) => german ? de : en;
         Console.WriteLine(file);
@@ -29,6 +29,7 @@ internal static class Report
         if (result.ProfileId is "urn:factur-x.eu:1p0:minimum" or "urn:factur-x.eu:1p0:basicwl")
             Console.WriteLine("  " + T("Note: this profile has no invoice lines, so the XML alone is not a complete invoice under EN 16931.",
                 "Hinweis: Dieses Profil hat keine Rechnungspositionen, das XML allein ist also keine vollständige Rechnung nach EN 16931."));
+        if (check.Note is not null) Console.WriteLine("  " + T("Note: ", "Hinweis: ") + check.Note);
         if (result.Error is not null) Console.WriteLine("  " + result.Error);
         if (result.Scenario is null && RuleSetFor(result.ProfileId) is { } better)
             Console.WriteLine("  " + T($"Rules for this profile: --ruleset {better} (see resibo rules list)", $"Regeln für dieses Profil: --ruleset {better} (siehe resibo rules list)"));

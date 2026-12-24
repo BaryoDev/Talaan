@@ -84,7 +84,7 @@ internal sealed class PdfFile
     /// All embedded files with their names, in the order of the document. The content is unpacked
     /// only when asked for.
     /// </summary>
-    public IEnumerable<(string Name, Func<byte[]> Content)> EmbeddedFiles()
+    public IEnumerable<(string Name, string Relationship, Func<byte[]> Content)> EmbeddedFiles()
     {
         var seen = new HashSet<int>();
         foreach (var spec in FileSpecs())
@@ -99,7 +99,7 @@ internal sealed class PdfFile
                 yield return found;
     }
 
-    private (string, Func<byte[]>)? Describe(PdfDict spec, HashSet<int> seen)
+    private (string, string, Func<byte[]>)? Describe(PdfDict spec, HashSet<int> seen)
     {
         if (Resolve(spec["EF"]) is not PdfDict files) return null;
         foreach (var key in new[] { "UF", "F" })
@@ -107,7 +107,7 @@ internal sealed class PdfFile
             if (Resolve(files[key]) is not PdfStream stream) continue;
             if (!seen.Add(stream.Start)) return null;
             var name = (Resolve(spec["UF"]) as PdfString ?? Resolve(spec["F"]) as PdfString)?.ToText() ?? "";
-            return (name, () => Decode(stream, _fileBudget, _maxFileSize));
+            return (name, (Resolve(spec["AFRelationship"]) as PdfName)?.Value ?? "", () => Decode(stream, _fileBudget, _maxFileSize));
         }
         return null;
     }
