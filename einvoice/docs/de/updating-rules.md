@@ -12,7 +12,17 @@ Aktualisierung ändert daher nicht, wie das eigene Programm die Bibliothek aufru
 
 <!-- snippet: choose-rules -->
 ```csharp
-.
+// The rules that apply on a day, here the day of the invoice
+var byDate = new InvoiceChecker(GermanRules.ForDate(new DateTime(2027, 1, 15)));
+
+// Several rule sets: for each invoice, the first one that knows its profile decides
+var german = new InvoiceChecker(GermanRules.Current, En16931Rules.Current);
+
+// Only the European base rules, for invoices that declare no national profile
+var european = new InvoiceChecker(En16931Rules.Current);
+
+foreach (RuleSet rules in GermanRules.All)
+    Console.WriteLine($"{rules.Info}, from {rules.Info.ValidFrom:yyyy-MM-dd}: {rules.Info.Origin}");
 ```
 
 `Current` ist die neueste Ausgabe im Paket. Sie kann sich mit einer Aktualisierung ändern, auch bevor die neue Ausgabe
@@ -30,7 +40,8 @@ gilt. Soll das Ergebnis immer gleich bleiben, wird die Ausgabe beim Namen genann
 Der Download der KoSIT enthält übersetzte Regeln (`.xsl`). Resibo braucht deren Quelltext. Dazu werden das
 [XRechnung-Schematron](https://github.com/itplr-kosit/xrechnung-schematron/releases) und die
 [Regeln zu EN 16931](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases) in den Versionen, die in den
-Versionshinweisen stehen, in denselben Ordner entpackt.
+Versionshinweisen stehen, in denselben Ordner entpackt. Der Bericht nennt dann die Namen der Regeldateien und nicht ihre
+Versionen. Diese sollten daher gesondert festgehalten werden.
 
 ```bash
 resibo validate --rules ./xrechnung-new invoice.xml
@@ -43,7 +54,8 @@ Regeldateien sind Programme. Geladen werden sollten nur Dateien aus vertrauensw�
 Eine Aufgabe in diesem Repository vergleicht jede Woche die Versionen in `eng/rules-watch.json` mit den
 Veröffentlichungen der Herausgeber. Gibt es etwas Neues, legt sie ein Issue an. Die Regeln ändert sie nicht selbst: Ein
 Mensch oder ein Agent fügt die Dateien hinzu, und vor einer Veröffentlichung vergleichen Tests die Ergebnisse mit dem
-amtlichen Java-Validator.
+amtlichen Java-Validator. Für Factur-X und UBL.BE gibt es kein öffentliches Repository, sie werden von Hand
+geprüft.
 
 ## Für die Pflege des Projekts
 

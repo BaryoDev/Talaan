@@ -105,14 +105,15 @@ namespace s2industries.ZUGFeRD
             {
                 string content = XmlUtils.NodeAsString(node, ".", nsmgr);
                 if (string.IsNullOrWhiteSpace(content)) continue;
-                var contentParts = content.Split(new char[] { '#' }, StringSplitOptions.RemoveEmptyEntries);
-                string subjectCodeAsString = String.Empty;
-                if (contentParts.Length > 1 && contentParts[0].Length == 3)
+                SubjectCodes? subjectCode = null;
+                if ((content.Length > 5) && (content[0] == '#') && (content[4] == '#')) // "#AAI#text", BT-21 and BT-22
                 {
-                    subjectCodeAsString = contentParts[0];
-                    content = contentParts[1];
+                    subjectCode = EnumExtensions.StringToNullableEnum<SubjectCodes>(content.Substring(1, 3));
+                    if (subjectCode.HasValue)
+                    {
+                        content = content.Substring(5);
+                    }
                 }
-                SubjectCodes? subjectCode = EnumExtensions.StringToNullableEnum<SubjectCodes>(subjectCodeAsString);
                 retval.AddNote(content, subjectCode);
             }
 
@@ -281,6 +282,10 @@ namespace s2industries.ZUGFeRD
 
             // TODO: Find value //retval.Invoicee = _nodeAsParty(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:InvoiceeTradeParty", nsmgr);
             retval.Payee = _nodeAsParty(doc.DocumentElement, "/*/cac:PayeeParty", nsmgr);
+            if ((retval.Payee != null) && String.IsNullOrWhiteSpace(retval.Payee.Name))
+            {
+                retval.Payee.Name = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:PayeeParty/cac:PartyName/cbc:Name", nsmgr); // BT-59
+            }
 
             retval.PaymentReference = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:PaymentMeans/cbc:PaymentID", nsmgr);
             // Der öffentliche Enum-Standard AED ist kein Präsenznachweis für BT-5.
@@ -331,6 +336,10 @@ namespace s2industries.ZUGFeRD
                 retval._AddDebitorFinancialAccount(_nodeAsBankAccount(node, ".", nsmgr));
             }
 
+            // BT-7 / BT-8, one value for the whole invoice
+            DateTime? taxPointDate = XmlUtils.NodeAsDateTime(doc.DocumentElement, "/*/cbc:TaxPointDate", nsmgr);
+            DateTypeCodes? taxPointDateCode = UBLTaxPointDateCodeMapper.Map(XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:InvoicePeriod/cbc:DescriptionCode", nsmgr));
+
             foreach (XmlNode node in doc.SelectNodes("/*/cac:TaxTotal/cac:TaxSubtotal", nsmgr))
             {
                 retval.AddApplicableTradeTax(XmlUtils.NodeAsDecimal(node, "cbc:TaxableAmount", nsmgr, 0).Value,
@@ -341,7 +350,7 @@ namespace s2industries.ZUGFeRD
                                              null,
                                              EnumExtensions.StringToNullableEnum<TaxExemptionReasonCodes>(XmlUtils.NodeAsString(node, "cac:TaxCategory/cbc:TaxExemptionReasonCode", nsmgr)),
                                              XmlUtils.NodeAsString(node, "cac:TaxCategory/cbc:TaxExemptionReason", nsmgr)
-                                             );
+                                             ).SetTaxPointDate(taxPointDate, taxPointDateCode);
             }
 
             // As both document level and document item level element have same name
@@ -392,7 +401,6 @@ namespace s2industries.ZUGFeRD
                     XmlUtils.NodeAsString(invoiceReferencedDocumentNodes, "./cbc:ID", nsmgr),
                     XmlUtils.NodeAsDateTime(invoiceReferencedDocumentNodes, "./cbc:IssueDate", nsmgr)
                 );
-                break; // only one occurrence allowed in UBL
             }
 
             XmlNode despatchDocumentReferenceIdNode = baseNode.SelectSingleNode("./cac:DespatchDocumentReference/cbc:ID", nsmgr);
@@ -407,10 +415,16 @@ namespace s2industries.ZUGFeRD
                 retval.SetReceivingAdviceReferencedDocument(receiptDocumentReferenceIdNode.InnerText);
             }
 
-            retval.AddTradePaymentTerms(
-                description: XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:PaymentTerms/cbc:Note", nsmgr),
-                dueDate: XmlUtils.NodeAsDateTime(doc.DocumentElement, isInvoice ? "/*/cbc:DueDate" : "/*/cac:PaymentMeans/cbc:PaymentDueDate", nsmgr)
-            );
+            string paymentTerms = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:PaymentTerms/cbc:Note", nsmgr);
+            DateTime? dueDate = XmlUtils.NodeAsDateTime(doc.DocumentElement, isInvoice ? "/*/cbc:DueDate" : "/*/cac:PaymentMeans/cbc:PaymentDueDate", nsmgr);
+            if (_HasStructuredPaymentTerms(paymentTerms))
+            {
+                retval.PaymentTerms.AddRange(_ParseStructuredPaymentTerms(paymentTerms, dueDate));
+            }
+            else
+            {
+                retval.AddTradePaymentTerms(description: paymentTerms, dueDate: dueDate);
+            }
 
             retval.LineTotalAmount = XmlUtils.NodeAsDecimal(doc.DocumentElement, "/*/cac:LegalMonetaryTotal/cbc:LineExtensionAmount", nsmgr);
             retval.ChargeTotalAmount = XmlUtils.NodeAsDecimal(doc.DocumentElement, "/*/cac:LegalMonetaryTotal/cbc:ChargeTotalAmount", nsmgr);
@@ -497,7 +511,19 @@ namespace s2industries.ZUGFeRD
                     document.AttachmentBinaryObject = Convert.FromBase64String(binaryObjectNode.InnerText);
                 }
 
+                document.URIID = XmlUtils.NodeAsString(node, "./cac:Attachment/cac:ExternalReference/cbc:URI", nsmgr, null); // BT-124
+
                 retval.AdditionalReferencedDocuments.Add(document);
+            }
+
+            // BT-17, CII has the tender as an additional document of type 50
+            foreach (XmlNode node in doc.SelectNodes("/*/cac:OriginatorDocumentReference/cbc:ID", nsmgr))
+            {
+                retval.AdditionalReferencedDocuments.Add(new AdditionalReferencedDocument()
+                {
+                    ID = node.InnerText,
+                    TypeCode = AdditionalReferencedDocumentTypeCode.PriceSalesCatalogueResponse
+                });
             }
 
             retval.SpecifiedProcuringProject = new SpecifiedProcuringProject
@@ -597,6 +623,7 @@ namespace s2industries.ZUGFeRD
                 UnitCode = unitCode,
                 BillingPeriodStart = XmlUtils.NodeAsDateTime(tradeLineItem, "./cac:InvoicePeriod/cbc:StartDate", nsmgr),
                 BillingPeriodEnd = XmlUtils.NodeAsDateTime(tradeLineItem, "./cac:InvoicePeriod/cbc:EndDate", nsmgr),
+                OriginTradeCountry = EnumExtensions.StringToNullableEnum<CountryCodes>(XmlUtils.NodeAsString(tradeLineItem, "./cac:Item/cac:OriginCountry/cbc:IdentificationCode", nsmgr)) // BT-159
             };
 
             if (!String.IsNullOrWhiteSpace(parentLineId))
@@ -880,16 +907,22 @@ namespace s2industries.ZUGFeRD
             }
 
             Party retval = _nodeAsAddressParty(node, $"{xpath}/cac:PostalAddress", nsmgr) ?? new Party();
-            var id = new GlobalID(EnumExtensions.StringToNullableEnum<GlobalIDSchemeIdentifiers>(XmlUtils.NodeAsString(node, "cac:PartyIdentification/cbc:ID[not(@schemeID='SEPA')]/@schemeID", nsmgr)), XmlUtils.NodeAsString(node, "cac:PartyIdentification/cbc:ID[not(@schemeID='SEPA')]", nsmgr)); // SEPA: BT-90, not an identifier of the party
-            if (id.SchemeID == GlobalIDSchemeIdentifiers.GLN)
+            retval.ID = new GlobalID();
+            retval.GlobalID = new GlobalID();
+            // A seller can have several identifiers (BT-29), the class has room for two. SEPA is BT-90, not an identifier of the party.
+            foreach (XmlNode idNode in node.SelectNodes("cac:PartyIdentification/cbc:ID[not(@schemeID='SEPA')]", nsmgr))
             {
-                retval.ID = new GlobalID();
-                retval.GlobalID = id;
-            }
-            else
-            {
-                retval.ID = id;
-                retval.GlobalID = new GlobalID();
+                GlobalID id = new GlobalID(EnumExtensions.StringToNullableEnum<GlobalIDSchemeIdentifiers>(XmlUtils.NodeAsString(idNode, "@schemeID", nsmgr)), XmlUtils.NodeAsString(idNode, ".", nsmgr));
+                bool isIdFree = String.IsNullOrWhiteSpace(retval.ID.ID);
+                bool isGlobalIdFree = String.IsNullOrWhiteSpace(retval.GlobalID.ID);
+                if (isGlobalIdFree && ((id.SchemeID == GlobalIDSchemeIdentifiers.GLN) || !isIdFree))
+                {
+                    retval.GlobalID = id;
+                }
+                else if (isIdFree)
+                {
+                    retval.ID = id;
+                }
             }
             retval.Name = XmlUtils.NodeAsString(node, "cac:PartyLegalEntity/cbc:RegistrationName", nsmgr);
             retval.SpecifiedLegalOrganization = _nodeAsLegalOrganization(node, "cac:PartyLegalEntity", nsmgr);

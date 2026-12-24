@@ -32,7 +32,38 @@ The namespace is `s2industries.ZUGFeRD`, as in ZUGFeRD-csharp.
 
 <!-- snippet: create -->
 ```csharp
-.
+public static InvoiceDescriptor CreateInvoice()
+{
+    var date = new DateTime(2027, 1, 15);
+    var invoice = InvoiceDescriptor.CreateInvoice("2027-0042", date, CurrencyCodes.EUR);
+    invoice.ActualDeliveryDate = date;
+
+    // BT-23, needed by XRechnung. This is the usual value.
+    invoice.BusinessProcess = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
+
+    // BT-10. A public buyer in Germany gives you a Leitweg-ID for this field.
+    invoice.ReferenceOrderNo = "04011000-12345-03";
+
+    invoice.SetSeller("Nordufer Werkzeuge GmbH", "24103", "Kiel", "Hafenstr. 7", CountryCodes.DE);
+    invoice.AddSellerTaxRegistration("DE123456789", TaxRegistrationSchemeID.VA);
+    invoice.SetSellerContact("Mara Voss", emailAddress: "rechnung@nordufer.example", phoneno: "+49 431 5550100");
+    invoice.SetSellerElectronicAddress("rechnung@nordufer.example", ElectronicAddressSchemeIdentifiers.ElectronicMailSmtp);
+
+    invoice.SetBuyer("Stadt Birkenau am See", "12345", "Birkenau am See", "Rathausplatz 1", CountryCodes.DE);
+    invoice.SetBuyerElectronicAddress("eingang@birkenau.example", ElectronicAddressSchemeIdentifiers.ElectronicMailSmtp);
+
+    invoice.AddTradeLineItem("Cordless drill, 18 V", netUnitPrice: 149.50m, QuantityCodes.H87,
+        billedQuantity: 2, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19);
+
+    invoice.AddApplicableTradeTax(basisAmount: 299.00m, percent: 19, taxAmount: 56.81m, TaxTypes.VAT, TaxCategoryCodes.S);
+    invoice.SetTotals(lineTotalAmount: 299.00m, taxBasisAmount: 299.00m, taxTotalAmount: 56.81m,
+        grandTotalAmount: 355.81m, duePayableAmount: 355.81m);
+
+    invoice.SetPaymentMeans(PaymentMeansTypeCodes.SEPACreditTransfer);
+    invoice.AddCreditorFinancialAccount(iban: "DE89370400440532013000", bic: null);
+    invoice.AddTradePaymentTerms("Payable within 30 days", dueDate: date.AddDays(30));
+    return invoice;
+}
 ```
 
 You calculate the totals and the VAT breakdown yourself. The library writes what you give it. The check
@@ -44,7 +75,14 @@ One invoice object can be saved in several formats.
 
 <!-- snippet: save -->
 ```csharp
-.
+InvoiceDescriptor invoice = CreateInvoice();
+
+// XRechnung, in one of its two XML formats
+invoice.Save("xrechnung-ubl.xml", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
+invoice.Save("xrechnung-cii.xml", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.CII);
+
+// ZUGFeRD / Factur-X, profile EN 16931 (called Comfort here)
+invoice.Save("factur-x.xml", ZUGFeRDVersion.Version23, Profile.Comfort);
 ```
 
 UBL and CII are the two XML languages that EN 16931 allows. XRechnung accepts both. ZUGFeRD and Factur-X
@@ -58,14 +96,24 @@ Always pass the profile. Without it, `Save` writes the ZUGFeRD profile Basic, as
 
 <!-- snippet: load -->
 ```csharp
-.
+InvoiceDescriptor loaded = InvoiceDescriptor.Load("xrechnung-ubl.xml");
+
+Console.WriteLine($"{loaded.InvoiceNo} from {loaded.Seller.Name}: {loaded.DuePayableAmount} {loaded.Currency}");
+foreach (TradeLineItem line in loaded.TradeLineItems)
+    Console.WriteLine($"{line.BilledQuantity} x {line.Name}");
 ```
 
 ## Check it before you send it
 
 <!-- snippet: check-descriptor -->
 ```csharp
-.
+InvoiceDescriptor invoice = InvoiceSamples.CreateInvoice();
+
+using var xml = new MemoryStream();
+invoice.Save(xml, ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
+xml.Position = 0;
+
+CheckResult result = new InvoiceChecker(GermanRules.Current).Check(xml);
 ```
 
 `result.IsValid` says whether it passed, and `result.Findings` lists what was found. See
@@ -87,7 +135,14 @@ A corrected invoice names the invoice it corrects:
 
 <!-- snippet: correct -->
 ```csharp
-.
+InvoiceDescriptor correction = CreateInvoice();
+correction.InvoiceNo = "2027-0051";
+
+// 384, a corrected invoice (Rechnungskorrektur). For a credit note use InvoiceType.CreditNote, code 381.
+correction.Type = InvoiceType.Correction;
+correction.AddInvoiceReferencedDocument("2027-0042", new DateTime(2027, 1, 15));
+
+correction.Save("correction.xml", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
 ```
 
 ## On the command line
@@ -100,5 +155,9 @@ dotnet tool install --global Resibo.Cli --version 0.1.0-preview.1
 
 <!-- snippet: cli/validate -->
 ```console
-.
+$ resibo validate invoice.xml
+invoice.xml
+  PASSED the rules listed below
+  Kind of document: EN16931 XRechnung (UBL Invoice)
+  Rules run: XML Schema UBL Invoice 2.1; EN 16931 rules (UBL) 1.3.16; XRechnung rules (UBL) 2.6.0
 ```

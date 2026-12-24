@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Resibo/Resibo.csproj" />
+    <Project Path="src/Resibo.Pdf/Resibo.Pdf.csproj" />
+    <Project Path="src/Resibo.Validation/Resibo.Validation.csproj" />
+    <Project Path="src/Resibo.Rules.EN16931/Resibo.Rules.EN16931.csproj" />
+    <Project Path="src/Resibo.Rules.Germany/Resibo.Rules.Germany.csproj" />
+    <Project Path="src/Resibo.Rules.France/Resibo.Rules.France.csproj" />
+    <Project Path="src/Resibo.Rules.Belgium/Resibo.Rules.Belgium.csproj" />
+    <Project Path="src/Resibo.Rules.Poland/Resibo.Rules.Poland.csproj" />
+    <Project Path="src/Resibo.Cli/Resibo.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Resibo.Tests/Resibo.Tests.csproj" />
+    <Project Path="tests/Resibo.Pdf.Tests/Resibo.Pdf.Tests.csproj" />
+    <Project Path="tests/Resibo.Engine.Tests/Resibo.Engine.Tests.csproj" />
+    <Project Path="tests/Resibo.Validation.Tests/Resibo.Validation.Tests.csproj" />
+    <Project Path="tests/Resibo.Countries.Tests/Resibo.Countries.Tests.csproj" />
+    <Project Path="tests/Compat/Compat.Old/Compat.Old.csproj" />
+    <Project Path="tests/Compat/Compat.New/Compat.New.csproj" />
+    <Project Path="tests/Compat/Compat.Tests/Compat.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Resibo.Samples/Resibo.Samples.csproj" />
+  </Folder>
+</Solution>

@@ -6,9 +6,12 @@ namespace Resibo.Validation.XPath;
 /// <summary>What stays the same during one validation run.</summary>
 internal sealed class Env
 {
-    /// <summary>Work allowed for one document. Every loop step and predicate test counts one; a normal invoice
-    /// needs a few hundred thousand. Stops rule and document combinations with exponential or cubic cost.</summary>
-    public const long DefaultBudget = 2_000_000_000;
+    /// <summary>Work allowed for a small document. Every loop step and predicate test counts one; a typical invoice
+    /// needs some ten thousand. Stops documents that make the rules take quadratic time or worse.</summary>
+    public const long DefaultBudget = 200_000_000;
+
+    /// <summary>Invoices with ten thousand lines need about 30 steps per node, so this much more is allowed for each.</summary>
+    public const int BudgetPerNode = 100;
 
     private const int MaxCallDepth = 5_000;
 
@@ -36,6 +39,9 @@ internal sealed class Env
     {
         if ((_budget -= steps) < 0) OutOfBudget();
     }
+
+    /// <summary>What is left of the work allowed.</summary>
+    public long Budget => _budget;
 
     /// <summary>Where the value of an absolute path is kept; null on its first use and in another document.</summary>
     public AbsolutePathExpr.Memory? Remember(AbsolutePathExpr path, Item? item)

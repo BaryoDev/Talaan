@@ -11,7 +11,11 @@ Das PDF zeichnet das eigene Programm. Resibo fügt das XML und die Metadaten hin
 
 <!-- snippet: pdf-write -->
 ```csharp
-.
+InvoiceDescriptor invoice = InvoiceSamples.CreateInvoice();
+
+// plain.pdf is the page people read. The XML is added to it.
+await InvoicePdfProcessor.SaveToPdfAsync("invoice.pdf", ZUGFeRDVersion.Version23, Profile.Comfort,
+    ZUGFeRDFormats.CII, "plain.pdf", invoice);
 ```
 
 Es gibt auch Überladungen für Streams und ohne `async`. Für ZUGFeRD und Factur-X ist immer CII zu verwenden. Eine
@@ -21,7 +25,8 @@ XRechnung an einen öffentlichen Auftraggeber wird üblicherweise als XML und ni
 
 <!-- snippet: pdf-read -->
 ```csharp
-.
+InvoiceDescriptor loaded = await InvoicePdfProcessor.LoadFromPdfAsync("invoice.pdf");
+Console.WriteLine(loaded.InvoiceNo);
 ```
 
 ## Prüfen
@@ -31,14 +36,24 @@ von Fremden gemacht ist.
 
 <!-- snippet: pdf-check -->
 ```csharp
-.
+EmbeddedInvoice embedded = EmbeddedInvoice.Extract(File.ReadAllBytes("invoice.pdf"));
+Console.WriteLine($"Found {embedded.FileName}");
+
+var checker = new InvoiceChecker(GermanRules.Current);
+CheckResult result = checker.Check(new MemoryStream(embedded.Xml));
 ```
 
 Auf der Kommandozeile geschieht das von selbst:
 
 <!-- snippet: cli/pdf -->
 ```console
-.
+$ resibo extract invoice.pdf invoice-from-pdf.xml
+factur-x.xml written to invoice-from-pdf.xml
+$ resibo validate invoice.pdf
+invoice.pdf
+  PASSED the rules listed below
+  Kind of document: EN16931 (CII)
+  Rules run: XML Schema Cross Industry Invoice D16B; EN 16931 rules (CII) 1.3.16
 ```
 
 Geprüft wird nur das XML. Ob das PDF dieselben Beträge zeigt wie das XML, prüft niemand. Weichen sie voneinander ab,

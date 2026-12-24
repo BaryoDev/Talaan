@@ -1,0 +1,27 @@
+# sha256 of the official files, taken from the published releases, and their place in the rules package
+54e0dc6d06cd7f17d268bb9696ff56f58d386ee28961c9bbef0a56718c400c89  EN16931/1.3.16/EN16931-CII-validation-preprocessed.sch
+268d4f7a2688676695e6c69cba6fba69a6802604fee12cb544a6b30ff09555a3  EN16931/1.3.16/EN16931-UBL-validation-preprocessed.sch
+74fa94df0513881b9c8e369650bb2282f9c8a30bb52ce4ce43d1219e88ccedc2  EN16931/1.3.17/EN16931-CII-validation-preprocessed.sch
+eb27995ba7bace330475a0afd54a21bb0ebb050d55774949d5e10f65ecef7b95  EN16931/1.3.17/EN16931-UBL-validation-preprocessed.sch
+3baf143b90f289d62c5dfb086aa51fa183490a2d0b38a40c6b31dcae0760f2ba  EN16931/schemas/cii-d16b/CrossIndustryInvoice_100pD16B.xsd
+6649215914728652e883662bec1d3eab008c215e86a59f3bb417db9723ee8c5c  EN16931/schemas/cii-d16b/CrossIndustryInvoice_QualifiedDataType_100pD16B.xsd
+1c42244298a863bcc0b5196983ff0a5d084fcabe58aea77ef82b242e7cd0ddfd  EN16931/schemas/cii-d16b/CrossIndustryInvoice_ReusableAggregateBusinessInformationEntity_100pD16B.xsd
+04fce6f6f28521886731294be18a4e6bb5cb3003456457d99ad5c4d3e652f497  EN16931/schemas/cii-d16b/CrossIndustryInvoice_UnqualifiedDataType_100pD16B.xsd
+dd546e4809df86b6445589f69f0d6c9df162840ae386574ddfc1da7638103e15  EN16931/schemas/ubl-2.1/common/CCTS_CCT_SchemaModule-2.1.xsd
+580b5af6f68f7f556bd15945ba0e819cbf561442c81694f9b9468036ebedec4d  EN16931/schemas/ubl-2.1/common/UBL-CommonAggregateComponents-2.1.xsd
+a3b349bf92e5cff26e303d2f05b7e00c884dcafcfd9e12755fb80289abf5e22e  EN16931/schemas/ubl-2.1/common/UBL-CommonBasicComponents-2.1.xsd
+ad7a4e490978adfbcfc5ec0bb20941cf11ac960ccf0c4de8791a7c731a8dbe87  EN16931/schemas/ubl-2.1/common/UBL-CommonExtensionComponents-2.1.xsd
+4fa9e2370100040fe14c43e135ef77e2eb66b21cb8dbfc2ffb8d82ae991fe92e  EN16931/schemas/ubl-2.1/common/UBL-CommonSignatureComponents-2.1.xsd
+8be3379dbdcbcc7802fafdd16bac72c48fff1c0bb364213a31a17911dd06100b  EN16931/schemas/ubl-2.1/common/UBL-CoreComponentParameters-2.1.xsd
+fcee77a11870208e6377ea6311b9f2a050bca24bdad8606ea02d71e9f9e72f8d  EN16931/schemas/ubl-2.1/common/UBL-ExtensionContentDataType-2.1.xsd
+7dcb156e610239c97ae70940cf4653b88e48c3595bf5f56a2204a32e2893e6cf  EN16931/schemas/ubl-2.1/common/UBL-QualifiedDataTypes-2.1.xsd
+9234c2ca48dbfa9a22a786112bb075c5922a305170920eaab1e3c04fa0b7344b  EN16931/schemas/ubl-2.1/common/UBL-SignatureAggregateComponents-2.1.xsd
+0fbe2d7afff0c1e11164b8ec83e13f18801021c3c87e390a9d76f9cf862f6a64  EN16931/schemas/ubl-2.1/common/UBL-SignatureBasicComponents-2.1.xsd
+09052d406b4293e2a5f9c2bfee6df10ad4d8d5f0b36e24a6349d7f7936d89eb6  EN16931/schemas/ubl-2.1/common/UBL-UnqualifiedDataTypes-2.1.xsd
+101909c9f06456d61ddcc4fb982f1d40dc357b439f393b1a2eb46e42acd60809  EN16931/schemas/ubl-2.1/common/UBL-xmldsig-core-schema-2.1.xsd
+1e117b6c1ab713604b29b0d685442a81a0c78a82575445ee8c43e6050cda7454  EN16931/schemas/ubl-2.1/maindoc/UBL-CreditNote-2.1.xsd
+3a5aacd823f0e5b8f25ae7b5191c2002d5333ba351d87de9371ed62dca2b2b0c  EN16931/schemas/ubl-2.1/maindoc/UBL-Invoice-2.1.xsd
+3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0  Germany/2026-08-31/scenarios.xml
+53bb5c0664fc603bbaaddeed26eb59525a05d3359d1a63f148876b2f2eedde1d  Germany/2026-08-31/schematron/cii/XRechnung-CII-validation.sch
+7443d2f4c12d3e1ffa6b38f7f83cea89a9b03343f31f726083018d8985492a12  Germany/2026-08-31/schematron/common.sch
+e143facbe9e6a39cc89d68de0576e81806f21a64830b102250c706a524f35ee6  Germany/2026-08-31/schematron/ubl/XRechnung-UBL-validation.sch

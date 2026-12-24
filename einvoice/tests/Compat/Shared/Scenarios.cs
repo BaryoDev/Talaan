@@ -48,6 +48,7 @@ public static class Scenarios
         yield return Of("logistics-charge", LogisticsCharge);
         yield return Of("special-characters", SpecialCharacters);
         yield return Of("sparse", Sparse);
+        yield return Of("everything", Everything);
         yield return Of("empty", () => InvoiceDescriptor.CreateInvoice("R-0", Issue, CurrencyCodes.EUR));
     }
 
@@ -273,6 +274,54 @@ public static class Scenarios
         d.Invoicee = new Party { Name = "Rechnungsempfang", Street = "Postweg 4", Postcode = "60311", City = "Frankfurt am Main", Country = CountryCodes.DE };
         d.Invoicer = new Party { Name = "Abrechnung GmbH", Street = "Amtsweg 5", Postcode = "80333", City = "München", Country = CountryCodes.DE };
         d.InvoicerContact = new Contact { Name = "Abrechnung", OrgUnit = "Buchhaltung" };
+        return d;
+    }
+
+    /// <summary>One valid invoice with as many different values as possible.</summary>
+    public static InvoiceDescriptor Everything()
+    {
+        InvoiceDescriptor d = AllParties();
+        InvoiceDescriptor references = References();
+        d.InvoiceNo = "R-2026-023";
+        d.PaymentReference = "R-2026-023";
+        d.AddNote("Rechnung zur Bestellung vom 2. Januar 2026.");
+        d.AddNote("Geschäftsführung: Erika Muster", SubjectCodes.REG);
+        d.OrderNo = references.OrderNo;
+        d.OrderDate = references.OrderDate;
+        d.SellerOrderReferencedDocument = references.SellerOrderReferencedDocument;
+        d.SetContractReferencedDocument("V-300", new DateTime(2025, 6, 1));
+        d.SetSpecifiedProcuringProject("P-400", "Umbau");
+        d.SetDespatchAdviceReferencedDocument("LA-500", new DateTime(2026, 1, 12));
+        d.SetReceivingAdviceReferencedDocument("WE-600", new DateTime(2026, 1, 13));
+        d.SetDeliveryNoteReferenceDocument("LS-700", new DateTime(2026, 1, 12));
+        d.AddInvoiceReferencedDocument("R-2025-900", new DateTime(2025, 12, 1), InvoiceType.Invoice);
+        d.AddInvoiceReferencedDocument("R-2025-901", new DateTime(2025, 12, 2), InvoiceType.Invoice);
+        d.AddReceivableSpecifiedTradeAccountingAccount("KST-800", AccountingAccountTypeCodes.Financial);
+        d.SellerReferenceNo = "SR-1";
+        d.SetBillingPeriod(new DateTime(2026, 1, 1), new DateTime(2026, 1, 31));
+        d.AddAdditionalReferencedDocument("ANH-1", AdditionalReferencedDocumentTypeCode.ReferenceDocument, new DateTime(2026, 1, 10),
+                                          "Stundennachweis", attachmentBinaryObject: System.Text.Encoding.ASCII.GetBytes("%PDF-1.7 sample"), filename: "stunden.pdf");
+        d.AddAdditionalReferencedDocument("ANH-3", AdditionalReferencedDocumentTypeCode.ReferenceDocument, null, "Verweis", uriID: "https://example.com/doc/3");
+        d.AddAdditionalReferencedDocument("OBJ-1", AdditionalReferencedDocumentTypeCode.InvoiceDataSheet, null, null, ReferenceTypeCodes.AAB);
+        d.SetTaxTotalInAccountingCurrency(21.05m, CurrencyCodes.CHF);
+        d.AddTradePaymentTerms("", null, PaymentTermsType.Skonto, 14, 2.25m, 123.70m);
+
+        d.TradeLineItems.Clear();
+        d.Taxes.Clear();
+        TradeLineItem line = LineDetails().TradeLineItems[0];
+        d.TradeLineItems.Add(line);
+        line.AddSpecifiedTradeAllowance(CurrencyCodes.EUR, 120m, 12m, 10m, "Mengenrabatt", AllowanceReasonCodes.Discount);
+        line.AddSpecifiedTradeCharge(CurrencyCodes.EUR, null, 4m, "Verpackung", ChargeReasonCodes.Packing);
+        line.LineTotalAmount = 112m;
+        d.AddTradeLineItem("2", "Joghurt Banane", 5m, QuantityCodes.H87, billedQuantity: 10m, lineTotalAmount: 50m,
+                           taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 7m);
+        d.AddTradeAllowance(162m, CurrencyCodes.EUR, 16.20m, 10m, "Treuerabatt", TaxTypes.VAT, TaxCategoryCodes.S, 19m, AllowanceReasonCodes.Discount);
+        d.AddTradeCharge(null, CurrencyCodes.EUR, 5.20m, "Fracht", TaxTypes.VAT, TaxCategoryCodes.S, 19m, ChargeReasonCodes.FreightService);
+        d.AddApplicableTradeTax(101m, 19m, 19.19m, TaxTypes.VAT, TaxCategoryCodes.S, allowanceChargeBasisAmount: -11m, lineTotalBasisAmount: 112m);
+        d.AddApplicableTradeTax(50m, 7m, 3.50m, TaxTypes.VAT, TaxCategoryCodes.S);
+        d.SetTotals(162m, 5.20m, 16.20m, 151m, 22.69m, 173.69m, 50m, 123.70m, 0.01m);
+        AdvancePayment advance = d.AddAdvancePayment(50m, new DateTime(2026, 1, 5));
+        advance.AddIncludedTradeTax(new Tax { TaxAmount = 7.98m, Percent = 19m, TypeCode = TaxTypes.VAT, CategoryCode = TaxCategoryCodes.S });
         return d;
     }
 

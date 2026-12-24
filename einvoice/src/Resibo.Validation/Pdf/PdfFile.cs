@@ -358,10 +358,10 @@ internal sealed class PdfFile
                 continue;
             }
             var type = ((value as PdfStream)?.Dict ?? value as PdfDict)?["Type"] as PdfName;
-            if (type?.Value == "ObjStm") streams.Add(pair.Key);
+            if (type?.Value == "ObjStm" && value is PdfStream) streams.Add(pair.Key);
             else if (type?.Value == "Catalog" && !_trailer.Items.ContainsKey("Root")) _trailer.Items["Root"] = new PdfRef(pair.Key, 0);
-            else if (type?.Value == "XRef")
-                foreach (var item in ((PdfStream)value!).Dict.Items) _trailer.Items[item.Key] = item.Value;
+            else if (type?.Value == "XRef" && value is PdfStream table)
+                foreach (var item in table.Dict.Items) _trailer.Items[item.Key] = item.Value;
         }
         SetUpDecryption();
         foreach (var number in streams)

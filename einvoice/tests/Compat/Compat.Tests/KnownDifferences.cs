@@ -19,14 +19,25 @@ internal static class KnownDifferences
     /// <summary>Rules that changed something, to notice entries that no longer apply.</summary>
     public static readonly SortedDictionary<string, int> Used = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
+    /// <summary>Rules that the last call of Apply() needed.</summary>
+    [ThreadStatic]
+    private static SortedSet<string> LastRules;
+
+    public static string RulesOfLastDocument => LastRules == null ? "" : string.Join(",", LastRules);
+
     /// <summary>Applies all rules to both documents.</summary>
     public static (string Before, string After) Apply(string key, string before, string after)
     {
+        LastRules = new SortedSet<string>(StringComparer.Ordinal);
         string[] parts = key.Split('|');
         int start = Array.FindIndex(parts, p => p.StartsWith("Version", StringComparison.Ordinal));
         string version = parts[start], profile = parts[start + 1], format = parts[start + 2];
 
         XDocument left = Parse(before), right = Parse(after);
+        if (key.Contains(".xml|", StringComparison.Ordinal))
+        {
+            LoadedFile(left.Root, right.Root);
+        }
         Reader(left.Root, right.Root);
         if (format == "UBL")
         {
@@ -60,6 +71,9 @@ internal static class KnownDifferences
         ("R7 header values only from the header", Pattern(@"^\.(InvoiceDate|InvoiceNo|BusinessProcess)"), Pattern(".*"), Pattern("null|\"\"")),
         ("R8 a line does not repeat what its sub-lines contain", Pattern(@"^\.TradeLineItems\[\d+\]\..+"), Pattern(".*"), Pattern(@"null|\(missing\)")),
         ("R8 a line does not repeat what its sub-lines contain", Pattern(@"^\.TradeLineItems\[\d+\]\..+\.Count"), Pattern(".*"), Pattern(@"\d+")),
+        ("R9 payment terms of XRechnung", Pattern(@"^\.PaymentTerms.*"), Pattern(".*"), Pattern(".*")),
+        ("R10 text of notes with #", Pattern(@"^\.Notes\[\d+\]\..*"), Pattern(".*"), Pattern(".*")),
+        ("R11 more of UBL", Pattern(@"^\.(Payee\.Name|InvoiceReferencedDocuments.*|_InvoiceReferencedDocuments.*|AdditionalReferencedDocuments.*|(Applicable)?Taxes\[\d+\]\.(TaxPointDate|DueDateTypeCode)|TradeLineItems\[\d+\]\.OriginTradeCountry|(Buyer|Payee)\.(Global)?ID\..*)"), Pattern(@".*"), Pattern(".*")),
         ("R3 creditor identifier is no seller id", Pattern(@"^\.Seller\.(Global)?ID\.(ID|SchemeID)"), Pattern(".*"), Pattern(".*")),
     };
 
@@ -125,6 +139,27 @@ internal static class KnownDifferences
         // Xml comments follow the elements they describe.
         document.DescendantNodes().OfType<XComment>().Remove();
         return document;
+    }
+
+    /// <summary>What only our reader finds in UBL files, after saving in another format.</summary>
+    private static void LoadedFile(XElement old, XElement ours)
+    {
+        const string rule = "R11 more of UBL";
+        foreach (string name in new[] { "AdditionalReferencedDocument", "InvoiceReferencedDocument", "TaxPointDate", "DueDateTypeCode", "OriginTradeCountry" })
+        {
+            XElement[] found = Named(ours, name).Where(e => name != "AdditionalReferencedDocument" || e.Elements().Any(c => c.Name.LocalName == "TypeCode" && c.Value == "50")).ToArray();
+            int known = Named(old, name).Count(e => name != "AdditionalReferencedDocument" || e.Elements().Any(c => c.Name.LocalName == "TypeCode" && c.Value == "50"));
+            Remove(rule, found.Skip(known));
+        }
+        foreach (XElement payee in Named(ours, "PayeeTradeParty").Where(p => !Named(old, "PayeeTradeParty").Elements().Any(e => e.Name.LocalName == "Name")))
+        {
+            Remove(rule, payee.Elements().Where(e => e.Name.LocalName == "Name"));
+        }
+        if (!Named(old, "AdditionalReferencedDocument").Elements().Any(e => e.Name.LocalName == "URIID"))
+        {
+            Remove(rule, Named(ours, "AdditionalReferencedDocument").Elements().Where(e => e.Name.LocalName == "URIID"));
+        }
+        Remove(rule, ours.Elements(Cac + "OriginatorDocumentReference").Skip(old.Elements(Cac + "AdditionalDocumentReference").Count(d => (string)d.Element(Cbc + "DocumentTypeCode") == "50")));
     }
 
     /// <summary>Effects of the reader on files that were loaded and saved again.</summary>
@@ -240,6 +275,19 @@ internal static class KnownDifferences
             Remove("C9 elements unknown to Comfort", old.Descendants(Ram + "DefinedTradeContact")
                 .Where(c => c.Parent.Name != Ram + "SellerTradeParty" && c.Parent.Name != Ram + "BuyerTradeParty"));
         }
+        if (profile == "Minimum" || profile == "BasicWL" || profile == "Basic")
+        {
+            Remove("C13 tax number of the seller", ourTransaction.Elements(Ram + "ApplicableHeaderTradeAgreement").Elements(Ram + "SellerTradeParty")
+                .Elements(Ram + "SpecifiedTaxRegistration").Where(r => (string)r.Element(Ram + "ID")?.Attribute("schemeID") == "FC"));
+        }
+        if (profile == "Basic")
+        {
+            Remove("C14 gross price", ourTransaction.Descendants(Ram + "GrossPriceProductTradePrice"));
+        }
+        if (!profile.StartsWith("XRechnung", StringComparison.Ordinal))
+        {
+            Remove("C15 account of the payer", old.Descendants(Ram + "PayerPartyDebtorFinancialAccount").Elements().Where(e => e.Name != Ram + "IBANID"));
+        }
         XElement[] lines = transaction.Elements(Ram + "IncludedSupplyChainTradeLineItem").ToArray();
         XElement[] ourLines = ourTransaction.Elements(Ram + "IncludedSupplyChainTradeLineItem").ToArray();
         for (int i = 0; i < Math.Min(lines.Length, ourLines.Length); i++)
@@ -354,6 +402,7 @@ internal static class KnownDifferences
             Remove("U2 delivery address lines", address.Elements().Where(e => e.Name == Cbc + "AdditionalStreetName" || e.Name == Cac + "AddressLine"));
             RemoveWithEmptyParents(address);
         }
+        UblAdditions(old, ours);
         XElement[] documents = old.Elements(Cac + "AdditionalDocumentReference").Where(d => (string)d.Element(Cbc + "DocumentTypeCode") != "130").ToArray();
         Remove("U3 type of supporting documents", documents.Elements(Cbc + "DocumentTypeCode"));
         Remove("U3 type of supporting documents", documents.Elements(Cbc + "ID").Attributes("schemeID"));
@@ -417,6 +466,111 @@ internal static class KnownDifferences
         }
         RemoveEmpty("U14 no empty elements", old);
         Remove("U14 no empty elements", old.Descendants(Cac + "PartyTaxScheme").Where(s => s.Element(Cbc + "CompanyID") == null));
+    }
+
+    /// <summary>Values that the released package did not write.</summary>
+    private static void UblAdditions(XElement old, XElement ours)
+    {
+        XElement process = old.Element(Cbc + "ProfileID"), ourProcess = ours.Element(Cbc + "ProfileID");
+        if (process != null && ourProcess != null && process.Value != ourProcess.Value && process.Value == "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")
+        {
+            Use("U16 business process");
+            ourProcess.Value = process.Value;
+        }
+        if (old.Element(Cac + "OrderReference") == null)
+        {
+            Remove("U17 order number of the seller", ours.Elements(Cac + "OrderReference")
+                .Where(o => (string)o.Element(Cbc + "ID") == "NA" && o.Element(Cbc + "SalesOrderID") != null));
+        }
+        Remove("U18 more than one preceding invoice", ours.Elements(Cac + "BillingReference").Skip(1));
+        Remove("U19 tax point", ours.Elements(Cbc + "TaxPointDate"));
+        XElement period = ours.Element(Cac + "InvoicePeriod");
+        Remove("U19 tax point", period?.Elements(Cbc + "DescriptionCode"));
+        RemoveIfEmpty(period);
+        foreach (XElement tender in ours.Elements(Cac + "OriginatorDocumentReference").ToArray())
+        {
+            XElement document = old.Elements(Cac + "AdditionalDocumentReference")
+                .FirstOrDefault(d => (string)d.Element(Cbc + "DocumentTypeCode") == "50" && (string)d.Element(Cbc + "ID") == (string)tender.Element(Cbc + "ID"));
+            if (document != null)
+            {
+                Remove("U20 tender", new[] { tender, document });
+            }
+        }
+        foreach (XElement attachment in ours.Elements(Cac + "AdditionalDocumentReference").Elements(Cac + "Attachment").ToArray())
+        {
+            Remove("U21 link of a document", attachment.Elements(Cac + "ExternalReference"));
+            RemoveIfEmpty(attachment);
+        }
+        Remove("U22 payee", ours.Elements(Cac + "PayeeParty"));
+
+        XElement[] Ids(XElement root) => root.Elements(Cac + "AccountingSupplierParty").Elements(Cac + "Party").Elements(Cac + "PartyIdentification").ToArray();
+        Remove("U23 identifiers", Ids(ours).Skip(Ids(old).Length));
+        XElement Location(XElement root) => root.Elements(Cac + "Delivery").Elements(Cac + "DeliveryLocation").FirstOrDefault();
+        XElement place = Location(old), ourPlace = Location(ours);
+        if (string.IsNullOrWhiteSpace((string)place?.Element(Cbc + "ID")))
+        {
+            Remove("U23 identifiers", ourPlace?.Elements(Cbc + "ID"));
+            RemoveWithEmptyParents(ourPlace);
+        }
+        else if (place.Element(Cbc + "ID").Attribute("schemeID") == null)
+        {
+            Remove("U23 identifiers", ourPlace.Elements(Cbc + "ID").Attributes("schemeID"));
+        }
+
+        foreach ((XElement means, XElement ourMeans) in old.Elements(Cac + "PaymentMeans").Zip(ours.Elements(Cac + "PaymentMeans")).ToArray())
+        {
+            Remove("U24 payment means", ourMeans.Elements(Cbc + "PaymentMeansCode").Attributes("name"));
+            if (means.Element(Cac + "PaymentMandate") == null)
+            {
+                Remove("U24 payment means", ourMeans.Elements(Cac + "PaymentMandate"));
+            }
+            foreach (string account in new[] { "PayeeFinancialAccount", "PayerFinancialAccount" })
+            {
+                XElement a = means.Descendants(Cac + account).FirstOrDefault(), ourA = ourMeans.Descendants(Cac + account).FirstOrDefault();
+                if (string.IsNullOrWhiteSpace((string)a?.Element(Cbc + "ID")))
+                {
+                    Remove("U24 payment means", ourA?.Elements(Cbc + "ID"));
+                    RemoveIfEmpty(ourA);
+                }
+            }
+        }
+
+        XElement terms = ours.Element(Cac + "PaymentTerms"), text = terms?.Element(Cbc + "Note"), oldText = old.Elements(Cac + "PaymentTerms").Elements(Cbc + "Note").FirstOrDefault();
+        if (text != null && text.Value != oldText?.Value)
+        {
+            string[] rest = text.Value.Split('\n').Where(l => !Regex.IsMatch(l, @"^\s*(#SKONTO#TAGE=|Verzugszinsen nach -?\d+ Tagen: )")).ToArray();
+            Use("U25 cash discount and late payment");
+            text.Value = string.Join("\n", rest);
+            if (oldText == null && rest.All(string.IsNullOrWhiteSpace))
+            {
+                terms.Remove();
+            }
+        }
+
+        foreach ((XElement note, XElement ourNote) in old.Elements(Cbc + "Note").Zip(ours.Elements(Cbc + "Note")))
+        {
+            if (ourNote.Value != note.Value && Regex.IsMatch(ourNote.Value, "^#[A-Z]{3}#") && ourNote.Value[5..] == note.Value)
+            {
+                Use("U26 subject of a note");
+                ourNote.Value = note.Value;
+            }
+        }
+
+        foreach (string side in new[] { "AccountingSupplierParty", "AccountingCustomerParty" })
+        {
+            XElement contact = old.Elements(Cac + side).Descendants(Cac + "Contact").FirstOrDefault(), ourContact = ours.Elements(Cac + side).Descendants(Cac + "Contact").FirstOrDefault();
+            if (string.IsNullOrWhiteSpace((string)contact?.Element(Cbc + "Name")))
+            {
+                Remove("U27 department", ourContact?.Elements(Cbc + "Name"));
+            }
+        }
+
+        foreach ((XElement line, XElement ourLine) in Lines(old).Zip(Lines(ours)).ToArray())
+        {
+            Remove("U28 order line, item number, origin", ourLine.Elements(Cac + "OrderLineReference"));
+            Remove("U28 order line, item number, origin", ourLine.Elements(Cac + "Item").Elements()
+                .Where(e => e.Name == Cac + "StandardItemIdentification" || e.Name == Cac + "OriginCountry"));
+        }
     }
 
     private static IEnumerable<XElement> Lines(XElement root)
@@ -515,6 +669,7 @@ internal static class KnownDifferences
     {
         if (rule != null)
         {
+            LastRules?.Add(rule.Split(' ')[0]);
             lock (Used)
             {
                 Used[rule] = Used.TryGetValue(rule, out int count) ? count + 1 : 1;

@@ -75,6 +75,7 @@ namespace s2industries.ZUGFeRD
             long streamPosition = stream.Position;
 
             this._Descriptor = descriptor;
+            this._Options = options ?? new InvoiceFormatOptions();
             this._Writer = new ProfileAwareXmlTextWriter(stream, descriptor.Profile, options?.AutomaticallyCleanInvalidCharacters ?? false);
             this._Writer.SetNamespaces(_Namespaces);
 
@@ -1150,7 +1151,7 @@ namespace s2industries.ZUGFeRD
             }
             else
             {
-                writer.WriteValue(_formatDecimal(value.Value, maxNumDecimals));
+                writer.WriteValue(_Options.ExactUnitPrices ? _formatDecimalKeepingPrecision(value.Value, numDecimals) : _formatDecimal(value.Value, maxNumDecimals));
             }
 
             writer.WriteEndElement(); // !tagName

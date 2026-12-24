@@ -58,11 +58,13 @@ In code, name the folder:
 
 <!-- snippet: fetched-rules -->
 ```csharp
-.
+string folder = Environment.GetEnvironmentVariable("RESIBO_RULES")!;
+RuleSet peppol = BelgianRules.LoadPeppol(folder, "3.0.22");
+var checker = new InvoiceChecker(GermanRules.Current, peppol);
 ```
 
-For the others, download the files from the publisher and unpack them into the same folder, without
-changing the layout:
+For the others, `resibo rules fetch` with their name tells where to get the files and where to put them.
+The folders are:
 
 | Rules | Folder below the rules folder | In code |
 | --- | --- | --- |
@@ -84,7 +86,16 @@ this library.
 
 <!-- snippet: poland -->
 ```csharp
-.
+ToFa3Result conversion = Fa3Converter.ToFa3(invoice, new Fa3Options { SystemInfo = "My shop 1.0" });
+
+// FA(3) and EN 16931 do not cover the same things. The notes say what was changed, assumed or left out.
+foreach (Fa3Note note in conversion.Notes)
+    Console.WriteLine(note);
+
+using var xml = new MemoryStream();
+conversion.Invoice.Save(xml);
+xml.Position = 0;
+CheckResult result = new InvoiceChecker(PolishRules.Fa3).Check(xml);
 ```
 
 The package does not send anything to KSeF. KSeF makes checks of its own that cannot be repeated offline,

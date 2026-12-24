@@ -98,5 +98,28 @@ namespace s2industries.ZUGFeRD
             _options.AutomaticallyCleanInvalidCharacters = true;
             return this;
         } // !AutomaticallyCleanInvalidCharacters()
+
+
+        /// <summary>
+        /// Writes net price, gross price and price discount of a line with all their decimals. Without this option they are
+        /// rounded to four decimals, as in ZUGFeRD-csharp. A price of 0.00321 becomes 0.0032 then.
+        /// </summary>
+        public InvoiceOptionsBuilder UseExactUnitPrices(bool enable = true)
+        {
+            _options.ExactUnitPrices = enable;
+            return this;
+        } // !UseExactUnitPrices()
+
+
+        /// <summary>
+        /// Follows the profile where the default keeps the output of ZUGFeRD-csharp:
+        /// a contact has either a name or a department in Extended, Basic has no product characteristics,
+        /// and UBL has the GlobalID of the seller next to its ID.
+        /// </summary>
+        public InvoiceOptionsBuilder UseStrictProfiles(bool enable = true)
+        {
+            _options.StrictProfiles = enable;
+            return this;
+        } // !UseStrictProfiles()
     }
 }

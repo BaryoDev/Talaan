@@ -19,6 +19,7 @@
 // Changed for Resibo: hardened xml loading (no DTD, no external entities, limits for depth and size), file handles closed on errors.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -60,6 +61,72 @@ namespace s2industries.ZUGFeRD
                 return IsReadableByThisReaderVersion(fs);
             }
         } // !IsReadableByThisReaderVersion()
+
+
+        protected static bool _HasStructuredPaymentTerms(string text)
+        {
+            return text.Contains("#SKONTO#") || text.Contains("#VERZUG#");
+        } // !_HasStructuredPaymentTerms()
+
+
+        /// <summary>
+        /// Reads the payment terms of XRechnung (BT-20), one text with lines such as
+        /// #SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=252.94#
+        /// </summary>
+        /// <returns>One item for each such line, the first one has the remaining text and the due date</returns>
+        protected static List<PaymentTerms> _ParseStructuredPaymentTerms(string text, DateTime? dueDate)
+        {
+            List<PaymentTerms> retval = new List<PaymentTerms>();
+            List<string> description = new List<string>();
+
+            foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).Where(l => l.Length > 0))
+            {
+                if (!line.StartsWith("#SKONTO#") && !line.StartsWith("#VERZUG#"))
+                {
+                    description.Add(line);
+                    continue;
+                }
+
+                PaymentTerms term = new PaymentTerms();
+                string[] parts = line.Split('#'); // [0] empty, [1] SKONTO/VERZUG, [2] TAGE=, [3] PROZENT=, [4] empty or BASISBETRAG=
+                if (parts.Length >= 4)
+                {
+                    if (parts[1] == "SKONTO")
+                    {
+                        term.PaymentTermsType = PaymentTermsType.Skonto;
+                    }
+                    else if (parts[1] == "VERZUG")
+                    {
+                        term.PaymentTermsType = PaymentTermsType.Verzug;
+                    }
+
+                    if (parts[2].StartsWith("TAGE=") && int.TryParse(parts[2].Substring(5), out int dueDays))
+                    {
+                        term.DueDays = dueDays;
+                    }
+
+                    if (parts[3].StartsWith("PROZENT=") && decimal.TryParse(parts[3].Substring(8), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal percentage))
+                    {
+                        term.Percentage = percentage;
+                    }
+
+                    if ((parts.Length > 4) && parts[4].StartsWith("BASISBETRAG=") && decimal.TryParse(parts[4].Substring(12), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal baseAmount))
+                    {
+                        term.BaseAmount = baseAmount;
+                    }
+                }
+
+                retval.Add(term);
+            }
+
+            if (retval.Count == 0)
+            {
+                retval.Add(new PaymentTerms());
+            }
+            retval[0].Description = String.Join("\r\n", description);
+            retval[0].DueDate = dueDate;
+            return retval;
+        } // !_ParseStructuredPaymentTerms()
 
 
         /// <summary>

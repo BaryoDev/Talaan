@@ -1,0 +1,51 @@
+name: E-invoice rule versions
+
+# Looks every week whether a publisher has released newer rules, and opens an issue when so.
+# It changes nothing by itself, see einvoice/docs/en/updating-rules.md.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: einvoice-rules
+
+jobs:
+  look:
+    # Forks do not need this.
+    if: github.repository == 'BaryoDev/Talaan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare with the publishers
+        run: |
+          python3 einvoice/eng/rules-watch.py > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: "E-invoice: newer official rules are out"
+        run: |
+          if [ ! -s report.md ]; then
+            echo "Everything is up to date."
+            exit 0
+          fi
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq "map(select(.title == env.TITLE)) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file report.md
+          else
+            gh issue create --title "$TITLE" --body-file report.md
+          fi

@@ -73,6 +73,10 @@ public class RuleComparison
         foreach (var reference in references)
         {
             var scenario = rules.Scenarios.Single(s => s.Name == reference.Scenario);
+            // Saxon does not know the schema result, so compare the way the command line runs a
+            // named rule set: with the rules even after a schema error.
+            if (!scenario.SchematronAfterSchemaFailure)
+                scenario = new Scenario(scenario.Name, scenario.Matches) { Schema = scenario.Schema, SchemaInfo = scenario.SchemaInfo, Schematrons = scenario.Schematrons, SchematronAfterSchemaFailure = true };
             var work = Lab.WorkFolder(Path.Combine(name, Regex.Replace(reference.Scenario, "[^A-Za-z0-9.]+", "-")));
             var changes = Write(work, samples.Where(s => scenario.Matches(s.Document)).ToList());
             if (changes.Count == 0) { Console.WriteLine($"{reference.Scenario}: no open sample"); continue; }
@@ -90,12 +94,12 @@ public class RuleComparison
                 var file = json.RootElement.GetProperty("file").GetString()!;
                 var error = json.RootElement.GetProperty("error").GetString();
                 var expected = json.RootElement.GetProperty("findings").EnumerateArray()
-                    .Select(f => (Id: f.GetProperty("id").GetString(), Severity: f.GetProperty("severity").GetString(), Text: Squeeze(f.GetProperty("message").GetString()!))).ToList();
+                    .Select(f => (Id: f.GetProperty("id").GetString() is { Length: > 0 } id ? id : "UNSPECIFIC", Severity: f.GetProperty("severity").GetString(), Text: Squeeze(f.GetProperty("message").GetString()!))).ToList();
                 var valid = schema[file] is null && error is null && !expected.Any(f => f.Severity == "error");
 
                 var result = ScenarioRunner.Run(scenario, InvoiceDocument.FromBytes(File.ReadAllBytes(file)), advisory: false);
                 var ours = result.Findings.Where(f => !f.IsFormatError)
-                    .Select(f => (Id: (string?)f.RuleId, Severity: (string?)(f.Severity switch { Severity.Fatal or Severity.Error => "error", Severity.Warning => "warning", _ => "information" }), Text: Squeeze(f.Message))).ToList();
+                    .Select(f => (Id: f.RuleId, Severity: (string?)(f.Severity switch { Severity.Fatal or Severity.Error => "error", Severity.Warning => "warning", _ => "information" }), Text: Squeeze(f.Message))).ToList();
                 var ids = Differences(expected.Select(f => f.Id + " " + f.Severity), ours.Select(f => f.Id + " " + f.Severity));
                 var texts = Differences(expected.Select(f => f.Id + " " + f.Text), ours.Select(f => f.Id + " " + f.Text));
                 var sameSchema = schema[file] is null == result.SchemaValid;

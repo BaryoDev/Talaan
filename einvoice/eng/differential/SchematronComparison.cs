@@ -35,7 +35,7 @@ internal static class SchematronComparison
     public static int Run(string sch, string oracle, int show)
     {
         SchematronSchema schema = LoadSchema(sch);
-        int files = 0, findings = 0, errors = 0, different = 0, otherError = 0;
+        int files = 0, findings = 0, errors = 0, different = 0, otherError = 0, rejected = 0;
         long ticks = 0;
         var fired = new HashSet<string>();
         var perRule = new Dictionary<string, int>();
@@ -59,7 +59,7 @@ internal static class SchematronComparison
                     expected.Add(Line(f.GetProperty("report").GetBoolean(), Text(f, "id"), Text(f, "flag"), Text(f, "role"), location, Text(f, "test"), Text(f, "text")));
                 }
             }
-            string? actualError;
+            string? actualError, fatal = null;
             var actual = new List<string>();
             long start = Stopwatch.GetTimestamp();
             try
@@ -67,6 +67,7 @@ internal static class SchematronComparison
                 SchematronReport report = schema.Validate(LoadDocument(file));
                 ticks += Stopwatch.GetTimestamp() - start;
                 actualError = report.DynamicError;
+                fatal = report.Findings.FirstOrDefault(f => f.Flag is "fatal" or "error")?.Id;
                 foreach (SchematronFinding f in report.Findings)
                     actual.Add(Line(f.IsReport, f.Id, f.Flag, f.Role, skeleton ? Skeleton(f.Location) : f.Location, f.Test, f.Message));
             }
@@ -83,6 +84,13 @@ internal static class SchematronComparison
             {
                 otherError++;
                 Console.WriteLine($"OTHER ERROR {file}: Saxon [{expectedError} {Text(root, "message")}]  here [{actualError}]");
+                continue;
+            }
+            // Saxon reads a variable that the result does not need and stops; the file is invalid here as well.
+            if (expectedError is not null && fatal is not null)
+            {
+                rejected++;
+                Console.WriteLine($"SAXON ONLY STOPS {file}: Saxon [{expectedError} {Text(root, "message")}]  here [{fatal}]");
                 continue;
             }
             different++;
@@ -107,7 +115,7 @@ internal static class SchematronComparison
             if (missing.Length + extra.Length == 0) Console.WriteLine("  same findings, other order or count");
         }
         double ms = ticks * 1000.0 / Stopwatch.Frequency / Math.Max(files, 1);
-        Console.WriteLine($"{Path.GetFileName(sch)}: {files} files, {findings} findings of {fired.Count} rules, {errors} errors in Saxon; {different} files differ, {otherError} stop at another error; {ms:0.00} ms per file");
+        Console.WriteLine($"{Path.GetFileName(sch)}: {files} files, {findings} findings of {fired.Count} rules, {errors} errors in Saxon; {different} files differ, {otherError} stop at another error, {rejected} stop only in Saxon and are invalid here; {ms:0.00} ms per file");
         foreach (KeyValuePair<string, int> p in perRule.OrderByDescending(p => p.Value).Take(20)) Console.WriteLine($"  {p.Value,6} {p.Key}");
         return different == 0 ? 0 : 1;
     }

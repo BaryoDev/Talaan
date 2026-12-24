@@ -43,7 +43,16 @@ jede Datei wenig Aufwand macht.
 
 <!-- snippet: incoming -->
 ```csharp
-.
+byte[] bytes = File.ReadAllBytes("incoming");
+try
+{
+    if (EmbeddedInvoice.IsPdf(bytes)) bytes = EmbeddedInvoice.Extract(bytes).Xml;
+    result = checker.Check(new MemoryStream(bytes));   // does not throw for a bad invoice
+}
+catch (InvalidDataException e)
+{
+    problem = e.Message;   // damaged PDF, password, or no invoice inside
+}
 ```
 
 `InvoiceDescriptor.Load` wirft verschiedene Ausnahmen, wie schon in ZUGFeRD-csharp. Bei Dateien von Fremden werden sie am
@@ -51,7 +60,16 @@ besten an einer Stelle abgefangen:
 
 <!-- snippet: load-untrusted -->
 ```csharp
-.
+InvoiceDescriptor? invoice = null;
+try
+{
+    invoice = InvoiceDescriptor.Load("incoming.xml");
+}
+catch (Exception e)
+{
+    // Not XML, a DTD, an unknown format, or a value that cannot be read.
+    Console.Error.WriteLine($"Not a readable invoice: {e.Message}");
+}
 ```
 
 ## Ein Problem melden

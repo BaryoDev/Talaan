@@ -58,11 +58,13 @@ Im Code wird der Ordner angegeben:
 
 <!-- snippet: fetched-rules -->
 ```csharp
-.
+string folder = Environment.GetEnvironmentVariable("RESIBO_RULES")!;
+RuleSet peppol = BelgianRules.LoadPeppol(folder, "3.0.22");
+var checker = new InvoiceChecker(GermanRules.Current, peppol);
 ```
 
-Die übrigen Dateien werden beim Herausgeber heruntergeladen und ohne Änderung ihrer Struktur in denselben Ordner
-entpackt:
+Bei den übrigen sagt `resibo rules fetch` mit dem jeweiligen Namen, woher die Dateien kommen und wohin sie gehören. Die
+Ordner sind:
 
 | Regeln | Ordner unterhalb des Regelordners | Im Code |
 | --- | --- | --- |
@@ -84,7 +86,16 @@ um und zurück.
 
 <!-- snippet: poland -->
 ```csharp
-.
+ToFa3Result conversion = Fa3Converter.ToFa3(invoice, new Fa3Options { SystemInfo = "My shop 1.0" });
+
+// FA(3) and EN 16931 do not cover the same things. The notes say what was changed, assumed or left out.
+foreach (Fa3Note note in conversion.Notes)
+    Console.WriteLine(note);
+
+using var xml = new MemoryStream();
+conversion.Invoice.Save(xml);
+xml.Position = 0;
+CheckResult result = new InvoiceChecker(PolishRules.Fa3).Check(xml);
 ```
 
 Das Paket sendet nichts an KSeF. KSeF führt eigene Prüfungen durch, die sich ohne Verbindung nicht nachbilden lassen, zum

@@ -48,7 +48,12 @@ internal static class RuleSets
     public static InvoiceChecker Create(string? ruleSet, string? rulesFolder)
     {
         if (ruleSet is null && rulesFolder is not null)
-            return new InvoiceChecker(IsBundledConfiguration(rulesFolder) ? GermanRules.XRechnung_2026_08_31 : RuleSet.FromDirectory(rulesFolder));
+        {
+            if (!IsBundledConfiguration(rulesFolder)) return new InvoiceChecker(RuleSet.FromDirectory(rulesFolder));
+            Console.Error.WriteLine("resibo: this folder holds only compiled rule files, identical to the official release 2026-08-31. "
+                + "Used in their place: the sources of the same release that come with resibo.");
+            return new InvoiceChecker(GermanRules.XRechnung_2026_08_31);
+        }
         if (ruleSet is null or "auto") return Auto(rulesFolder);
         var known = All.FirstOrDefault(k => k.Id == ruleSet)
             ?? throw new CommandException($"Unknown rule set '{ruleSet}'. Known: auto, {string.Join(", ", All.Select(k => k.Id))}.");
@@ -66,7 +71,9 @@ internal static class RuleSets
         ["resources/xrechnung/3.0.2/xsl/XRechnung-UBL-validation.xsl"] = "e32d831668facbbd5136cc0119bf1dd6f92ac20738aa3b3f021586f5a305c738",
     };
 
-    private static bool IsBundledConfiguration(string folder) => BundledConfiguration.All(f =>
+    private static bool IsBundledConfiguration(string folder) => Directory.Exists(folder)
+        && !Directory.EnumerateFiles(folder, "*.sch", SearchOption.AllDirectories).Any()
+        && BundledConfiguration.All(f =>
     {
         var path = Path.Combine(folder, f.Key);
         if (!File.Exists(path)) return false;

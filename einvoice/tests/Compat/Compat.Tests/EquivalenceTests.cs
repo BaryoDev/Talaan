@@ -29,6 +29,12 @@ public class EquivalenceTests
     }
 
     [TestMethod]
+    public void PropertyByProperty()
+    {
+        Compare("properties", Old.Runner.FromPropertyWalk(), New.Runner.FromPropertyWalk(), 10000);
+    }
+
+    [TestMethod]
     public void Helpers()
     {
         Compare("helpers", Old.Runner.FromHelpers(), New.Runner.FromHelpers(), 50);
@@ -78,8 +84,13 @@ public class EquivalenceTests
                 lastDocument = left.Value;
             }
 
+            bool export = ExportFolder != null && IsDocument(oldText) && !left.Key.EndsWith("|options", StringComparison.Ordinal);
             if (left.Value.AsSpan().SequenceEqual(ours))
             {
+                if (export)
+                {
+                    Export(name, total, left.Key, left.Value, null, "same");
+                }
                 identical++;
                 continue;
             }
@@ -89,6 +100,10 @@ public class EquivalenceTests
             {
                 (string before, string after) pair = KnownDifferences.Apply(left.Key, oldText, newText);
                 first = pair.before == pair.after ? null : FirstDifference(pair.before, pair.after);
+                if (export)
+                {
+                    Export(name, total, left.Key, left.Value, ours, first == null ? KnownDifferences.RulesOfLastDocument : "unknown");
+                }
             }
             else
             {
@@ -110,6 +125,28 @@ public class EquivalenceTests
         Assert.AreEqual(0, different, report.ToString());
         Assert.IsTrue(total >= atLeast, "Only " + total + " outputs compared.");
         Assert.IsTrue(errors < total, "Nothing but exceptions compared.");
+    }
+
+    // For valid-stays-valid.sh: every pair of documents as files, so that the official checkers can judge them.
+    private static readonly string ExportFolder = Environment.GetEnvironmentVariable("COMPAT_EXPORT");
+
+    /// <param name="after">null if both are the same</param>
+    private static void Export(string set, int number, string key, byte[] before, byte[] after, string rules)
+    {
+        string[] parts = key.Split('|');
+        int start = Array.FindIndex(parts, p => p.StartsWith("Version", StringComparison.Ordinal));
+        string file = (set + number).Replace(" ", "-") + "." + string.Join(".", parts.Skip(start).Take(3)) + ".xml";
+        Directory.CreateDirectory(Path.Combine(ExportFolder, "old"));
+        Directory.CreateDirectory(Path.Combine(ExportFolder, "new"));
+        File.WriteAllBytes(Path.Combine(ExportFolder, "old", file), before);
+        if (after != null)
+        {
+            File.WriteAllBytes(Path.Combine(ExportFolder, "new", file), after);
+        }
+        lock (KnownDifferences.Used)
+        {
+            File.AppendAllText(Path.Combine(ExportFolder, "index.txt"), file + "\t" + rules + "\t" + key + "\n");
+        }
     }
 
     private static bool IsDocument(string text)

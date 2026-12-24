@@ -1009,90 +1009,17 @@ namespace s2industries.ZUGFeRD
         /// <returns>true if #SKONTO# or #VERZUG# format was found and parsed, false otherwise</returns>
         private static bool _tryReadXRechnungPaymentTerms(InvoiceDescriptor invoice, XmlNodeList nodes, XmlNamespaceManager nsmgr)
         {
-            // check if any node contains #SKONTO# or #VERZUG# in the description
-            bool found = false;
-            foreach (XmlNode node in nodes)
+            List<XmlNode> terms = nodes.Cast<XmlNode>().ToList();
+            if (!terms.Any(node => _HasStructuredPaymentTerms(XmlUtils.NodeAsString(node, ".//ram:Description", nsmgr))))
             {
-                string desc = XmlUtils.NodeAsString(node, ".//ram:Description", nsmgr);
-                if (desc.Contains("#SKONTO#") || desc.Contains("#VERZUG#"))
-                {
-                    found = true;
-                    break;
-                }
+                return false;
             }
 
-            if (!found)
-                return false;
-
-            foreach (XmlNode node in nodes)
+            foreach (XmlNode node in terms)
             {
-                string fullDescription = XmlUtils.NodeAsString(node, ".//ram:Description", nsmgr);
-                string[] allLines = fullDescription.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-
-                List<string> terms = new List<string>();
-                string description = "";
-
-                foreach (string rawLine in allLines)
-                {
-                    string trimmedLine = rawLine.Trim();
-                    if (string.IsNullOrEmpty(trimmedLine))
-                        continue;
-
-                    if (trimmedLine[0] == '#')
-                    {
-                        terms.Add(trimmedLine);
-                    }
-                    else
-                    {
-                        // preserve text descriptions
-                        if (string.IsNullOrEmpty(description))
-                            description = trimmedLine;
-                        else
-                            description = description + "\r\n" + trimmedLine;
-                    }
-                }
-
-                bool first = true;
-                foreach (string term in terms)
-                {
-                    PaymentTerms paymentTerms = new PaymentTerms();
-
-                    if (first)
-                    {
-                        paymentTerms.Description = description;
-                        paymentTerms.DueDate = XmlUtils.NodeAsDateTime(node, ".//ram:DueDateDateTime/udt:DateTimeString", nsmgr);
-                        first = false;
-                    }
-
-                    string[] parts = term.Split('#'); // [0] empty, [1] SKONTO/VERZUG, [2] TAGE=, [3] PROZENT=, [4] empty or BASISBETRAG=
-                    if (parts.Length >= 4)
-                    {
-                        if (parts[1] == "SKONTO")
-                            paymentTerms.PaymentTermsType = ZUGFeRD.PaymentTermsType.Skonto;
-                        else if (parts[1] == "VERZUG")
-                            paymentTerms.PaymentTermsType = ZUGFeRD.PaymentTermsType.Verzug;
-
-                        if (parts[2].StartsWith("TAGE="))
-                        {
-                            if (int.TryParse(parts[2].Substring(5), out int dueDays))
-                                paymentTerms.DueDays = dueDays;
-                        }
-
-                        if (parts[3].StartsWith("PROZENT="))
-                        {
-                            if (decimal.TryParse(parts[3].Substring(8), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal percentage))
-                                paymentTerms.Percentage = percentage;
-                        }
-
-                        if (parts.Length > 4 && parts[4].StartsWith("BASISBETRAG="))
-                        {
-                            if (decimal.TryParse(parts[4].Substring(12), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal baseAmount))
-                                paymentTerms.BaseAmount = baseAmount;
-                        }
-                    }
-
-                    invoice.PaymentTerms.Add(paymentTerms);
-                }
+                invoice.PaymentTerms.AddRange(_ParseStructuredPaymentTerms(
+                    XmlUtils.NodeAsString(node, ".//ram:Description", nsmgr),
+                    XmlUtils.NodeAsDateTime(node, ".//ram:DueDateDateTime/udt:DateTimeString", nsmgr)));
             }
 
             return true;

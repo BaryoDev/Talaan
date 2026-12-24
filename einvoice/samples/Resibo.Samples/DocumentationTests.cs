@@ -59,7 +59,7 @@ public class DocumentationTests
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
-    /// <summary>The German guides have the same pages, sections and code as the English ones.</summary>
+    /// <summary>The German guides have the same pages, sections, tables and code as the English ones.</summary>
     [TestMethod]
     public void BothLanguagesSayTheSame()
     {
@@ -68,7 +68,7 @@ public class DocumentationTests
             Assert.AreEqual(Outline(english), Outline(german), german);
 
         static string Outline(string page) => string.Join("\n", Regex.Matches(Block.Replace(Read(page), "\n$0\n"),
-            "^(#+) |^<!-- snippet: (.+) -->|^```(\\w+)$|^\\|-", RegexOptions.Multiline).Select(m => m.Groups[1].Value + m.Groups[2].Value + m.Groups[3].Value + (m.Value == "|-" ? "table" : "")));
+            "^(#+) |^<!-- snippet: (.+) -->|^```(\\w+)$|^\\|-", RegexOptions.Multiline).Select(m => m.Groups[1].Value + m.Groups[2].Value.Replace("-german", "") + m.Groups[3].Value + (m.Value == "|-" ? "table" : "")));
     }
 
     [TestMethod]

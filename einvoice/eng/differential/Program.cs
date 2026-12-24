@@ -11,6 +11,7 @@ if (args.Length == 0)
           xpath-compare <in.jsonl> <oracle.jsonl> [max shown]
           eval <file.xml> <expression>
           bench <rules.sch>[,<rules.sch>] <file.xml>...
+          once <rules.sch>[,<rules.sch>] <file.xml>
         """);
     return 2;
 }
@@ -24,6 +25,7 @@ switch (args[0])
     case "xpath-generate": ExpressionGenerator.Run(args[1], int.Parse(args[2]), int.Parse(args[3])); return 0;
     case "xpath-compare": return ExpressionComparison.Run(args[1], args[2], show);
     case "eval": Console.WriteLine(ExpressionComparison.Evaluate(File.ReadAllText(args[1]), args[2])); return 0;
+    case "once": Bench.Once(args[1].Split(','), args[2]); return 0;
     case "bench": Bench.Run(args[1].Split(','), args.Skip(2).ToArray()); return 0;
     default: Console.Error.WriteLine("Unknown command " + args[0]); return 2;
 }

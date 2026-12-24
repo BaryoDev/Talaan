@@ -28,6 +28,12 @@ namespace s2industries.ZUGFeRD
         public bool IncludeXmlComments { get; internal set; } = false;
         public bool AutomaticallyCleanInvalidCharacters { get; internal set; } = false;
 
+        /// <summary>Unit prices keep all their decimals, see <see cref="InvoiceOptionsBuilder.UseExactUnitPrices"/>.</summary>
+        public bool ExactUnitPrices { get; internal set; } = false;
+
+        /// <summary>No concessions to ZUGFeRD-csharp, see <see cref="InvoiceOptionsBuilder.UseStrictProfiles"/>.</summary>
+        public bool StrictProfiles { get; internal set; } = false;
+
 
         internal InvoiceFormatOptions Clone()
         {
@@ -35,7 +41,9 @@ namespace s2industries.ZUGFeRD
             {
                 XmlHeaderComments = new List<string>(this.XmlHeaderComments),
                 IncludeXmlComments = this.IncludeXmlComments,
-                AutomaticallyCleanInvalidCharacters = this.AutomaticallyCleanInvalidCharacters
+                AutomaticallyCleanInvalidCharacters = this.AutomaticallyCleanInvalidCharacters,
+                ExactUnitPrices = this.ExactUnitPrices,
+                StrictProfiles = this.StrictProfiles
             };
         } // !Clone()
     }

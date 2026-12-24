@@ -31,9 +31,14 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        return Run(args);
+    }
+
+    internal static int Run(string[] args)
+    {
         try
         {
-            Console.OutputEncoding = System.Text.Encoding.UTF8;
             var command = new Arguments(args);
             switch (command.Next())
             {

@@ -30,6 +30,10 @@ namespace s2industries.ZUGFeRD
     internal abstract class IInvoiceDescriptorWriter
     {
         protected Dictionary<string, string> _Namespaces = new Dictionary<string, string>();
+        /// <summary>Set at the beginning of Save(), never null.</summary>
+        protected InvoiceFormatOptions _Options = new InvoiceFormatOptions();
+
+
         public abstract void Save(InvoiceDescriptor descriptor, Stream stream, ZUGFeRDFormats format = ZUGFeRDFormats.CII, InvoiceFormatOptions options = null);
 
 
@@ -96,6 +100,28 @@ namespace s2industries.ZUGFeRD
 
             return Math.Round(value.Value, numDecimals, MidpointRounding.AwayFromZero).ToString($"F{numDecimals}", CultureInfo.InvariantCulture);
         } // !_formatDecimal()
+
+
+        /// <summary>
+        /// Days and percentage of a payment term as text, null if they are not set. Used in XRechnung, which has one text for all terms.
+        /// </summary>
+        protected string _GetStructuredPaymentTerm(PaymentTerms paymentTerms)
+        {
+            if (!paymentTerms.PaymentTermsType.HasValue || !paymentTerms.DueDays.HasValue || !paymentTerms.Percentage.HasValue)
+            {
+                return null;
+            }
+
+            if (paymentTerms.PaymentTermsType == PaymentTermsType.Verzug)
+            {
+                // BR-DE-18: only cash discount has a structured form, a line "#VERZUG#..." is rejected
+                return $"Verzugszinsen nach {paymentTerms.DueDays} Tagen: {_formatDecimal(paymentTerms.Percentage)} %" +
+                    (paymentTerms.BaseAmount.HasValue ? $" auf {_formatDecimal(paymentTerms.BaseAmount)}" : "");
+            }
+
+            return $"#{paymentTerms.PaymentTermsType.Value.EnumToString().ToUpperInvariant()}#TAGE={paymentTerms.DueDays}#PROZENT={_formatDecimal(paymentTerms.Percentage)}" +
+                (paymentTerms.BaseAmount.HasValue ? $"#BASISBETRAG={_formatDecimal(paymentTerms.BaseAmount)}" : "") + "#";
+        } // !_GetStructuredPaymentTerm()
 
 
         /// <summary>

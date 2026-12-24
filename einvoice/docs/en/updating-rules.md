@@ -12,7 +12,17 @@ older releases where they are still needed. `GermanRules.ForDate` picks the rele
 
 <!-- snippet: choose-rules -->
 ```csharp
-.
+// The rules that apply on a day, here the day of the invoice
+var byDate = new InvoiceChecker(GermanRules.ForDate(new DateTime(2027, 1, 15)));
+
+// Several rule sets: for each invoice, the first one that knows its profile decides
+var german = new InvoiceChecker(GermanRules.Current, En16931Rules.Current);
+
+// Only the European base rules, for invoices that declare no national profile
+var european = new InvoiceChecker(En16931Rules.Current);
+
+foreach (RuleSet rules in GermanRules.All)
+    Console.WriteLine($"{rules.Info}, from {rules.Info.ValidFrom:yyyy-MM-dd}: {rules.Info.Origin}");
 ```
 
 `Current` is the newest release in the package. It can change with a package update, also before the release
@@ -30,7 +40,8 @@ applies. If you need the same result every time, name the release, for example
 The KoSIT download contains compiled rules (`.xsl`). Resibo needs their source. Unpack the
 [XRechnung Schematron](https://github.com/itplr-kosit/xrechnung-schematron/releases) and the
 [EN 16931 rules](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases) of the versions named in the
-release notes into the same folder.
+release notes into the same folder. The report then names the rule files and not their versions, so note the
+versions yourself.
 
 ```bash
 resibo validate --rules ./xrechnung-new invoice.xml
@@ -42,7 +53,8 @@ Rule files are programs. Load only files that you trust.
 
 A job in this repository compares the versions in `eng/rules-watch.json` with the releases of the publishers
 every week. It opens an issue when there is something new. It does not change the rules by itself: a person or
-an agent adds the files, and the tests compare the verdicts with the official Java checker before a release.
+an agent adds the files, and the tests compare the verdicts with the official Java checker before a release. Factur-X and UBL.BE have
+no public repository to watch, so they are checked by hand.
 
 ## For maintainers
 

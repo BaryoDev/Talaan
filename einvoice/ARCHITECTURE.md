@@ -71,8 +71,39 @@ public enum Severity { Information, Warning, Error, Fatal }
 one JSON object per input line:
 `{"file","valid","scenario","schemaValid","findings":[{"id","severity":"fatal|error|warning|information","location","message"}],"error"}`
 
+Without options the German rules run as the official KoSIT checker runs them. `--rules <dir>` alone
+reads a folder with a `scenarios.xml` (KoSIT style) or a folder of `.sch` files. The second form has
+no format check and no scenarios: every rule file for the syntax of the document runs.
+
+`--ruleset <name>` chooses rules by name. `--rules <dir>` then names the folder of local rule files,
+laid out as `resibo rules fetch` lays them out (`peppol/3.0.22/sch`, `facturx/2.5.2_1.09.2`, `fr`, `be`).
+
+| Name | Runs | `valid` means |
+|---|---|---|
+| `auto` (default) | German rules; plain Peppol invoices use Peppol 3.0.22 if it is there | as KoSIT decides |
+| `cen-1.3.16`, `cen-1.3.17`, `xrechnung` | those rules, chosen by the root element alone | format check passed, no fatal or error finding |
+| `peppol-3.0.22`, `peppol-3.1.0` | CEN and Peppol rules of that release | the same |
+| `facturx-2.5.2`, `facturx-2.6` | schema and rules of the declared profile | the same |
+| `fr-ctc-1.4.0.04`, `ubl.be-1.31`, `ksef-fa3` | see `docs/countries.md` | the same |
+
+With a named rule set the rules run even when the format check fails, and severities are those of the
+rule files. Rule set names, the JSON fields and exit codes (0 all valid, 1 not all valid, 2 the command
+could not run) do not change within a major version.
+
 `resibo extract --batch <list> --out-dir <dir>` writes the XML embedded in each PDF
 to `<dir>/<pdf file name>.xml`.
+
+## Known differences from the official tools
+
+- Messages of the format check (ids `cvc-...`) are worded differently, and there may be more or fewer of
+  them. Whether the check passes is compared with Xerces, see `eng/oracle`.
+- When a rule meets a value it cannot compute with, Saxon reports an error for the whole rule file. This
+  library may report the failed rule instead, because it evaluates variables only when needed. Both
+  reject the document. Seen with damaged dates in the French BR-FR-03 rules.
+- Locations follow the KoSIT style. CEN, Peppol and Factur-X files compiled with other tools write the
+  same places in another notation.
+- A schema of your own may not use minInclusive or maxInclusive values with more than 28 digits:
+  System.Xml refuses to load it. None of the official schemas does.
 
 ## Hostile input
 

@@ -35,14 +35,30 @@ In code, with the packages `Resibo.Validation` and `Resibo.Rules.Germany`:
 
 <!-- snippet: check -->
 ```csharp
-.
+var checker = new InvoiceChecker(GermanRules.Current);
+
+using FileStream file = File.OpenRead("invoice.xml");
+CheckResult result = checker.Check(file);
+
+Console.WriteLine(result.IsValid ? "Passed" : "Failed");
+Console.WriteLine("Rules run: " + string.Join("; ", result.RulesChecked));
+foreach (Finding finding in result.Findings)
+    Console.WriteLine($"{finding.Severity} {finding.RuleId}: {finding.Message}");
 ```
 
 On the command line, with the tool `Resibo.Cli`:
 
 <!-- snippet: cli/validate-rules -->
 ```console
-.
+$ resibo validate no-reference.xml
+no-reference.xml
+  FAILED the rules listed below
+  Kind of document: EN16931 XRechnung (UBL Invoice)
+  Rule errors: 1
+    BR-DE-15  [BR-DE-15] Das Element "Buyer reference" (BT-10) muss übermittelt werden.
+      What to do: Add the buyer reference (BT-10). Public buyers in Germany give you a Leitweg-ID for this; for other buyers any reference they named will do.
+      at line 2 /Invoice
+  Rules run: XML Schema UBL Invoice 2.1; EN 16931 rules (UBL) 1.3.16; XRechnung rules (UBL) 2.6.0
 ```
 
 The result keeps two things apart. A format error means the XML itself is built wrong. A rule error
@@ -53,12 +69,23 @@ means the XML is fine but its content breaks a business rule. More in
 
 <!-- snippet: load -->
 ```csharp
-.
+InvoiceDescriptor loaded = InvoiceDescriptor.Load("xrechnung-ubl.xml");
+
+Console.WriteLine($"{loaded.InvoiceNo} from {loaded.Seller.Name}: {loaded.DuePayableAmount} {loaded.Currency}");
+foreach (TradeLineItem line in loaded.TradeLineItems)
+    Console.WriteLine($"{line.BilledQuantity} x {line.Name}");
 ```
 
 <!-- snippet: save -->
 ```csharp
-.
+InvoiceDescriptor invoice = CreateInvoice();
+
+// XRechnung, in one of its two XML formats
+invoice.Save("xrechnung-ubl.xml", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL);
+invoice.Save("xrechnung-cii.xml", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.CII);
+
+// ZUGFeRD / Factur-X, profile EN 16931 (called Comfort here)
+invoice.Save("factur-x.xml", ZUGFeRDVersion.Version23, Profile.Comfort);
 ```
 
 [Getting started](docs/en/getting-started.md) shows how to build the invoice. For ZUGFeRD and Factur-X
@@ -70,7 +97,7 @@ as a PDF, see [PDF invoices](docs/en/pdf-invoices.md).
 | --- | --- | --- | --- |
 | Germany | XRechnung 3.0.2 and plain EN 16931, in UBL and CII | included | Same verdict, rule numbers and places as the official Java validator on all 339 open test files we have. |
 | Poland | KSeF FA(3): official schema and the documented file checks | included | Schema verdicts match a Java reference except for 4 of 40,048, which look like an error in the reference. The file checks have never been compared with KSeF. |
-| France | FNFE-MPE rules for the reform, Factur-X profiles | you place them | Same verdict on the open files we have. On changed copies a few verdicts differ. |
+| France | FNFE-MPE rules for the reform, Factur-X profiles | you place them | Same verdict as the reference on the open files we have, and on nearly all of several thousand changed copies. |
 | Belgium | Peppol BIS Billing 3, and the older UBL.BE | Peppol: fetched. UBL.BE: you place them | UBL.BE: same verdict on the open files we have. The Peppol comparison is still running. |
 
 A test on a separate hidden set of files has not been run yet. No country has been compared with the

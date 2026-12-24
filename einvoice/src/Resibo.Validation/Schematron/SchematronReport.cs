@@ -15,6 +15,9 @@ internal sealed class SchematronReport
 
     /// <summary>Code and text of the XPath error that ended the check; null when the check ran to its end.</summary>
     public string? DynamicError { get; }
+
+    /// <summary>Work done, in the unit of the limit in <see cref="XPath.Env.DefaultBudget"/>.</summary>
+    public long Steps { get; init; }
 }
 
 /// <summary>A failed assert or a successful report.</summary>

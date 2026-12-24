@@ -27,7 +27,8 @@ internal sealed class SchematronSchema
     public static SchematronSchema Load(string href, Func<string, Stream> open, string? phase = null) =>
         new SchematronLoader(open).Load(href, phase);
 
-    public SchematronReport Validate(XdmDocument document) => Validate(document, Env.DefaultBudget, null);
+    public SchematronReport Validate(XdmDocument document) =>
+        Validate(document, Env.DefaultBudget + (long)Env.BudgetPerNode * document.Root.LastDescendantOrder, null);
 
     internal SchematronReport Validate(XdmDocument document, long budget, DateTimeOffset? now)
     {
@@ -47,9 +48,9 @@ internal sealed class SchematronSchema
         }
         catch (XPathException e)
         {
-            return new SchematronReport(findings, e.ToString());
+            return new SchematronReport(findings, e.ToString()) { Steps = budget - env.Budget };
         }
-        return new SchematronReport(findings, null);
+        return new SchematronReport(findings, null) { Steps = budget - env.Budget };
     }
 }
 

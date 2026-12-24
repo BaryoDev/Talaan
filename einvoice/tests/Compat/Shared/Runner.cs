@@ -55,6 +55,26 @@ public static class Runner
         }
     }
 
+    /// <summary>Invoices that differ from a full, valid one in a single property, and full ones without a random part.</summary>
+    public static IEnumerable<KeyValuePair<string, byte[]>> FromPropertyWalk()
+    {
+        foreach (PropertyWalk.Step step in PropertyWalk.Changes().Concat(PropertyWalk.Removals()))
+        {
+            foreach (KeyValuePair<string, byte[]> output in AllTargets((step.Value == null ? "without|" : "with|") + step.Base + "|" + step.Path, step.Build, false, false))
+            {
+                yield return output;
+            }
+        }
+        for (int seed = 0; seed < 80; seed++)
+        {
+            int current = seed;
+            foreach (KeyValuePair<string, byte[]> output in AllTargets("subset|" + seed, () => PropertyWalk.Subset(current), true, false))
+            {
+                yield return output;
+            }
+        }
+    }
+
     /// <summary>Loads every file, dumps what was read and writes it again.</summary>
     public static IEnumerable<KeyValuePair<string, byte[]>> FromFiles(IEnumerable<string> files)
     {

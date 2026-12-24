@@ -72,6 +72,7 @@ namespace s2industries.ZUGFeRD
             long streamPosition = stream.Position;
 
             this._Descriptor = descriptor;
+            this._Options = options ?? new InvoiceFormatOptions();
             _validateAdvancePayments();
             this._Writer = new ProfileAwareXmlTextWriter(stream, descriptor.Profile, options?.AutomaticallyCleanInvalidCharacters ?? false);
             this._Writer.SetNamespaces(_Namespaces);
@@ -215,7 +216,7 @@ namespace s2industries.ZUGFeRD
                 _Writer.WriteOptionalElementString("ram", "ModelName", tradeLineItem.ModelName, Profile.Extended); // BT-X-536, Modellbezeichnung des Artikels
 
                 // BG-32, Artikelattribute
-                if (tradeLineItem.ApplicableProductCharacteristics?.Any() == true)
+                if ((tradeLineItem.ApplicableProductCharacteristics?.Any() == true) && !(_Options.StrictProfiles && (descriptor.Profile == Profile.Basic)))
                 {
                     foreach (var productCharacteristic in tradeLineItem.ApplicableProductCharacteristics)
                     {
@@ -385,7 +386,7 @@ namespace s2industries.ZUGFeRD
                     bool hasGrossUnitPrice = tradeLineItem.GrossUnitPrice.HasValue;
                     bool hasAllowanceCharges = tradeLineItem.GetTradeAllowanceCharges().Count > 0;
 
-                    if ((descriptor.Profile == Profile.XRechnung) || (descriptor.Profile == Profile.XRechnung1) || (descriptor.Profile == Profile.Comfort))
+                    if ((descriptor.Profile == Profile.XRechnung) || (descriptor.Profile == Profile.XRechnung1) || (descriptor.Profile == Profile.Comfort) || (descriptor.Profile == Profile.Basic))
                     {
                         // PEPPOL-EN16931-R046: For XRechnung, both must be present
                         needToWriteGrossUnitPrice = hasGrossUnitPrice && hasAllowanceCharges;
@@ -398,7 +399,7 @@ namespace s2industries.ZUGFeRD
 
                     if (needToWriteGrossUnitPrice)
                     {
-                        _Writer.WriteStartElement("ram", "GrossPriceProductTradePrice", PROFILE_COMFORT_EXTENDED_XRECHNUNG);
+                        _Writer.WriteStartElement("ram", "GrossPriceProductTradePrice", PROFILE_COMFORT_EXTENDED_XRECHNUNG | Profile.Basic);
                         _writeOptionalAdaptiveAmount(_Writer, "ram", "ChargeAmount", tradeLineItem.GrossUnitPrice, 2, 4);   // BT-148
                         if (tradeLineItem.GrossQuantity.HasValue)
                         {
@@ -1010,8 +1011,9 @@ namespace s2industries.ZUGFeRD
 
                     _Writer.WriteStartElement("ram", "PayerPartyDebtorFinancialAccount", ALL_PROFILES ^ Profile.Minimum);
                     _Writer.WriteElementString("ram", "IBANID", account.IBAN);
-                    _Writer.WriteOptionalElementString("ram", "AccountName", account.Name, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
-                    _Writer.WriteOptionalElementString("ram", "ProprietaryID", account.ID);
+                    // Factur-X has only the IBAN here (BT-91)
+                    _Writer.WriteOptionalElementString("ram", "AccountName", account.Name, Profile.XRechnung1 | Profile.XRechnung);
+                    _Writer.WriteOptionalElementString("ram", "ProprietaryID", account.ID, Profile.XRechnung1 | Profile.XRechnung);
                     _Writer.WriteEndElement(); // !PayerPartyDebtorFinancialAccount
 
                     _Writer.WriteEndElement(); // !SpecifiedTradeSettlementPaymentMeans
@@ -1129,20 +1131,7 @@ namespace s2industries.ZUGFeRD
                                     sbPaymentNotes.Append("\n");
                                 }
 
-                                if ((paymentTerms.PaymentTermsType == PaymentTermsType.Verzug) && paymentTerms.DueDays.HasValue && paymentTerms.Percentage.HasValue)
-                                {
-                                    // BR-DE-18: only cash discount has a structured form, a line "#VERZUG#..." is rejected
-                                    sbPaymentNotes.Append($"Verzugszinsen nach {paymentTerms.DueDays} Tagen: {_formatDecimal(paymentTerms.Percentage)} %");
-                                    sbPaymentNotes.Append(paymentTerms.BaseAmount.HasValue ? $" auf {_formatDecimal(paymentTerms.BaseAmount)}" : "");
-                                }
-                                else if (paymentTerms.PaymentTermsType.HasValue && paymentTerms.DueDays.HasValue && paymentTerms.Percentage.HasValue)
-                                {
-                                    sbPaymentNotes.Append($"#{((PaymentTermsType)paymentTerms.PaymentTermsType).EnumToString<PaymentTermsType>().ToUpperInvariant()}");
-                                    sbPaymentNotes.Append($"#TAGE={paymentTerms.DueDays}");
-                                    sbPaymentNotes.Append($"#PROZENT={_formatDecimal(paymentTerms.Percentage)}");
-                                    sbPaymentNotes.Append(paymentTerms.BaseAmount.HasValue ? $"#BASISBETRAG={_formatDecimal(paymentTerms.BaseAmount)}" : "");
-                                    sbPaymentNotes.Append("#");
-                                }
+                                sbPaymentNotes.Append(_GetStructuredPaymentTerm(paymentTerms));
                             }
                             else
                             {
@@ -1696,7 +1685,7 @@ namespace s2industries.ZUGFeRD
             }
             else
             {
-                writer.WriteValue(_formatDecimal(value.Value, maxNumDecimals));
+                writer.WriteValue(_Options.ExactUnitPrices ? _formatDecimalKeepingPrecision(value.Value, numDecimals) : _formatDecimal(value.Value, maxNumDecimals));
             }
         } // !_writeOptionalAdaptiveValue()
 
@@ -2027,9 +2016,8 @@ namespace s2industries.ZUGFeRD
                 // for buyer : BT-48
                 foreach (TaxRegistration taxRegistration in taxRegistrations.Where(tr => !String.IsNullOrWhiteSpace(tr.No)))
                 {
-                    // FC allowed only in Comfort, Extended and XRechnung profile for SellerTradeParty (and TODO: ItemSellerTradeParty)
-                    if (taxRegistration.SchemeID == TaxRegistrationSchemeID.FC
-                        && !(partyType == PartyTypes.SellerTradeParty && this._Descriptor.Profile.In(Profile.Extended, Profile.Comfort, Profile.XRechnung1, Profile.XRechnung)))
+                    // Only the seller has a tax number (BT-32), Factur-X allows it from Minimum on
+                    if ((taxRegistration.SchemeID == TaxRegistrationSchemeID.FC) && (partyType != PartyTypes.SellerTradeParty))
                     {
                         continue;
                     }
@@ -2064,7 +2052,7 @@ namespace s2industries.ZUGFeRD
 
             // Both elements carry the same term (BT-41, BT-56), only one is allowed: CII-SR-465, CII-SR-466.
             writer.WriteOptionalElementString("ram", "PersonName", contact.Name);
-            if (String.IsNullOrWhiteSpace(contact.Name) || (this._Descriptor.Profile == Profile.Extended))
+            if (String.IsNullOrWhiteSpace(contact.Name) || ((this._Descriptor.Profile == Profile.Extended) && !_Options.StrictProfiles))
             {
                 writer.WriteOptionalElementString("ram", "DepartmentName", contact.OrgUnit);
             }

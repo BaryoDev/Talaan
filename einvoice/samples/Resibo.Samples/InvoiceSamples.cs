@@ -13,6 +13,9 @@ public class InvoiceSamples
         var invoice = InvoiceDescriptor.CreateInvoice("2027-0042", date, CurrencyCodes.EUR);
         invoice.ActualDeliveryDate = date;
 
+        // BT-23, needed by XRechnung. This is the usual value.
+        invoice.BusinessProcess = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
+
         // BT-10. A public buyer in Germany gives you a Leitweg-ID for this field.
         invoice.ReferenceOrderNo = "04011000-12345-03";
 
