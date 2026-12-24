@@ -28,17 +28,23 @@ class ZugferdReport {
             });
             validator.validate(new StreamSource(new File(file)));
             var svrl = new StringWriter();
-            rules.newTransformer().transform(new StreamSource(new File(file)), new StreamResult(svrl));
             var report = new StringBuilder();
             var accepted = valid[0];
+            try {
+                rules.newTransformer().transform(new StreamSource(new File(file)), new StreamResult(svrl));
+            } catch (TransformerException stopped) {
+                // Some rules break off when an element that may appear once appears twice.
+                svrl = new StringWriter();
+                accepted = false;
+            }
             if (!valid[0]) report.append("<rep:message id=\"val-xsd\" code=\"format\"/>\n");
-            var found = java.util.regex.Pattern.compile("<svrl:(?:failed-assert|successful-report)\\b([^>]*)>").matcher(svrl);
+            var found = java.util.regex.Pattern.compile("<svrl:(?:failed-assert|successful-report)\\b([^>]*)>").matcher(svrl.toString());
             while (found.find()) {
                 var id = java.util.regex.Pattern.compile("\\sid=\"([^\"]*)\"").matcher(found.group(1));
                 report.append("<rep:message id=\"val-sch\" code=\"").append(id.find() ? id.group(1) : "UNSPECIFIC").append("\"/>\n");
                 if (!found.group(1).contains("flag=\"warning\"")) accepted = false;
             }
-            report.append(accepted ? "<rep:accept/>" : "<rep:reject/>");
+            report.append(accepted ? "<rep:accept></rep:accept>" : "<rep:reject></rep:reject>");
             var name = Path.of(file).getFileName().toString().replaceAll("\\.xml$", "");
             Files.writeString(Path.of(args[3], name + "-report.xml"), report);
         }

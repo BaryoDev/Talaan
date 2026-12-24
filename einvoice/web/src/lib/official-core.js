@@ -123,8 +123,14 @@ self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRule
     result.checked.push({ name: scenario.schemaName, kind: "format" });
     if (schema.valid || scenario.rulesAfterFormatError) {
       for (const step of scenario.rules) {
-        const output = saxon.transform({ stylesheetInternal: rules.get(step.file).stylesheet, stylesheetBaseURI: rules.get(step.file).base,
-          documentPool: rules.get(step.file).documents, sourceText: xml, destination: "serialized" }, "sync");
+        let output;
+        try { output = saxon.transform({ stylesheetInternal: rules.get(step.file).stylesheet, stylesheetBaseURI: rules.get(step.file).base,
+          documentPool: rules.get(step.file).documents, sourceText: xml, destination: "serialized" }, "sync"); }
+        catch (error) {
+          // A rule file that breaks off means rejection, as in the official Java tool. The next one still runs.
+          result.stopped = `${step.name}: the official rules broke off on this file. ${String(error.message ?? error).replace(/\s+/g, " ")}`;
+          continue;
+        }
         for (const finding of readFindings(output.principalResult, step.name)) {
           (isRoundingMistake(finding, document) ? result.corrected : result.findings).push(finding);
         }
@@ -132,7 +138,7 @@ self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRule
       }
       for (const finding of result.findings) finding.severity = scenario.severities[finding.id] ?? finding.severity;
     }
-    result.accepted = result.scenario !== null && schema.valid && !result.findings.some((f) => f.severity === "error");
+    result.accepted = result.scenario !== null && schema.valid && !result.stopped && !result.findings.some((f) => f.severity === "error");
     result.milliseconds = Math.round(performance.now() - started);
     return result;
   }

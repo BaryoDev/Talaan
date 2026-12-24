@@ -27,7 +27,7 @@ Last looked up on 24 December 2026.
 | ZUGFeRD / Factur-X (FeRD, FNFE-MPE) | 2.5.2 / 1.09.2, 2.6 / 1.10.0 | yes, Apache-2.0 | `facturx-2.5.2`, `facturx-2.6` |
 | KSeF FA(3) (Polish Ministry of Finance) | 1-0E | yes, MIT | `ksef-fa3` |
 | Peppol BIS Billing 3 (OpenPeppol) | 3.0.22, 3.1.0 | no, fetch | `peppol-3.0.22`, `peppol-3.1.0` |
-| French reform (FNFE-MPE) | 1.4.0.04 | no, place by hand | `fr-ctc-1.4.0.04` |
+| French reform (FNFE-MPE) | 1.4.0.04 | no, fetched | `fr-ctc-1.4.0.04` |
 | UBL.BE (software vendors, not official) | 1.31 | no, place by hand | `ubl.be-1.31` |
 
 `resibo rules list` shows this list with the state on your computer.
@@ -94,8 +94,8 @@ RuleSet peppol = BelgianRules.LoadPeppol(folder, "3.0.22");
 var checker = new InvoiceChecker(GermanRules.Current, peppol);
 ```
 
-For the others, `resibo rules fetch` with their name tells where to get the files and where to put them.
-The folders are:
+The French files are downloaded the same way with `resibo rules fetch fr`. UBL.BE has no download:
+there the command tells where to get the files and where to put them. The folders are:
 
 | Rules | Folder below the rules folder | In code |
 | --- | --- | --- |

@@ -27,7 +27,7 @@ Zuletzt nachgesehen am 24. Dezember 2026.
 | ZUGFeRD / Factur-X (FeRD, FNFE-MPE) | 2.5.2 / 1.09.2, 2.6 / 1.10.0 | ja, Apache-2.0 | `facturx-2.5.2`, `facturx-2.6` |
 | KSeF FA(3) (polnisches Finanzministerium) | 1-0E | ja, MIT | `ksef-fa3` |
 | Peppol BIS Billing 3 (OpenPeppol) | 3.0.22, 3.1.0 | nein, abrufen | `peppol-3.0.22`, `peppol-3.1.0` |
-| Reform in Frankreich (FNFE-MPE) | 1.4.0.04 | nein, selbst ablegen | `fr-ctc-1.4.0.04` |
+| Reform in Frankreich (FNFE-MPE) | 1.4.0.04 | nein, per Abruf | `fr-ctc-1.4.0.04` |
 | UBL.BE (Softwarehersteller, nicht amtlich) | 1.31 | nein, selbst ablegen | `ubl.be-1.31` |
 
 `resibo rules list` zeigt diese Liste mit dem Stand auf dem eigenen Rechner.
@@ -94,8 +94,8 @@ RuleSet peppol = BelgianRules.LoadPeppol(folder, "3.0.22");
 var checker = new InvoiceChecker(GermanRules.Current, peppol);
 ```
 
-Bei den übrigen sagt `resibo rules fetch` mit dem jeweiligen Namen, woher die Dateien kommen und wohin sie gehören. Die
-Ordner sind:
+Die französischen Dateien lädt `resibo rules fetch fr` auf dieselbe Weise. Für UBL.BE gibt es keinen
+Abruf: Dort sagt der Befehl, woher die Dateien kommen und wohin sie gehören. Die Ordner sind:
 
 | Regeln | Ordner unterhalb des Regelordners | Im Code |
 | --- | --- | --- |

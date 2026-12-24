@@ -56,7 +56,7 @@
     } else if (result.noRules) {
       fill(body, answer("none", "No verdict"), el("p", {}, "The chosen rules do not cover this type of invoice."),
         result.checked.length && el("p", {}, `The general European rules found: ${count(result.findings)}. That is for information only.`));
-    } else if (result.stopped) {
+    } else if (result.unreadable) {
       fill(body, answer("rejected", "Rejected"), el("p", {}, result.stopped));
     } else {
       const rules = result.findings;
@@ -64,8 +64,9 @@
         answer(result.accepted ? "accepted" : "rejected", !result.accepted ? "Rejected" : result.partial ? "Schema accepts it" : "Accepted"),
         el("dl", { className: "facts" },
           el("dt", {}, "Format"), el("dd", {}, result.formatValid ? "fine" : plural(result.formatErrors.length, "error")),
-          el("dt", {}, "Rules"), el("dd", {}, result.partial ? "cannot run here" : result.formatValid || rulesRan(result) ? count(rules) : "not run, format first"),
-          el("dt", {}, "Time"), el("dd", {}, result.milliseconds < 10 ? "under 0.01 s" : `${(result.milliseconds / 1000).toFixed(2)} s`)));
+          el("dt", {}, "Rules"), el("dd", {}, result.partial ? "cannot run here" : result.stopped ? "broke off" : result.formatValid || rulesRan(result) ? count(rules) : "not run, format first"),
+          el("dt", {}, "Time"), el("dd", {}, result.milliseconds < 10 ? "under 0.01 s" : `${(result.milliseconds / 1000).toFixed(2)} s`)),
+        result.stopped && el("p", { className: "quiet" }, result.stopped));
     }
   }
 

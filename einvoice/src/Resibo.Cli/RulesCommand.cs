@@ -58,14 +58,15 @@ internal static class RulesCommand
             Console.WriteLine(string.Format(how, Path.Combine(RuleSets.CacheFolder, RuleCatalog.FolderOf(id))));
             return 2;
         }
-        var entry = RuleCatalog.All.FirstOrDefault(c => c.Id == id)
+        var entry = RuleCatalog.Find(id)
             ?? throw new CommandException($"'{id}' cannot be fetched. Available: {string.Join(", ", RuleCatalog.All.Select(c => c.Id).Concat(RuleCatalog.ByHand.Keys))}.");
+        id = entry.Id;
         Console.WriteLine($"{entry.Title}");
         Console.WriteLine($"Publisher: {entry.Publisher}");
         Console.WriteLine($"Terms: {entry.Terms}");
         if (!yes)
         {
-            Console.Write("Download for your own use? [y/N] ");
+            Console.Write($"Download {entry.Files.Count} files for your own use? [y/N] ");
             if (Console.ReadLine()?.Trim().ToLowerInvariant() is not ("y" or "yes" or "j" or "ja")) return 2;
         }
 
@@ -74,6 +75,7 @@ internal static class RulesCommand
         var downloads = new List<(string Path, byte[] Bytes)>();
         foreach (var file in entry.Files)
         {
+            // Files named by path only: nothing else of the repository is downloaded.
             var bytes = client.GetByteArrayAsync(entry.BaseUrl + file.Url).GetAwaiter().GetResult();
             var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
             if (hash != file.Sha256)

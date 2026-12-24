@@ -111,7 +111,7 @@ as a PDF, see [PDF invoices](docs/en/pdf-invoices.md).
 | Germany | XRechnung 3.0.2 and plain EN 16931, in UBL and CII | included | Same verdict, rule numbers and places as the official Java validator on all 339 open test files we have. |
 | Germany, France | ZUGFeRD 2.5.2 and 2.6 (Factur-X 1.09.2 and 1.10.0), all profiles from MINIMUM to EXTENDED | included | Same verdict and same findings as a Java reference on 2,600 files for each version. Most of them are open samples with mistakes put in by our tests. |
 | Poland | KSeF FA(3): official schema and the documented file checks | included | Schema verdicts match a Java reference except for 4 of 40,048, which look like an error in the reference. The file checks have never been compared with KSeF. |
-| France | FNFE-MPE rules for the reform | you place them | Same verdict as a Java reference on 4,135 files, again mostly changed samples. |
+| France | FNFE-MPE rules for the reform | fetched | Same verdict as a Java reference on 4,135 files, again mostly changed samples. |
 | Belgium | Peppol BIS Billing 3, and the older UBL.BE | Peppol: fetched. UBL.BE: you place them | Same verdict as a reference on 1,076 Peppol files in UBL for each version and on 1,047 UBL.BE files. Peppol files in CII have not been compared. |
 
 A test on a separate hidden set of files has not been run yet. No country has been compared with the
@@ -134,8 +134,8 @@ live system of a tax administration. Details are in [Countries and rules](docs/e
 
 Some rule files are not included because their publishers do not clearly allow others to pass them on.
 This concerns Peppol, the French reform and UBL.BE. The French files, for example, name two different
-licences: Apache-2.0 in the repository and EUPL in the files. For Peppol, `resibo rules fetch` downloads the files from the
-publisher to your computer and compares them with a known checksum. The files are then for your use.
+licences: Apache-2.0 in the repository and EUPL in the files. For Peppol and France, `resibo rules fetch`
+downloads the files from the publisher to your computer and compares them with a known checksum. The files are then for your use.
 
 ## Limits
 

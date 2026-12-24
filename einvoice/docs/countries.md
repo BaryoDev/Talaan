@@ -23,7 +23,7 @@ Germany is described in the main documentation.
 | Belgium | `peppol-3.0.22`, `peppol-3.1.0` | Peppol BIS Billing 3 | no | partly proven |
 | Belgium | `ubl.be-1.31` | GLOBALUBL.BE 1.31, third party | no | partly proven |
 
-"No" means the publisher's licence is missing or unclear, so the rule files are not in our packages. They must be on your computer first. `resibo rules fetch peppol-3.0.22` downloads the Peppol files. For the French and UBL.BE sets the same command only says where the files come from and which folder they belong in.
+"No" means the publisher's licence is missing or unclear, so the rule files are not in our packages. They must be on your computer first. `resibo rules fetch peppol-3.0.22` downloads the Peppol files and `resibo rules fetch fr` the French ones. For UBL.BE the same command only says where the files come from and which folder they belong in.
 
 ## Poland
 

@@ -86,6 +86,23 @@ public class CommandLineTests
     }
 
     [TestMethod]
+    public void DownloadsNameSingleFilesAtAFixedVersionWithTheirHash()
+    {
+        Assert.AreEqual("fr-ctc-1.4.0.04", RuleCatalog.Find("fr")!.Id);
+        foreach (var set in RuleCatalog.All)
+        {
+            StringAssert.Matches(set.BaseUrl, new("^https://raw\\.githubusercontent\\.com/[^/]+/[^/]+/[0-9a-f]{40}/"));
+            Assert.AreNotEqual("", set.Terms);
+            foreach (var file in set.Files)
+            {
+                StringAssert.Matches(file.Sha256, new("^[0-9a-f]{64}$"));
+                StringAssert.Matches(file.Path, new("^(peppol|fr)/[A-Za-z0-9._/-]+$"));
+                Assert.IsFalse(file.Path.Contains(".."));
+            }
+        }
+    }
+
+    [TestMethod]
     public void OwnSourcesInAFolderAreNeverReplacedByBundledOnes()
     {
         // RuleSets.Create may use bundled sources only for a folder without any .sch file.

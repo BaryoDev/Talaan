@@ -304,8 +304,22 @@ internal static class KnownDifferences
                 && e.Parent.Name.LocalName is "ContractReferencedDocument" or "DespatchAdviceReferencedDocument" or "ReceivingAdviceReferencedDocument")) && string.IsNullOrWhiteSpace(e.Value)).ToArray())
             {
                 Use("C16 no empty elements");
-                e.Value = "";
-                RemoveWithEmptyParents(e);
+                XElement parent = e;
+                while (parent != null && !parent.Name.LocalName.StartsWith("ApplicableHeader", StringComparison.Ordinal) && string.IsNullOrWhiteSpace(parent.Value))
+                {
+                    XElement child = parent;
+                    parent = parent.Parent;
+                    child.Remove();
+                }
+            }
+            // a draft without a seller has neither of them; xml comments keep their parent
+            foreach (string name in new[] { "ApplicableHeaderTradeAgreement", "ApplicableHeaderTradeDelivery" })
+            {
+                XElement group = transaction.Element(Ram + name), ourGroup = ourTransaction.Element(Ram + name);
+                if (group == null || ourGroup == null)
+                {
+                    RemoveIfEmpty(group ?? (name == "ApplicableHeaderTradeAgreement" ? ourGroup : null));
+                }
             }
         }
         XElement[] lines = transaction.Elements(Ram + "IncludedSupplyChainTradeLineItem").ToArray();

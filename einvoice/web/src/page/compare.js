@@ -28,7 +28,8 @@
     if (ours.noRules && official.noRules) return "The chosen rules do not cover this type of invoice.";
     if (ours.unreadable && official.unreadable) return "Both reject this file. It is not readable XML.";
     if (ours.unreadable || official.unreadable) return "The two answers differ.";
-    if (ours.stopped || official.stopped) return "One of the two could not finish.";
+    if (ours.stopped && official.stopped) return "Both reject this invoice. The rules cannot be run to the end on it.";
+    if ((ours.stopped || official.stopped) && (ours.accepted || official.accepted)) return "The two answers differ.";
     if (official.partial && ours.formatValid && official.formatValid && !ours.accepted) return "The official schema accepts this invoice. Our library checks more, and rejects it.";
     if (ours.accepted !== official.accepted) return "The two answers differ.";
     const rows = alignFindings(ours.findings, official.findings, official.partial);

@@ -51,11 +51,6 @@
    "accepted": false,
    "formatValid": false,
    "ids": []
-  },
-  "factur-x": {
-   "accepted": true,
-   "formatValid": true,
-   "ids": []
   }
  }
 }

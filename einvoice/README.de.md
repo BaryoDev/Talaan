@@ -113,7 +113,7 @@ Factur-X als PDF behandelt die Seite [PDF-Rechnungen](docs/de/pdf-invoices.md).
 | Deutschland | XRechnung 3.0.2 und reine EN 16931, in UBL und CII | enthalten | Gleiches Ergebnis, gleiche Regelnummern und gleiche Fundstellen wie der amtliche Java-Validator bei allen 339 offenen Testdateien, die uns vorliegen. |
 | Deutschland, Frankreich | ZUGFeRD 2.5.2 und 2.6 (Factur-X 1.09.2 und 1.10.0), alle Profile von MINIMUM bis EXTENDED | enthalten | Gleiches Ergebnis und gleiche Befunde wie eine Java-Referenz bei 2.600 Dateien je Version. Die meisten sind offene Beispiele, in die unsere Tests Fehler eingebaut haben. |
 | Polen | KSeF FA(3): amtliches Schema und die dokumentierten Dateiprüfungen | enthalten | Die Schemaprüfung stimmt mit einer Java-Referenz überein, bis auf 4 von 40.048 Dateien; dort liegt der Fehler vermutlich in der Referenz. Die Dateiprüfungen wurden nie mit KSeF verglichen. |
-| Frankreich | Regeln der FNFE-MPE zur Reform | selbst abzulegen | Gleiches Ergebnis wie eine Java-Referenz bei 4.135 Dateien, auch hier meist veränderte Beispiele. |
+| Frankreich | Regeln der FNFE-MPE zur Reform | per Abruf | Gleiches Ergebnis wie eine Java-Referenz bei 4.135 Dateien, auch hier meist veränderte Beispiele. |
 | Belgien | Peppol BIS Billing 3 und das ältere UBL.BE | Peppol: per Abruf. UBL.BE: selbst abzulegen | Gleiches Ergebnis wie eine Referenz bei 1.076 Peppol-Dateien in UBL je Version und bei 1.047 Dateien in UBL.BE. Peppol-Dateien in CII wurden nicht verglichen. |
 
 Ein Test mit einer getrennt verwahrten, verdeckten Dateisammlung steht noch aus. Für kein Land wurde mit
@@ -137,8 +137,8 @@ dem laufenden System einer Finanzverwaltung verglichen. Einzelheiten stehen unte
 
 Einige Regeldateien sind nicht enthalten, weil ihre Herausgeber die Weitergabe durch Dritte nicht
 eindeutig erlauben. Das betrifft Peppol, die Reform in Frankreich und UBL.BE. Die französischen Dateien
-nennen zum Beispiel zwei verschiedene Lizenzen: Apache-2.0 im Repository und EUPL in den Dateien. Für Peppol lädt `resibo rules fetch` die
-Dateien vom Herausgeber auf den eigenen Rechner und vergleicht sie mit einer bekannten Prüfsumme. Sie
+nennen zum Beispiel zwei verschiedene Lizenzen: Apache-2.0 im Repository und EUPL in den Dateien. Für Peppol
+und Frankreich lädt `resibo rules fetch` die Dateien vom Herausgeber auf den eigenen Rechner und vergleicht sie mit einer bekannten Prüfsumme. Sie
 sind dann für den eigenen Gebrauch bestimmt.
 
 ## Grenzen
