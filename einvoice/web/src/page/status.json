@@ -8,9 +8,9 @@
    "note": "For format errors only pass or fail is compared, because the wording differs."
   },
   {
-   "value": "140,000 of 140,000",
-   "label": "generated German invoices with the same verdict as the official checker.",
-   "note": "The goal is one million. These runs used builds from earlier today."
+   "value": "570,000 of 570,000",
+   "label": "generated German invoices with the same verdict and the same rule findings as the official checker.",
+   "note": "The goal is one million, and the run continues. 148,650 of these are valid. The library on this page is a slightly older build."
   },
   {
    "value": "15,000 of 15,000",
@@ -48,14 +48,14 @@
   "Replace ZUGFeRD-csharp by changing one line."
  ],
  "notProven": [
-  "All files above are open or generated. A separate agent holds a hidden set of official files, real invoices and real projects. That test has not been run yet.",
+  "All files above are open or generated. A separate agent holds a hidden set of official files, real invoices and real projects. That test is ready, but it has not been run yet.",
   "Poland's file checks follow the ministry's documents, but nobody has compared them with KSeF itself.",
   "Use on Windows and on the old .NET Framework."
  ],
  "next": [
   "Run the hidden test.",
   "Finish the one million comparison with the final build.",
-  "Fix what the independent review finds."
+  "Finish the fixes from the independent review in the replacement part. In the checker they are done, and this page gets them with the next build."
  ],
  "officialColumn": {
   "files": 555,
