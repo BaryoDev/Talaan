@@ -16,18 +16,24 @@ REQUIRED = {
     "Resibo.Pdf": ["LICENSE.txt", "NOTICE"],
     "Resibo.Rules.EN16931": ["LICENSE.txt", "NOTICE.txt"],
     "Resibo.Rules.Germany": ["LICENSE.txt", "NOTICE.txt"],
+    "Resibo.Rules.FacturX": ["LICENSE.txt", "NOTICE.txt"],
     "Resibo.Rules.Poland": ["licenses/FA3-schema-MIT.txt"],
     "Resibo.Cli": ["licenses/Resibo/NOTICE", "licenses/Resibo.Rules.EN16931/LICENSE.txt", "licenses/Resibo.Rules.EN16931/NOTICE.txt",
                    "licenses/Resibo.Rules.Germany/LICENSE.txt", "licenses/Resibo.Rules.Germany/NOTICE.txt",
+                   "licenses/Resibo.Rules.FacturX/LICENSE.txt", "licenses/Resibo.Rules.FacturX/NOTICE.txt",
                    "licenses/Resibo.Rules.Poland/FA3-schema-MIT.txt"],
 }
 # Everything a package may contain. Test data, sample invoices, PDF files and rule files outside an assembly are not in here.
 ALLOWED = re.compile(r"(lib/[\w.]+/Resibo[\w.]*\.(dll|xml)|tools/net8\.0/any/(\w[\w.-]*\.(dll|deps\.json|runtimeconfig\.json)|Resibo[\w.]*\.(pdb|xml)|DotnetToolSettings\.xml)"
                      r"|tools/net8\.0/any/runtimes/.+\.dll|README\.md|LICENSE\.txt|NOTICE(\.txt)?|licenses/[\w./-]+|Resibo[\w.]*\.nuspec"
                      r"|_rels/\.rels|\[Content_Types\]\.xml|package/services/.+)")
-# Rule files that may be redistributed: folders in the zip inside the two rules assemblies.
-RULE_FOLDERS = {"Resibo.Rules.EN16931.dll": re.compile(r"(1\.3\.\d+|schemas)/"), "Resibo.Rules.Germany.dll": re.compile(r"\d{4}-\d\d-\d\d/")}
-RESTRICTED = re.compile(rb"(PEPPOL-EN16931-(UBL|CII)\.sch|CEN-EN16931-(UBL|CII)\.sch|BR-FR-Flux2-Schematron-\w+\.sch|FACTUR-X_\w+\.(sch|xsd)|EXTENDED-CTC-FR-\w+\.sch)")
+# Rule files that may be redistributed, by their paths in the zip inside the assembly.
+RULE_FOLDERS = {
+    "Resibo.Rules.EN16931.dll": re.compile(r"(1\.3\.\d+|schemas)/"),
+    "Resibo.Rules.Germany.dll": re.compile(r"\d{4}-\d\d-\d\d/"),
+    "Resibo.Rules.FacturX.dll": re.compile(r"(2\.5\.2_1\.09\.2|2\.6_1\.10\.0)/(xsd/\w+|schematron)/FACTUR-X_[\w-]+\.(xsd|sch|xml)"),
+}
+RESTRICTED = re.compile(r"(PEPPOL-EN16931-(UBL|CII)\.sch|CEN-EN16931-(UBL|CII)\.sch|BR-FR-Flux2-Schematron-\w+\.sch|Factur-X_\w+\.(sch|xsd)|EXTENDED-CTC-FR-\w+\.sch)")
 SCHEMATRON = "http://purl.oclc.org/dsdl/schematron"
 
 
@@ -72,7 +78,7 @@ def check(project, path, problems):
                 if not any(rule.endswith(".sch") for rule, _ in rules):
                     problem(f"{file} holds no rule files")
                 for rule, _ in rules:
-                    if not RULE_FOLDERS[file].match(rule) or RESTRICTED.search(rule.encode()):
+                    if not RULE_FOLDERS[file].match(rule) or RESTRICTED.search(rule):
                         problem(f"{file} holds {rule}, which is not on the list of files that may be passed on")
             elif rules:
                 problem(f"{file} holds files: {[rule for rule, _ in rules][:3]}")

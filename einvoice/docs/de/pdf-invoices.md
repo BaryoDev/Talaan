@@ -32,14 +32,15 @@ Console.WriteLine(loaded.InvoiceNo);
 ## Prüfen
 
 `EmbeddedInvoice` nimmt das XML Byte für Byte heraus. Dafür gibt es einen eigenen kleinen PDF-Leser, der für Dateien
-von Fremden gemacht ist.
+von Fremden gemacht ist. Die Regeln stecken in den Paketen `Resibo.Rules.Germany` und `Resibo.Rules.FacturX`. Zusammen
+decken sie jedes Profil ab, das eine ZUGFeRD- oder Factur-X-Datei angeben kann.
 
 <!-- snippet: pdf-check -->
 ```csharp
 EmbeddedInvoice embedded = EmbeddedInvoice.Extract(File.ReadAllBytes("invoice.pdf"));
 Console.WriteLine($"Found {embedded.FileName}");
 
-var checker = new InvoiceChecker(GermanRules.Current);
+var checker = new InvoiceChecker(GermanRules.Current, FacturXRules.Current);
 CheckResult result = checker.Check(new MemoryStream(embedded.Xml));
 ```
 
@@ -55,6 +56,9 @@ invoice.pdf
   Kind of document: EN16931 (CII)
   Rules run: XML Schema Cross Industry Invoice D16B; EN 16931 rules (CII) 1.3.16
 ```
+
+Diese Datei hat das Profil EN 16931, deshalb haben die deutschen Regeln sie geprüft. Bei einem anderen Profil wie
+EXTENDED nennt der Bericht die Regeln für ZUGFeRD / Factur-X.
 
 Geprüft wird nur das XML. Ob das PDF dieselben Beträge zeigt wie das XML, prüft niemand. Weichen sie voneinander ab,
 ist das für den Empfänger ein Problem. Beides sollte daher aus denselben Daten entstehen.

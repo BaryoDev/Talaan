@@ -27,6 +27,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(WithRules)' != 'false'">
     <ProjectReference Include="$(LibraryRoot)/Resibo.Rules.Germany/Resibo.Rules.Germany.csproj" />
+    <ProjectReference Include="$(LibraryRoot)/Resibo.Rules.FacturX/Resibo.Rules.FacturX.csproj" />
     <ProjectReference Include="$(LibraryRoot)/Resibo.Rules.Poland/Resibo.Rules.Poland.csproj" />
   </ItemGroup>
   <PropertyGroup Condition="'$(WithRules)' != 'false'">

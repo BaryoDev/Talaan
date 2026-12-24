@@ -25,28 +25,37 @@ rm -rf "$work/stage/wasm" "$work/stage/pdf-sample"; mkdir -p "$work/stage"
 if [ -d "$work/stage/src" ]; then find "$work/stage/src" -type f -not -path '*/bin/*' -not -path '*/obj/*' -delete; fi
 tar -C "$web/.." --exclude=bin --exclude=obj --exclude=oracle -cf - src eng Directory.Build.props NOTICE | tar -C "$work/stage" -xf -
 # The page only runs the German rules, which use version 1.3.16 of the European ones.
-rm -rf "$work"/stage/src/Resibo.Rules.EN16931/rules/1.3.17; rm -f "$work"/stage/src/*/obj/rules.zip
+rm -rf "$work"/stage/src/Resibo.Rules.EN16931/rules/1.3.17
+# The German rules check the ZUGFeRD profile EN 16931, so the ZUGFeRD files for it are never used here.
+rm -rf "$work"/stage/src/Resibo.Rules.FacturX/rules/*/{xsd/en16931,schematron/FACTUR-X_EN16931*}
+rm -f "$work"/stage/src/*/obj/rules.zip
 cp -r "$web/src/wasm" "$work/stage/wasm"
 dotnet publish "$work/stage/wasm" -c Release -p:LibraryRoot="$work/stage/src" $([ -z "${WITHOUT_RULES:-}" ] || echo -p:WithRules=false) -o "$work/publish" -v quiet -nologo -clp:ErrorsOnly
 cp "$work"/publish/wwwroot/_framework/*.{js,wasm} "$dist/dotnet/"
 
 cp -r "$web/src/pdf-sample" "$work/stage/"
-dotnet run --project "$work/stage/pdf-sample" -p:LibraryRoot="$work/stage/src" -v quiet -- "$dist/samples/factur-x.json" "$work/factur-x.xml" 2>&1 | grep -v warning
+dotnet run --project "$work/stage/pdf-sample" -p:LibraryRoot="$work/stage/src" -v quiet -- "$dist/samples/factur-x.json" 2>&1 | grep -v warning
 
 echo "== official rule files"
+compile() {  # <rule file>, sets sef to the compiled file, which is kept for the next build
+  local file; file="$(basename "$1")"
+  sef="$work/rules/${file%.*}.$(sha256sum "$1" | cut -c1-16).sef.json"
+  [ -f "$sef" ] && return
+  # The compiled file remembers where its source was, so compile from a neutral place.
+  local neutral="${TMPDIR:-/tmp}/official-rules"; mkdir -p "$neutral"; cp "$1" "$neutral/"
+  node "$modules/xslt3/xslt3.js" -xsl:"$neutral/$file" -export:"$sef" -nogo -relocate:on
+}
 for xsl in "$config"/resources/*/*/xsl/*.xsl; do
-  sef="$work/rules/$(basename "$xsl" .xsl).$(sha256sum "$xsl" | cut -c1-16).sef.json"
-  if [ ! -f "$sef" ]; then
-    # The compiled file remembers where its source was, so compile from a neutral place.
-    neutral="${TMPDIR:-/tmp}/official-rules"; mkdir -p "$neutral"; cp "$xsl" "$neutral/"
-    node "$modules/xslt3/xslt3.js" -xsl:"$neutral/$(basename "$xsl")" -export:"$sef" -nogo -relocate:on
-  fi
+  compile "$xsl"
   node "$web/src/build/pack-rules.cjs" "$sef" "$dist/official/$(basename "$xsl" .xsl).json"
 done
 node "$web/src/build/schemas.cjs" "$config/resources" cii/16b/xsd "$dist/official/schema-cii.json"
 node "$web/src/build/schemas.cjs" "$config/resources" ubl/2.1/xsd "$dist/official/schema-ubl.json" UBL-Invoice-2.1.xsd UBL-CreditNote-2.1.xsd
 node "$web/src/build/scenarios.cjs" "$config" "$modules" "$dist/official/scenarios.json"
 node "$web/src/build/poland.cjs" "$web/../src/Resibo.Rules.Poland/Schemas" "$dist/official"
+rm -rf "$work/zugferd"; mkdir -p "$work/zugferd"
+while read -r xsl name; do compile "$xsl"; cp "$sef" "$work/zugferd/$name.sef.json"; done < <(node "$web/src/build/zugferd.cjs" "$lab/rules/facturx" "$dist/official" --list)
+node "$web/src/build/zugferd.cjs" "$lab/rules/facturx" "$dist/official" "$work/zugferd"
 
 echo "== page"
 cp "$web/src/lib"/*.js "$dist/lib/"
@@ -61,7 +70,7 @@ echo "== official Java verdict for the samples"
 if command -v java >/dev/null && [ -f "$validator" ]; then
   rm -rf "$work/reports"; mkdir -p "$work/reports"
   # The exit code only says that some samples are rejected, which is their purpose.
-  java -jar "$validator" -s "$config/scenarios.xml" -r "$config" -o "$work/reports" "$dist"/samples/*.xml "$work/factur-x.xml" >"$work/java.log" 2>&1 || true
+  java -jar "$validator" -s "$config/scenarios.xml" -r "$config" -o "$work/reports" "$dist"/samples/*.xml >"$work/java.log" 2>&1 || true
   node "$web/src/build/recorded.cjs" "$work/reports" "$web/src/samples/samples.json" "$web/src/samples/recorded.json" 1.6.3
   cp "$web/src/samples/recorded.json" "$dist/samples/"
 fi

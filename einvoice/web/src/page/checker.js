@@ -37,6 +37,9 @@
     return parts.join(", ") || "no findings";
   }
 
+  // The format check is always first in the list.
+  const rulesRan = (result) => (result?.checked?.length ?? 0) > 1;
+
   function drawVerdict(side) {
     const result = state[side], problem = state[`${side}Problem`], step = progress[side];
     const body = $(side).querySelector(".body");
@@ -61,7 +64,7 @@
         answer(result.accepted ? "accepted" : "rejected", !result.accepted ? "Rejected" : result.partial ? "Schema accepts it" : "Accepted"),
         el("dl", { className: "facts" },
           el("dt", {}, "Format"), el("dd", {}, result.formatValid ? "fine" : plural(result.formatErrors.length, "error")),
-          el("dt", {}, "Rules"), el("dd", {}, result.partial ? "cannot run here" : result.formatValid || rules.length ? count(rules) : "not run, format first"),
+          el("dt", {}, "Rules"), el("dd", {}, result.partial ? "cannot run here" : result.formatValid || rulesRan(result) ? count(rules) : "not run, format first"),
           el("dt", {}, "Time"), el("dd", {}, result.milliseconds < 10 ? "under 0.01 s" : `${(result.milliseconds / 1000).toFixed(2)} s`)));
     }
   }
@@ -111,7 +114,7 @@
     const formatParts = [format(mine, "{{NAME}}"), format(theirs, "Official")].filter(Boolean);
     if (formatParts.length) {
       parts.push(el("div", { className: "group" }, el("h3", {}, "Format errors"),
-        el("p", { className: "quiet" }, "The XML does not have the shape the format asks for. The rules are only checked once this is fixed."),
+        el("p", { className: "quiet" }, `The XML does not have the shape the format asks for.${rulesRan(theirs ?? mine) ? "" : " The rules are only checked once this is fixed."}`),
         el("div", { className: "finding" }, formatParts)));
     }
     const rows = alignFindings(mine?.findings ?? [], theirs?.findings ?? [], theirs?.partial);
@@ -131,14 +134,15 @@
 
   function drawChecked() {
     const list = (result) => el("ul", {}, (result?.checked ?? []).map((entry) => el("li", {}, entry.version ? `${entry.name}, version ${entry.version}` : entry.name)));
-    const box = $("checked-body");
+    const box = $("checked-body"), country = countries.find((known) => known.id === state.country);
+    const family = state.official?.family;
     fill(box,
       el("h3", {}, "{{NAME}}"),
       state.ours?.checked?.length ? list(state.ours) : el("p", {}, state.ours?.notBuilt ? "Nothing yet." : "Nothing was checked for this file."),
       el("h3", {}, "Official rules"),
       state.official?.checked?.length ? list(state.official) : el("p", {}, "Nothing was checked for this file."),
-      ...(countries.find((country) => country.id === state.country)?.covers ?? []).map((text) => el("p", {}, text)),
-      state.country === "de" && facts?.officialColumn && el("p", {}, `We compared this column with the Java tool on ${facts.officialColumn.files} test files. Verdict and rule ids were the same on ${facts.officialColumn.same} (${showDate(facts.officialColumn.date)}).`),
+      ...(country?.families?.[family] ?? country?.covers ?? []).map((text) => el("p", {}, text)),
+      state.country === "de" && !family && facts?.officialColumn && el("p", {}, `We compared this column with the Java tool on ${facts.officialColumn.files} test files. Verdict and rule ids were the same on ${facts.officialColumn.same} (${showDate(facts.officialColumn.date)}).`),
       state.official?.corrected?.length && el("p", {}, `SaxonJS cannot calculate with the long number inside an IBAN check. We repeated that calculation exactly and removed ${plural(state.official.corrected.length, "false warning")} (${state.official.corrected.map((f) => f.id).join(", ")}).`),
       state.fromPdf && el("p", {}, "The XML inside the PDF was checked. The PDF file itself was not."));
   }
@@ -158,6 +162,8 @@
     const text = state.oursProblem || state.officialProblem ? "One of the two could not finish." : summarise(state.ours, state.official);
     if ($("summary").textContent !== text) $("summary").textContent = text;
     $("about").textContent = isEdited() ? `${state.title}, changed by you.` : `${state.title}. ${state.about}`;
+    $("note").hidden = !state.official?.note;
+    $("note").textContent = state.official?.note ?? "";
     $("reset").hidden = !isEdited();
     for (const button of $("samples").children) button.setAttribute("aria-pressed", String(button.dataset.id === state.sample));
   }
@@ -186,12 +192,15 @@
     return shaped;
   }
 
+  const localDate = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+
   async function checkNow(bytes) {
     const turn = ++state.turn;
     state.bytes = bytes;
+    const today = localDate(new Date());
     const run = async (side, engine, read) => {
       let result = null, problem = null;
-      try { result = read(await engine.check(bytes, state.country)); } catch (error) { problem = error.message; }
+      try { result = read(await engine.check(bytes, state.country, today)); } catch (error) { problem = error.message; }
       if (turn !== state.turn || (!result && !problem)) return;
       state[side] = result; state[`${side}Problem`] = problem;
       draw();

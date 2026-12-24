@@ -35,7 +35,7 @@
     const different = rows.filter((row) => !row.same && !row.onlyOurs).length + (ours.formatValid !== official.formatValid ? 1 : 0);
     const verdict = ours.accepted ? "Both accept this invoice" : "Both reject this invoice";
     if (different) return `${verdict}, but ${plural(different, "finding")} ${different === 1 ? "differs" : "differ"}.`;
-    if (!official.formatValid) return `${verdict}, because of its format.`;
+    if (!official.formatValid) return rows.length ? `${verdict}, because of its format and ${plural(rows.length, "rule finding")}.` : `${verdict}, because of its format.`;
     return rows.length ? `${verdict}, with the same ${rows.length === 1 ? "finding" : plural(rows.length, "finding")}.` : `${verdict}.`;
   }
 

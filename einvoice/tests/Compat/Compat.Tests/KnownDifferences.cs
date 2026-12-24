@@ -298,6 +298,16 @@ internal static class KnownDifferences
         {
             Remove("C15 account of the payer", old.Descendants(Ram + "PayerPartyDebtorFinancialAccount").Elements().Where(e => e.Name != Ram + "IBANID"));
         }
+        else
+        {
+            foreach (XElement e in old.Descendants().Where(e => (e.Name == Ram + "IBANID" || (e.Name == Ram + "IssuerAssignedID"
+                && e.Parent.Name.LocalName is "ContractReferencedDocument" or "DespatchAdviceReferencedDocument" or "ReceivingAdviceReferencedDocument")) && string.IsNullOrWhiteSpace(e.Value)).ToArray())
+            {
+                Use("C16 no empty elements");
+                e.Value = "";
+                RemoveWithEmptyParents(e);
+            }
+        }
         XElement[] lines = transaction.Elements(Ram + "IncludedSupplyChainTradeLineItem").ToArray();
         XElement[] ourLines = ourTransaction.Elements(Ram + "IncludedSupplyChainTradeLineItem").ToArray();
         for (int i = 0; i < Math.Min(lines.Length, ourLines.Length); i++)
@@ -438,7 +448,7 @@ internal static class KnownDifferences
                     }
                 }
                 string text = (string)terms?.Element(Ram + "Description"), ourText = (string)ourTerms?.Element(Ram + "Description");
-                if (text != null && !noLines && text.Split('\n').Except((ourText ?? "").Split('\n')).Any())
+                if (text != null && !noLines && text.Split('\n').Select(l => l.Trim()).Except((ourText ?? "").Split('\n').Select(l => l.Trim())).Any())
                 {
                     return;
                 }

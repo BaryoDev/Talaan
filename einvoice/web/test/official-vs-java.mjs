@@ -1,6 +1,7 @@
 // Checks the official column itself: runs its browser code in Node on local invoices and compares
 // verdict and rule ids with reports written by the official Java validator.
 // Usage: node official-vs-java.mjs <dist> <folder of *-report.xml> <invoice files...>
+// TODAY=2027-01-04 chooses the rules in force on that day.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -20,6 +21,7 @@ const json = (file) => vm.runInContext("JSON.parse", context)(fs.readFileSync(pa
 const { check } = context.createOfficialChecker({
   saxon: context.module.exports, schemaCheck: context.schemaCheck, scenarios: json("scenarios.json").scenarios,
   loadRules: async (file) => context.unpackRules(json(file)), loadSchemas: async (file) => json(file),
+  loadText: async (file) => fs.readFileSync(path.join(dist, "official", file), "utf8"),
 });
 
 let same = 0, different = 0;
@@ -32,7 +34,7 @@ for (const file of files) {
     .filter((m) => /id="val-sch/.test(m[0])).map((m) => m[1]).sort().join(" ");
   const javaFormat = !/<rep:message [^>]*id="val-(xsd|xml)/.test(report);
   let ours;
-  try { ours = await check(new Uint8Array(fs.readFileSync(file))); } catch (e) { ours = { findings: [], error: String(e) }; }
+  try { ours = await check(new Uint8Array(fs.readFileSync(file)), "de", process.env.TODAY); } catch (e) { ours = { findings: [], error: String(e) }; }
   if (ours.error === "no-scenario") ours.findings = [];   // shown as information only
   const ids = ours.findings.map((f) => f.id).sort().join(" ");
   const equal = ours.accepted === javaAccepted && ids === javaIds && (ours.scenario === null || ours.formatValid === javaFormat);

@@ -10,9 +10,11 @@ using s2industries.ZUGFeRD;
 /// <summary>What the page can ask the library. Every answer is a JSON text.</summary>
 public static partial class Bridge
 {
-    /// <summary>Checks one XML invoice against the rules of a country: "de" or "pl".</summary>
+    /// <summary>Checks one XML invoice against the rules of a country: "de" or "pl". The page says which day it is,
+    /// so that both columns always use the rules of the same day.</summary>
     [JSExport]
-    internal static string Check(byte[] xml, string country) => Answer(writer => Checker.Write(writer, xml, country));
+    internal static string Check(byte[] xml, string country, string today) =>
+        Answer(writer => Checker.Write(writer, xml, country, DateTime.ParseExact(today, "yyyy-MM-dd", CultureInfo.InvariantCulture)));
 
     /// <summary>Takes the invoice XML out of a PDF. Returns { "xml": "..." } or { "error": "..." }.</summary>
     [JSExport]

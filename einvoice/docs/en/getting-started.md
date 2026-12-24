@@ -12,7 +12,8 @@ This page creates an invoice, saves it, reads it back and checks it.
 ```
 
 `Resibo` reads and writes invoices. `Resibo.Rules.Germany` checks them and brings `Resibo.Validation` with
-it. If you only need one of the two, install only that one.
+it. If you only need one of the two, install only that one. To check ZUGFeRD or Factur-X as well, add
+`Resibo.Rules.FacturX`, see [Checking invoices](checking-invoices.md).
 
 `Resibo` runs on .NET 8 or later, .NET Framework 4.6.1 or later, and everything that supports
 .NET Standard 2.0. `Resibo.Pdf` needs .NET Framework 4.6.2 on the older platform. The checker runs on

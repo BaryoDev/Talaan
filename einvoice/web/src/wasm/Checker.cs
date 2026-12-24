@@ -9,13 +9,15 @@ using Resibo.Rules;
 internal static class Checker
 {
 #if HAS_RULES
-    private static readonly Dictionary<string, InvoiceChecker> Checkers = new();
+    private static readonly Dictionary<RuleSet, InvoiceChecker> Checkers = new();
 
-    public static void Write(Utf8JsonWriter writer, byte[] xml, string country)
+    public static void Write(Utf8JsonWriter writer, byte[] xml, string country, DateTime today)
     {
         var watch = Stopwatch.StartNew();
-        if (!Checkers.TryGetValue(country, out var checker))
-            Checkers[country] = checker = new InvoiceChecker(country == "pl" ? PolishRules.Fa3 : GermanRules.Current);
+        // The German rules come first. ZUGFeRD profiles they do not know go to the ZUGFeRD rules.
+        var last = country == "pl" ? PolishRules.Fa3 : FacturXRules.For(today);
+        if (!Checkers.TryGetValue(last, out var checker))
+            Checkers[last] = checker = country == "pl" ? new InvoiceChecker(last) : new InvoiceChecker(GermanRules.Current, last);
         var result = checker.Check(new MemoryStream(xml));
 
         writer.WriteBoolean("accepted", result.IsValid);
@@ -54,7 +56,7 @@ internal static class Checker
 
     public static byte[]? Extract(byte[] pdf) => EmbeddedInvoice.Extract(pdf).Xml;
 #else
-    public static void Write(Utf8JsonWriter writer, byte[] xml, string country) => writer.WriteBoolean("notBuilt", true);
+    public static void Write(Utf8JsonWriter writer, byte[] xml, string country, DateTime today) => writer.WriteBoolean("notBuilt", true);
 
     public static byte[]? Extract(byte[] pdf) => throw new NotSupportedException("Reading PDF files is not in this build yet.");
 #endif

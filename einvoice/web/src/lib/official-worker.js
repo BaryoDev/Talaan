@@ -12,6 +12,7 @@ async function start(base) {
   checker = self.createOfficialChecker({
     saxon: self.module.exports, schemaCheck: await import(schemaCheck), scenarios: index.scenarios,
     loadRules: async (file) => self.unpackRules(await downloads.json(`official/${file}`)),
+    loadText: async (file) => (await downloads.open(`official/${file}`)).text(),
     loadSchemas: (file) => downloads.json(`official/${file}`),
   });
 }
@@ -19,7 +20,7 @@ async function start(base) {
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === "start") { await start(data.base); self.postMessage({ type: "ready" }); return; }
-    self.postMessage({ type: "answer", id: data.id, value: await checker.check(data.value.bytes, data.value.country) });
+    self.postMessage({ type: "answer", id: data.id, value: await checker.check(data.value.bytes, data.value.country, data.value.today) });
   } catch (error) {
     self.postMessage({ type: "failed", id: data.id, message: String(error?.message ?? error) });
   }

@@ -64,9 +64,18 @@ public static class Invoices
         return new InvoiceChecker(GermanRules.Current).Check(xml);
     }
 
+    static string CheckZugferd()
+    {
+        using var xml = new MemoryStream();
+        InvoiceDescriptor.CreateInvoice("1", new DateTime(2027, 1, 2), CurrencyCodes.EUR).Save(xml, ZUGFeRDVersion.Version23, Profile.Extended);
+        xml.Position = 0;
+        var result = new InvoiceChecker(GermanRules.Current, FacturXRules.Current).Check(xml);
+        return result.Scenario ?? throw new Exception("No rules for ZUGFeRD: " + result.Error);
+    }
+
     public static string[] LoadAll() => new[]
     {
-        typeof(InvoicePdfProcessor).Assembly.GetName().Name, PolishRules.Fa3.Id, En16931Rules.Current.Id,
+        typeof(InvoicePdfProcessor).Assembly.GetName().Name, PolishRules.Fa3.Id, En16931Rules.Current.Id, CheckZugferd(),
         typeof(FrenchRules).Assembly.GetName().Name, typeof(BelgianRules).Assembly.GetName().Name,
     };
 }

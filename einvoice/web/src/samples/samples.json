@@ -7,7 +7,9 @@
  { "country": "de", "id": "rounding", "file": "rounding.xml", "title": "Rounding on the edge", "kind": "UBL", "about": "19% of 101.50 is 19.285, right between two cents." },
  { "country": "de", "id": "credit-note", "file": "credit-note.xml", "title": "Credit note", "kind": "UBL", "about": "One lamp came back." },
  { "country": "de", "id": "format-error", "file": "format-error.xml", "title": "Format error", "kind": "CII", "about": "One element has a name the format does not know." },
- { "country": "de", "id": "factur-x", "file": "factur-x.json", "title": "Factur-X", "kind": "PDF", "about": "A PDF with the invoice XML inside. Our library made it." },
+ { "country": "de", "family": "zugferd", "id": "factur-x", "file": "factur-x.json", "title": "ZUGFeRD BASIC", "kind": "PDF", "about": "A PDF with the invoice XML inside. Our library made it." },
+ { "country": "de", "family": "zugferd", "id": "zugferd-total", "file": "zugferd-total.xml", "title": "ZUGFeRD, wrong total", "kind": "BASIC", "about": "The total to pay says 151.42. It should be 140.42." },
+ { "country": "de", "family": "zugferd", "id": "zugferd-minimum", "file": "zugferd-minimum.xml", "title": "ZUGFeRD without lines", "kind": "MINIMUM", "about": "It holds the parties and the totals, and nothing about what was sold." },
  { "country": "pl", "id": "pl-valid", "file": "pl-valid.xml", "title": "Correct invoice", "kind": "FA(3)", "about": "One line, 23% VAT." },
  { "country": "pl", "id": "pl-tax-number", "file": "pl-tax-number.xml", "title": "Wrong tax number", "kind": "FA(3)", "about": "The last digit of the seller's NIP does not fit the others." },
  { "country": "pl", "id": "pl-format-error", "file": "pl-format-error.xml", "title": "Format error", "kind": "FA(3)", "about": "The total has a comma where a point is needed." }

@@ -43,7 +43,7 @@ public class PdfSamples
         EmbeddedInvoice embedded = EmbeddedInvoice.Extract(File.ReadAllBytes("invoice.pdf"));
         Console.WriteLine($"Found {embedded.FileName}");
 
-        var checker = new InvoiceChecker(GermanRules.Current);
+        var checker = new InvoiceChecker(GermanRules.Current, FacturXRules.Current);
         CheckResult result = checker.Check(new MemoryStream(embedded.Xml));
         #endregion
 

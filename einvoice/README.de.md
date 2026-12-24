@@ -47,7 +47,21 @@ foreach (Finding finding in result.Findings)
     Console.WriteLine($"{finding.Severity} {finding.RuleId}: {finding.Message}");
 ```
 
-Auf der Kommandozeile, mit dem Werkzeug `Resibo.Cli`. Mit `--german` ist der Bericht deutsch:
+Damit werden XRechnungen und reine Rechnungen nach EN 16931 geprüft. Für ZUGFeRD und Factur-X kommt das
+Paket `Resibo.Rules.FacturX` hinzu, und die Prüfung erhält beide Regelsätze:
+
+<!-- snippet: check-zugferd -->
+```csharp
+// XRechnung, plain EN 16931, and ZUGFeRD / Factur-X in every profile
+var checker = new InvoiceChecker(GermanRules.Current, FacturXRules.Current);
+
+using FileStream file = File.OpenRead("factur-x.xml");
+CheckResult result = checker.Check(file);
+Console.WriteLine($"{result.Scenario}: {(result.IsValid ? "passed" : "failed")}");
+```
+
+Auf der Kommandozeile prüft das Werkzeug `Resibo.Cli` all diese Formate ohne weitere Optionen. Mit
+`--german` ist der Bericht deutsch:
 
 <!-- snippet: cli/validate-rules-german -->
 ```console
@@ -97,9 +111,10 @@ Factur-X als PDF behandelt die Seite [PDF-Rechnungen](docs/de/pdf-invoices.md).
 | Land | Was geprüft wird | Regeldateien | Stand |
 | --- | --- | --- | --- |
 | Deutschland | XRechnung 3.0.2 und reine EN 16931, in UBL und CII | enthalten | Gleiches Ergebnis, gleiche Regelnummern und gleiche Fundstellen wie der amtliche Java-Validator bei allen 339 offenen Testdateien, die uns vorliegen. |
+| Deutschland, Frankreich | ZUGFeRD 2.5.2 und 2.6 (Factur-X 1.09.2 und 1.10.0), alle Profile von MINIMUM bis EXTENDED | enthalten | Gleiches Ergebnis und gleiche Befunde wie eine Java-Referenz bei 2.600 Dateien je Version. Die meisten sind offene Beispiele, in die unsere Tests Fehler eingebaut haben. |
 | Polen | KSeF FA(3): amtliches Schema und die dokumentierten Dateiprüfungen | enthalten | Die Schemaprüfung stimmt mit einer Java-Referenz überein, bis auf 4 von 40.048 Dateien; dort liegt der Fehler vermutlich in der Referenz. Die Dateiprüfungen wurden nie mit KSeF verglichen. |
-| Frankreich | Regeln der FNFE-MPE zur Reform, Profile von Factur-X | selbst abzulegen | Gleiches Ergebnis wie die Referenz bei den offenen Dateien, die uns vorliegen, und bei fast allen von mehreren tausend veränderten Kopien. |
-| Belgien | Peppol BIS Billing 3 und das ältere UBL.BE | Peppol: per Abruf. UBL.BE: selbst abzulegen | UBL.BE: gleiches Ergebnis bei den offenen Dateien, die uns vorliegen. Der Vergleich für Peppol läuft noch. |
+| Frankreich | Regeln der FNFE-MPE zur Reform | selbst abzulegen | Gleiches Ergebnis wie eine Java-Referenz bei 4.135 Dateien, auch hier meist veränderte Beispiele. |
+| Belgien | Peppol BIS Billing 3 und das ältere UBL.BE | Peppol: per Abruf. UBL.BE: selbst abzulegen | Gleiches Ergebnis wie eine Referenz bei 1.076 Peppol-Dateien in UBL je Version und bei 1.047 Dateien in UBL.BE. Peppol-Dateien in CII wurden nicht verglichen. |
 
 Ein Test mit einer getrennt verwahrten, verdeckten Dateisammlung steht noch aus. Für kein Land wurde mit
 dem laufenden System einer Finanzverwaltung verglichen. Einzelheiten stehen unter
@@ -114,13 +129,15 @@ dem laufenden System einer Finanzverwaltung verglichen. Einzelheiten stehen unte
 | `Resibo.Validation` | Die Prüfung, ohne Regeln | Apache-2.0 |
 | `Resibo.Rules.EN16931` | Amtliche europäische Regeln, Versionen 1.3.16 und 1.3.17 | EUPL-1.2 |
 | `Resibo.Rules.Germany` | Amtliche Regeln der XRechnung, Ausgabe vom 31. August 2026 | Apache-2.0 |
+| `Resibo.Rules.FacturX` | Amtliche Regeln für ZUGFeRD / Factur-X, Versionen 2.5.2 und 2.6 | Apache-2.0 |
 | `Resibo.Rules.Poland` | Format und Prüfungen für FA(3) | Apache-2.0, Schemata MIT |
 | `Resibo.Rules.France` | Unterstützung für die französischen Regeln, ohne die Dateien | Apache-2.0 |
 | `Resibo.Rules.Belgium` | Unterstützung für Peppol und UBL.BE, ohne die Dateien | Apache-2.0 |
 | `Resibo.Cli` | Der Befehl `resibo` | Apache-2.0, enthaltene Regeln wie oben |
 
 Einige Regeldateien sind nicht enthalten, weil ihre Herausgeber die Weitergabe durch Dritte nicht
-eindeutig erlauben. Das betrifft Peppol, Frankreich und UBL.BE. Für Peppol lädt `resibo rules fetch` die
+eindeutig erlauben. Das betrifft Peppol, die Reform in Frankreich und UBL.BE. Die französischen Dateien
+nennen zum Beispiel zwei verschiedene Lizenzen: Apache-2.0 im Repository und EUPL in den Dateien. Für Peppol lädt `resibo rules fetch` die
 Dateien vom Herausgeber auf den eigenen Rechner und vergleicht sie mit einer bekannten Prüfsumme. Sie
 sind dann für den eigenen Gebrauch bestimmt.
 
@@ -131,8 +148,8 @@ sind dann für den eigenen Gebrauch bestimmt.
 - Was nicht in der Datei steht, kann die Prüfung nicht wissen, zum Beispiel ob eine Steuernummer
   existiert oder ob eine Plattform die Rechnung annimmt.
 - Resibo versendet und empfängt keine Rechnungen.
-- Die ZUGFeRD-Profile Minimum, Basic WL, Basic und Extended brauchen die Factur-X-Regeln, die nicht
-  enthalten sind. Die deutschen Regeln allein liefern dafür kein Ergebnis.
+- Für die ZUGFeRD-Profile MINIMUM, BASIC WL, BASIC und EXTENDED liefern die deutschen Regeln allein kein
+  Ergebnis. Dafür ist `Resibo.Rules.FacturX` hinzuzufügen.
 - Resibo prüft das XML in einer PDF-Datei. Ob die Datei gültiges PDF/A ist, wird nicht geprüft.
 
 ## Anleitungen

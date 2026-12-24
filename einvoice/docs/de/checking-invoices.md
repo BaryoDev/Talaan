@@ -24,12 +24,32 @@ Nötig sind `Resibo.Validation` und ein Paket mit Regeln, hier `Resibo.Rules.Ger
 oder eine Zeichenkette. Für Dateien ist der Stream richtig, weil dann die Zeichenkodierung der Datei beachtet
 wird.
 
+## ZUGFeRD und Factur-X
+
+Die deutschen Regeln gelten für XRechnungen und reine Rechnungen nach EN 16931. ZUGFeRD und Factur-X haben weitere
+Profile, von MINIMUM bis EXTENDED. Dafür kommt das Paket `Resibo.Rules.FacturX` hinzu, und die Prüfung erhält beide
+Regelsätze, den deutschen zuerst:
+
+<!-- snippet: check-zugferd -->
+```csharp
+// XRechnung, plain EN 16931, and ZUGFeRD / Factur-X in every profile
+var checker = new InvoiceChecker(GermanRules.Current, FacturXRules.Current);
+
+using FileStream file = File.OpenRead("factur-x.xml");
+CheckResult result = checker.Check(file);
+Console.WriteLine($"{result.Scenario}: {(result.IsValid ? "passed" : "failed")}");
+```
+
+Es entscheidet der erste Regelsatz, der das Profil kennt. Welcher das ist und wann die Version der ZUGFeRD-Regeln
+wechselt, steht unter [Länder und Regeln](countries-and-rules.md).
+
 ## Formatfehler und Regelfehler
 
 **Formatfehler** bedeuten, dass das XML nicht so aufgebaut ist, wie es das Schema verlangt: ein unbekanntes Element,
 eine falsche Reihenfolge, ein Buchstabe an der Stelle einer Zahl. Sie stammen meist aus dem Programm, das die Datei
-geschrieben hat. Wie beim amtlichen Validator werden die Geschäftsregeln in diesem Fall nicht ausgeführt. Zuerst
-ist also das Format zu berichtigen.
+geschrieben hat, und sind zuerst zu beheben. Wie beim amtlichen Validator werden die deutschen Geschäftsregeln in
+diesem Fall nicht ausgeführt. Die Regeln für ZUGFeRD / Factur-X laufen trotzdem. Dort können also zusätzlich
+Regelfehler erscheinen, von denen manche nur eine Folge des Formatfehlers sind.
 
 **Regelfehler** bedeuten, dass das XML richtig aufgebaut ist, der Inhalt aber eine Regel verletzt: eine fehlende
 Leitweg-ID, eine Summe, die nicht aufgeht, eine Umsatzsteuerkategorie ohne Begründung.
@@ -53,7 +73,7 @@ else if (result.Error is not null)
 }
 else if (!result.SchemaValid)
 {
-    // Format errors. The file breaks the XML Schema, so the business rules were not run.
+    // Format errors. The file breaks the XML Schema. Fix these first.
     foreach (Finding f in result.FormatErrors)
         Console.WriteLine($"Line {f.Line}: {f.Message}");
 }

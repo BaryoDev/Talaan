@@ -2,9 +2,19 @@
 // with our library: libxml2 for the XML Schemas and SaxonJS for the rule files.
 // Follows the official German scenario file step by step: match a scenario, check the format,
 // run each rule file, apply the scenario's own severity changes, then decide.
-self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRules, loadSchemas }) {
+self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRules, loadSchemas, loadText }) {
   const rules = new Map();
   const loadedSchemas = new Set();
+
+  // Loads one compiled rule file, with the code lists it reads through document().
+  async function loadStep(step) {
+    const base = `https://official.invalid/${step.file}`, documents = {};
+    const [stylesheet] = await Promise.all([loadRules(step.file), ...(step.codes ?? []).map(async (name) => {
+      const xml = (await loadText(step.file.replace(/[^/]*$/, name))).replace(/^\uFEFF/, "").replace(/^\s*<\?xml[^>]*\?>/, "");
+      documents[new URL(name, base).href] = saxon.XPath.evaluate("parse-xml($xml)", null, { params: { xml } });
+    })]);
+    rules.set(step.file, { stylesheet, base, documents });
+  }
 
   // Severity as the official report stylesheet reads it.
   function level(flag, role) {
@@ -64,8 +74,10 @@ self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRule
     return found.length > 0 && found.every(ibanIsCorrect);
   }
 
-  function findScenario(document, country) {
+  // today: "2027-01-04". Some rule files are only in force between two dates.
+  function findScenario(document, country, today) {
     return scenarios.find((scenario) => scenario.country === country &&
+      !(scenario.from && today < scenario.from) && !(scenario.until && today >= scenario.until) &&
       saxon.XPath.evaluate(scenario.match, document, { namespaceContext: scenario.namespaces }) === true) ?? null;
   }
 
@@ -75,8 +87,8 @@ self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRule
     return scenarios.find((scenario) => scenario.match.includes("= 'urn:cen.eu:en16931:2017'") && scenario.match.includes(`:${root}[`)) ?? null;
   }
 
-  // bytes: Uint8Array of the XML file.
-  async function check(bytes, country = "de") {
+  // bytes: Uint8Array of the XML file. today: which rules are in force, "2026-12-24".
+  async function check(bytes, country = "de", today = new Date().toISOString().slice(0, 10)) {
     const started = performance.now();
     const result = { scenario: null, accepted: false, formatValid: false, formatErrors: [], findings: [], corrected: [], checked: [], error: null };
     const format = schemaCheck.checkFormat(bytes, null);
@@ -91,8 +103,8 @@ self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRule
       return result;
     }
     const document = saxon.XPath.evaluate("parse-xml($xml)", null, { params: { xml } });
-    let scenario = findScenario(document, country);
-    if (scenario) { result.scenario = scenario.name; result.partial = !!scenario.partial; }
+    let scenario = findScenario(document, country, today);
+    if (scenario) { result.scenario = scenario.name; result.partial = !!scenario.partial; result.family = scenario.family; result.note = scenario.note; }
     else {
       // The official tool gives no verdict here. Neither do we, but the general European rules
       // still tell something useful, so their findings are shown as information.
@@ -103,15 +115,16 @@ self.createOfficialChecker = function ({ saxon, schemaCheck, scenarios, loadRule
     await Promise.all([
       loadedSchemas.has(scenario.schemaFiles) ? null : loadSchemas(scenario.schemaFiles).then((files) => {
         schemaCheck.addSchemaFiles(files); loadedSchemas.add(scenario.schemaFiles); }),
-      ...scenario.rules.filter((step) => !rules.has(step.file)).map(async (step) => rules.set(step.file, await loadRules(step.file))),
+      ...scenario.rules.filter((step) => !rules.has(step.file)).map(loadStep),
     ]);
     const schema = schemaCheck.checkFormat(bytes, scenario.schema);
     result.formatValid = schema.valid;
     result.formatErrors = schema.errors;
     result.checked.push({ name: scenario.schemaName, kind: "format" });
-    if (schema.valid) {
+    if (schema.valid || scenario.rulesAfterFormatError) {
       for (const step of scenario.rules) {
-        const output = saxon.transform({ stylesheetInternal: rules.get(step.file), sourceText: xml, destination: "serialized" }, "sync");
+        const output = saxon.transform({ stylesheetInternal: rules.get(step.file).stylesheet, stylesheetBaseURI: rules.get(step.file).base,
+          documentPool: rules.get(step.file).documents, sourceText: xml, destination: "serialized" }, "sync");
         for (const finding of readFindings(output.principalResult, step.name)) {
           (isRoundingMistake(finding, document) ? result.corrected : result.findings).push(finding);
         }

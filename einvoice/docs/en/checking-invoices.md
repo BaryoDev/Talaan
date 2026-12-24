@@ -23,11 +23,31 @@ foreach (Finding finding in result.Findings)
 The packages are `Resibo.Validation` and a package with rules, here `Resibo.Rules.Germany`. `Check` takes
 a stream or a string. Use the stream for files: then the encoding of the file is respected.
 
+## ZUGFeRD and Factur-X
+
+The German rules cover XRechnung and plain EN 16931 invoices. ZUGFeRD and Factur-X have more profiles, from
+MINIMUM to EXTENDED. Add the package `Resibo.Rules.FacturX` and give the checker both rule sets, the German
+one first:
+
+<!-- snippet: check-zugferd -->
+```csharp
+// XRechnung, plain EN 16931, and ZUGFeRD / Factur-X in every profile
+var checker = new InvoiceChecker(GermanRules.Current, FacturXRules.Current);
+
+using FileStream file = File.OpenRead("factur-x.xml");
+CheckResult result = checker.Check(file);
+Console.WriteLine($"{result.Scenario}: {(result.IsValid ? "passed" : "failed")}");
+```
+
+The first rule set that knows the profile decides. [Countries and rules](countries-and-rules.md) lists which
+one that is, and when the version of the ZUGFeRD rules changes.
+
 ## Format errors and rule errors
 
 **Format errors** say that the XML is not built as its schema demands: an unknown element, a wrong order,
-a letter where a number belongs. They usually come from the program that wrote the file. As in the
-official German checker, the business rules are not run in this case, so fix the format first.
+a letter where a number belongs. They usually come from the program that wrote the file. Fix them first. As
+in the official German checker, the German business rules are not run in this case. The ZUGFeRD / Factur-X
+rules are run anyway, so there you may see rule errors too, some of which only follow from the format error.
 
 **Rule errors** say that the XML is well built but the content breaks a rule: a missing Leitweg-ID, a sum
 that does not add up, a VAT category without its reason.
@@ -51,7 +71,7 @@ else if (result.Error is not null)
 }
 else if (!result.SchemaValid)
 {
-    // Format errors. The file breaks the XML Schema, so the business rules were not run.
+    // Format errors. The file breaks the XML Schema. Fix these first.
     foreach (Finding f in result.FormatErrors)
         Console.WriteLine($"Line {f.Line}: {f.Message}");
 }

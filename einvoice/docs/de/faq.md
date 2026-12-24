@@ -32,7 +32,8 @@ Ergebnis, ist das ein Fehler in Resibo. Bitte melden.
 ## Warum gibt es „kein Ergebnis“?
 
 Die Rechnung nennt ein Profil, das keiner der geladenen Regelsätze kennt. `ProfileId` zeigt das Profil. Häufige Fälle sind
-Peppol-Rechnungen, ZUGFeRD Basic oder Extended und XRechnung vor Version 3.0. Siehe
+ZUGFeRD-Profile wie BASIC oder EXTENDED, wenn nur die deutschen Regeln geladen sind (dann `FacturXRules.Current`
+hinzufügen), Peppol-Rechnungen und XRechnung vor Version 3.0. Siehe
 [Länder und Regeln](countries-and-rules.md).
 
 ## Was ist eine Leitweg-ID, und wohin gehört sie?

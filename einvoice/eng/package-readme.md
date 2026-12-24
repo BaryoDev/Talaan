@@ -10,6 +10,7 @@ runs the official rule files, unchanged, without Java and without network access
 | Resibo.Validation | The checker, without rules |
 | Resibo.Rules.EN16931 | Official European rules (EUPL-1.2) |
 | Resibo.Rules.Germany | Official XRechnung rules |
+| Resibo.Rules.FacturX | Official ZUGFeRD / Factur-X rules, all profiles |
 | Resibo.Rules.Poland | KSeF FA(3) |
 | Resibo.Rules.France, Resibo.Rules.Belgium | Support for rules whose files are not included |
 | Resibo.Cli | The command `resibo` |
@@ -21,6 +22,8 @@ using Resibo.Validation;
 var checker = new InvoiceChecker(GermanRules.Current);
 CheckResult result = checker.Check(File.ReadAllText("invoice.xml"));
 ```
+
+For ZUGFeRD and Factur-X, use `new InvoiceChecker(GermanRules.Current, FacturXRules.Current)`.
 
 A passed check means that the listed rules were run and none of them failed. It is not a statement about
 tax or legal compliance.

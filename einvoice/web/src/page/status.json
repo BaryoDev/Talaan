@@ -1,43 +1,61 @@
 {
  "updated": "2026-12-24",
- "summary": "German rules are checked. Poland's FA(3) format is added. France and Belgium are being built.",
+ "summary": "German rules are checked, now including ZUGFeRD and Factur-X. Poland, France and Belgium work in the library. The hidden test has not been run yet.",
  "numbers": [
   {
    "value": "339 of 339",
-   "label": "German test files where our library gives the same verdict, the same rule numbers and the same places as the official Java checker.",
-   "note": "These are the open files. The hidden set has not been run yet."
+   "label": "open German test files where our library gives the same verdict and the same rule findings as the official Java checker.",
+   "note": "For format errors only pass or fail is compared, because the wording differs."
   },
   {
-   "value": "406 of 406",
-   "label": "tests of the old ZUGFeRD-csharp package that pass with the replacement.",
-   "note": "For PDF it is 14 of 16, the same as the old package on this machine, which has no Arial font."
+   "value": "140,000 of 140,000",
+   "label": "generated German invoices with the same verdict as the official checker.",
+   "note": "The goal is one million. These runs used builds from earlier today."
+  },
+  {
+   "value": "15,000 of 15,000",
+   "label": "changed ZUGFeRD and Factur-X files (versions 2.5.2 and 2.6) with the same verdict and rule findings as the official files run in Java."
   },
   {
    "value": "20,021 of 20,024",
-   "label": "Polish FA(3) files, real samples and generated ones, where the format verdict equals the Java reference (Xerces).",
-   "note": "This is the lower of two runs. The 3 others look like a counting bug in the reference. KSeF's own online checks cannot be compared."
+   "label": "Polish FA(3) files where the format verdict equals the Java reference (Xerces).",
+   "note": "The lower of two runs. The 3 others look like a counting bug in the reference. KSeF itself cannot be compared."
   },
   {
-   "value": "555 of 555",
-   "label": "files where the official column on this page agrees with the official Java checker.",
-   "note": "This measures the right-hand column, not our library."
+   "value": "6,000 of 6,000",
+   "label": "changed files with the same verdict as the reference, for each of these: France, Peppol 3.0.22, Peppol 3.1.0 and UBL.BE.",
+   "note": "In 63 French files the rule numbers differ, because the reference program stops there with an error. Both reject them."
+  },
+  {
+   "value": "406 of 406",
+   "label": "tests of the old ZUGFeRD-csharp package that pass with the replacement. For PDF it is 16 of 16.",
+   "note": "The old PDF package passes 14 of 16 on the same machine, which has no Arial font."
+  },
+  {
+   "value": "88 of 96",
+   "label": "invoices written by the replacement that the official checker accepts. With the old package it is 43 of 96.",
+   "note": "Five of the eight leave out required data on purpose. Three use sub-lines, which the European standard does not allow."
+  },
+  {
+   "value": "42 of 42",
+   "label": "PDF invoices that pass veraPDF, the open PDF/A checker. With the old package it is 30 of 42."
   }
  ],
  "works": [
-  "Check German invoices in both formats (CII and UBL), credit notes, and PDF invoices with the data inside.",
-  "Check, read and write Polish FA(3) invoices. The documented KSeF file checks are included, but nobody has compared them with KSeF itself.",
-  "Build an invoice with the same code as before, using the new package."
+  "Check German invoices: XRechnung in both formats (CII and UBL), credit notes, ZUGFeRD and Factur-X, also inside a PDF.",
+  "Check, read and write Polish FA(3) invoices.",
+  "Check French and Belgian invoices with the command line tool, after you get the rule files from their publisher.",
+  "Replace ZUGFeRD-csharp by changing one line."
  ],
  "notProven": [
-  "These files are public, so passing them is not enough. A separate agent holds a hidden set, and it has not been run yet.",
-  "Output equal to the old package, byte for byte, across many kinds of invoice.",
-  "PDF/A quality of the PDF files we write.",
-  "The rules of France and Belgium."
+  "All files above are open or generated. A separate agent holds a hidden set of official files, real invoices and real projects. That test has not been run yet.",
+  "Poland's file checks follow the ministry's documents, but nobody has compared them with KSeF itself.",
+  "Use on Windows and on the old .NET Framework."
  ],
  "next": [
-  "Run a very large number of generated invoices through both checkers and explain every difference.",
-  "Add France, then Belgium.",
-  "Write the guides in English and German."
+  "Run the hidden test.",
+  "Finish the one million comparison with the final build.",
+  "Fix what the independent review finds."
  ],
  "officialColumn": {
   "files": 555,

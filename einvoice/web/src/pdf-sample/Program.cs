@@ -59,10 +59,10 @@ using (var document = new PdfDocument())
 }
 plain.Position = 0;
 using var result = new MemoryStream();
-await InvoicePdfProcessor.SaveToPdfAsync(result, ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, plain, invoice);
+await InvoicePdfProcessor.SaveToPdfAsync(result, ZUGFeRDVersion.Version23, Profile.Basic, ZUGFeRDFormats.CII, plain, invoice);
 File.WriteAllText(args[0], JsonSerializer.Serialize(new Dictionary<string, string> { ["pdf"] = Convert.ToBase64String(result.ToArray()) }));
-// The same XML on its own, for the official Java validator, which does not read PDF files.
-invoice.Save(args[1], ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII);
+// With a second argument: the same XML on its own, to look at or to make another sample from.
+if (args.Length > 1) invoice.Save(args[1], ZUGFeRDVersion.Version23, Profile.Basic, ZUGFeRDFormats.CII);
 Console.WriteLine($"PDF sample: {result.Length} bytes");
 
 // The build machine's own sans-serif font.

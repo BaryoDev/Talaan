@@ -737,7 +737,7 @@ namespace s2industries.ZUGFeRD
             if (this._Descriptor.ContractReferencedDocument != null)
             {
                 _Writer.WriteStartElement("ram", "ContractReferencedDocument", NOT_IN_MINIMUM);
-                _Writer.WriteElementString("ram", "IssuerAssignedID", this._Descriptor.ContractReferencedDocument.ID);
+                _WriteNotEmptyInXRechnung(_Writer, "IssuerAssignedID", this._Descriptor.ContractReferencedDocument.ID);
                 if (this._Descriptor.ContractReferencedDocument.IssueDateTime.HasValue)
                 {
                     _Writer.WriteStartElement("ram", "FormattedIssueDateTime", Profile.Extended); // CII-DT-027
@@ -819,7 +819,7 @@ namespace s2industries.ZUGFeRD
             {
                 _WriteComment(_Writer, options, InvoiceCommentConstants.DespatchAdviceReferencedDocumentComment);
                 _Writer.WriteStartElement("ram", "DespatchAdviceReferencedDocument", ALL_PROFILES ^ Profile.Minimum);
-                _Writer.WriteElementString("ram", "IssuerAssignedID", this._Descriptor.DespatchAdviceReferencedDocument.ID);
+                _WriteNotEmptyInXRechnung(_Writer, "IssuerAssignedID", this._Descriptor.DespatchAdviceReferencedDocument.ID);
 
                 if (this._Descriptor.DespatchAdviceReferencedDocument.IssueDateTime.HasValue)
                 {
@@ -839,7 +839,7 @@ namespace s2industries.ZUGFeRD
             if (this._Descriptor.ReceivingAdviceReferencedDocument != null)
             {
                 _Writer.WriteStartElement("ram", "ReceivingAdviceReferencedDocument", PROFILE_COMFORT_EXTENDED_XRECHNUNG); // CII-SR-174 is a warning only
-                _Writer.WriteElementString("ram", "IssuerAssignedID", this._Descriptor.ReceivingAdviceReferencedDocument.ID);
+                _WriteNotEmptyInXRechnung(_Writer, "IssuerAssignedID", this._Descriptor.ReceivingAdviceReferencedDocument.ID);
 
                 if (this._Descriptor.ReceivingAdviceReferencedDocument.IssueDateTime.HasValue)
                 {
@@ -984,7 +984,7 @@ namespace s2industries.ZUGFeRD
                     }
 
                     _Writer.WriteStartElement("ram", "PayeePartyCreditorFinancialAccount", ALL_PROFILES ^ Profile.Minimum);
-                    _Writer.WriteElementString("ram", "IBANID", account.IBAN);
+                    _WriteNotEmptyInXRechnung(_Writer, "IBANID", account.IBAN);
                     _Writer.WriteOptionalElementString("ram", "AccountName", account.Name, PROFILE_COMFORT_EXTENDED_XRECHNUNG);
                     _Writer.WriteOptionalElementString("ram", "ProprietaryID", account.ID);
                     _Writer.WriteEndElement(); // !PayeePartyCreditorFinancialAccount
@@ -1010,7 +1010,7 @@ namespace s2industries.ZUGFeRD
                     }
 
                     _Writer.WriteStartElement("ram", "PayerPartyDebtorFinancialAccount", ALL_PROFILES ^ Profile.Minimum);
-                    _Writer.WriteElementString("ram", "IBANID", account.IBAN);
+                    _WriteNotEmptyInXRechnung(_Writer, "IBANID", account.IBAN);
                     // Factur-X has only the IBAN here (BT-91)
                     _Writer.WriteOptionalElementString("ram", "AccountName", account.Name, Profile.XRechnung1 | Profile.XRechnung);
                     _Writer.WriteOptionalElementString("ram", "ProprietaryID", account.ID, Profile.XRechnung1 | Profile.XRechnung);
@@ -1420,6 +1420,16 @@ namespace s2industries.ZUGFeRD
                 }
             }
         } // !_validateAdvancePayments()
+
+
+        /// <summary>XRechnung rejects empty elements (PEPPOL-EN16931-R008), the other profiles expect the element.</summary>
+        private void _WriteNotEmptyInXRechnung(ProfileAwareXmlTextWriter writer, string name, string value)
+        {
+            if (!String.IsNullOrWhiteSpace(value) || !this._Descriptor.Profile.In(Profile.XRechnung, Profile.XRechnung1))
+            {
+                writer.WriteElementString("ram", name, value);
+            }
+        } // !_WriteNotEmptyInXRechnung()
 
 
         private void _WriteDocumentLevelSpecifiedTradeAllowanceCharge(ProfileAwareXmlTextWriter writer, AbstractTradeAllowanceCharge tradeAllowanceCharge)

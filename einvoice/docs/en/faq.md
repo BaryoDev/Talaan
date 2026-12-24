@@ -32,7 +32,8 @@ error in Resibo. Please report it.
 ## Why do I get "no verdict"?
 
 The invoice declares a profile that none of the loaded rule sets knows. `ProfileId` shows the profile. Common
-cases are Peppol invoices, ZUGFeRD Basic or Extended, and XRechnung versions before 3.0. See
+cases are ZUGFeRD profiles such as BASIC or EXTENDED when only the German rules are loaded (add
+`FacturXRules.Current`), Peppol invoices, and XRechnung versions before 3.0. See
 [Countries and rules](countries-and-rules.md).
 
 ## What is a Leitweg-ID, and where does it go?

@@ -12,7 +12,8 @@ Diese Seite zeigt, wie eine Rechnung erstellt, gespeichert, wieder eingelesen un
 ```
 
 `Resibo` liest und schreibt Rechnungen. `Resibo.Rules.Germany` prüft sie und bringt `Resibo.Validation`
-mit. Wird nur eines von beiden gebraucht, genügt das jeweilige Paket.
+mit. Wird nur eines von beiden gebraucht, genügt das jeweilige Paket. Sollen auch ZUGFeRD und Factur-X geprüft
+werden, kommt `Resibo.Rules.FacturX` hinzu, siehe [Rechnungen prüfen](checking-invoices.md).
 
 `Resibo` läuft unter .NET 8 oder neuer, .NET Framework 4.6.1 oder neuer und überall, wo .NET Standard 2.0
 unterstützt wird. `Resibo.Pdf` braucht auf der älteren Plattform .NET Framework 4.6.2. Die Prüfung läuft

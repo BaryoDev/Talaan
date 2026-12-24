@@ -52,6 +52,36 @@ public class CheckSamples
     }
 
     [TestMethod]
+    [DataRow(Profile.Minimum, "ZUGFeRD / Factur-X MINIMUM")]
+    [DataRow(Profile.BasicWL, "ZUGFeRD / Factur-X BASIC WL")]
+    [DataRow(Profile.Basic, "ZUGFeRD / Factur-X BASIC")]
+    [DataRow(Profile.Comfort, "EN16931 (CII)")]
+    [DataRow(Profile.Extended, "ZUGFeRD / Factur-X EXTENDED")]
+    [DataRow(Profile.XRechnung, "EN16931 XRechnung (CII)")]
+    public void CheckZugferd(Profile profile, string scenario)
+    {
+        using var folder = new WorkFolder();
+        InvoiceSamples.CreateInvoice().Save("factur-x.xml", ZUGFeRDVersion.Version23, profile);
+
+        #region check-zugferd
+        // XRechnung, plain EN 16931, and ZUGFeRD / Factur-X in every profile
+        var checker = new InvoiceChecker(GermanRules.Current, FacturXRules.Current);
+
+        using FileStream file = File.OpenRead("factur-x.xml");
+        CheckResult result = checker.Check(file);
+        Console.WriteLine($"{result.Scenario}: {(result.IsValid ? "passed" : "failed")}");
+        #endregion
+
+        foreach (var rules in FacturXRules.All)
+        {
+            file.Position = 0;
+            result = new InvoiceChecker(GermanRules.Current, rules).Check(file);
+            Assert.AreEqual(scenario, result.Scenario);
+            Assert.IsTrue(result.IsValid, rules.Id + "\n" + string.Join("\n", result.Findings));
+        }
+    }
+
+    [TestMethod]
     public void CheckBeforeSending()
     {
         #region check-descriptor
@@ -103,7 +133,7 @@ public class CheckSamples
         }
         else if (!result.SchemaValid)
         {
-            // Format errors. The file breaks the XML Schema, so the business rules were not run.
+            // Format errors. The file breaks the XML Schema. Fix these first.
             foreach (Finding f in result.FormatErrors)
                 Console.WriteLine($"Line {f.Line}: {f.Message}");
         }

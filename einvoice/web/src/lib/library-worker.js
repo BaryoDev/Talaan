@@ -17,7 +17,7 @@ async function start(base) {
 }
 
 const actions = {
-  check: ({ bytes, country }) => bridge.Check(bytes, country),
+  check: ({ bytes, country, today }) => bridge.Check(bytes, country, today),
   extract: (bytes) => bridge.Extract(bytes),
   create: (form) => bridge.Create(JSON.stringify(form)),
 };

@@ -64,7 +64,7 @@ Not covered: life-cycle messages, e-reporting (flow 10), the rules the administr
 
 **Licence**
 
-The repository says Apache-2.0, the file headers say EUPL. That is why the files are not included. The Factur-X rules of `facturx-2.5.2` and `facturx-2.6` are included: FeRD publishes them under Apache-2.0.
+The repository says Apache-2.0, but the headers of the rule files name the EUPL, most of them with a version 1.4.0 that the EUPL does not have. That is why the files are not included. The Factur-X rules of `facturx-2.5.2` and `facturx-2.6` are included: FeRD publishes them under Apache-2.0.
 
 **What it was compared with**
 

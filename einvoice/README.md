@@ -46,7 +46,20 @@ foreach (Finding finding in result.Findings)
     Console.WriteLine($"{finding.Severity} {finding.RuleId}: {finding.Message}");
 ```
 
-On the command line, with the tool `Resibo.Cli`:
+This covers XRechnung and plain EN 16931 invoices. For ZUGFeRD and Factur-X, add the package
+`Resibo.Rules.FacturX` and give the checker both rule sets:
+
+<!-- snippet: check-zugferd -->
+```csharp
+// XRechnung, plain EN 16931, and ZUGFeRD / Factur-X in every profile
+var checker = new InvoiceChecker(GermanRules.Current, FacturXRules.Current);
+
+using FileStream file = File.OpenRead("factur-x.xml");
+CheckResult result = checker.Check(file);
+Console.WriteLine($"{result.Scenario}: {(result.IsValid ? "passed" : "failed")}");
+```
+
+On the command line, with the tool `Resibo.Cli`, all of these are checked without further options:
 
 <!-- snippet: cli/validate-rules -->
 ```console
@@ -96,9 +109,10 @@ as a PDF, see [PDF invoices](docs/en/pdf-invoices.md).
 | Country | What is checked | Rule files | Status |
 | --- | --- | --- | --- |
 | Germany | XRechnung 3.0.2 and plain EN 16931, in UBL and CII | included | Same verdict, rule numbers and places as the official Java validator on all 339 open test files we have. |
+| Germany, France | ZUGFeRD 2.5.2 and 2.6 (Factur-X 1.09.2 and 1.10.0), all profiles from MINIMUM to EXTENDED | included | Same verdict and same findings as a Java reference on 2,600 files for each version. Most of them are open samples with mistakes put in by our tests. |
 | Poland | KSeF FA(3): official schema and the documented file checks | included | Schema verdicts match a Java reference except for 4 of 40,048, which look like an error in the reference. The file checks have never been compared with KSeF. |
-| France | FNFE-MPE rules for the reform, Factur-X profiles | you place them | Same verdict as the reference on the open files we have, and on nearly all of several thousand changed copies. |
-| Belgium | Peppol BIS Billing 3, and the older UBL.BE | Peppol: fetched. UBL.BE: you place them | UBL.BE: same verdict on the open files we have. The Peppol comparison is still running. |
+| France | FNFE-MPE rules for the reform | you place them | Same verdict as a Java reference on 4,135 files, again mostly changed samples. |
+| Belgium | Peppol BIS Billing 3, and the older UBL.BE | Peppol: fetched. UBL.BE: you place them | Same verdict as a reference on 1,076 Peppol files in UBL for each version and on 1,047 UBL.BE files. Peppol files in CII have not been compared. |
 
 A test on a separate hidden set of files has not been run yet. No country has been compared with the
 live system of a tax administration. Details are in [Countries and rules](docs/en/countries-and-rules.md).
@@ -112,13 +126,15 @@ live system of a tax administration. Details are in [Countries and rules](docs/e
 | `Resibo.Validation` | The checker, without rules | Apache-2.0 |
 | `Resibo.Rules.EN16931` | Official European rules, versions 1.3.16 and 1.3.17 | EUPL-1.2 |
 | `Resibo.Rules.Germany` | Official XRechnung rules, release of 31 August 2026 | Apache-2.0 |
+| `Resibo.Rules.FacturX` | Official rules of ZUGFeRD / Factur-X, versions 2.5.2 and 2.6 | Apache-2.0 |
 | `Resibo.Rules.Poland` | FA(3) format and checks | Apache-2.0, schemas MIT |
 | `Resibo.Rules.France` | Support for the French rules, without the files | Apache-2.0 |
 | `Resibo.Rules.Belgium` | Support for Peppol and UBL.BE, without the files | Apache-2.0 |
 | `Resibo.Cli` | The command `resibo` | Apache-2.0, included rules as above |
 
 Some rule files are not included because their publishers do not clearly allow others to pass them on.
-This concerns Peppol, France and UBL.BE. For Peppol, `resibo rules fetch` downloads the files from the
+This concerns Peppol, the French reform and UBL.BE. The French files, for example, name two different
+licences: Apache-2.0 in the repository and EUPL in the files. For Peppol, `resibo rules fetch` downloads the files from the
 publisher to your computer and compares them with a known checksum. The files are then for your use.
 
 ## Limits
@@ -128,8 +144,8 @@ publisher to your computer and compares them with a known checksum. The files ar
 - The checker cannot know facts outside the file, for example whether a tax number exists or whether a
   platform will accept the invoice.
 - Resibo does not send or receive invoices.
-- The ZUGFeRD profiles Minimum, Basic WL, Basic and Extended need the Factur-X rules, which are not
-  included. The German rules alone give no verdict on them.
+- The German rules alone give no verdict on the ZUGFeRD profiles MINIMUM, BASIC WL, BASIC and EXTENDED.
+  Add `Resibo.Rules.FacturX` for them.
 - Resibo checks the XML in a PDF file. It does not check whether the PDF is valid PDF/A.
 
 ## Guides
