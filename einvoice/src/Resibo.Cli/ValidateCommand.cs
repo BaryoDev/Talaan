@@ -53,17 +53,30 @@ internal static class ValidateCommand
         var files = File.ReadAllLines(list).Where(l => l.Length > 0).ToArray();
         var allValid = true;
         using var writer = new StreamWriter(output, false, new UTF8Encoding(false));
-        // In slices, so results stay in input order and memory stays small for long lists.
+        // In slices, so results stay in input order and memory stays small for long lists. Each line
+        // is written as soon as those before it are done: whatever happens to a later file, or to
+        // this program, the finished results are in the file.
         foreach (var slice in files.Chunk(Math.Max(64, threads * 16)))
         {
-            var lines = new string[slice.Length];
+            var lines = new string?[slice.Length];
+            var next = 0;
             Parallel.For(0, slice.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, i =>
             {
                 var (result, error) = Check(checker, slice[i]);
                 if (result?.IsValid != true) Volatile.Write(ref allValid, false);
-                lines[i] = ToJson(slice[i], result, error);
+                var json = ToJson(slice[i], result, error);
+                lock (lines)
+                {
+                    lines[i] = json;
+                    if (i != next) return;
+                    for (; next < lines.Length && lines[next] is { } line; next++)
+                    {
+                        writer.WriteLine(line);
+                        lines[next] = null;
+                    }
+                    writer.Flush();
+                }
             });
-            foreach (var line in lines) writer.WriteLine(line);
         }
         return allValid ? 0 : 1;
     }

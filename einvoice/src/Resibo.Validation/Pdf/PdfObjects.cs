@@ -67,7 +67,13 @@ internal sealed class PdfKeyword
 }
 
 /// <summary>Raised when a PDF cannot be read or breaks one of the size limits.</summary>
-internal sealed class PdfFormatException : Exception
+internal class PdfFormatException : Exception
 {
     public PdfFormatException(string message) : base(message) { }
+}
+
+/// <summary>A size or work limit was reached. Reading other parts of the file does not help then.</summary>
+internal sealed class PdfLimitException : PdfFormatException
+{
+    public PdfLimitException(string message) : base(message) { }
 }

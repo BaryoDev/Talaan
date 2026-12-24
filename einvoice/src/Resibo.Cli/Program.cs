@@ -23,6 +23,7 @@ internal static class Program
           --german           explain in German
           --threads <n>      number of files checked at once in a batch
         resibo extract <file.pdf> [<out.xml>]           take the invoice XML out of a PDF
+          --force            replace <out.xml> if it is already there
         resibo extract --batch <list> --out-dir <dir>   the same for every file named in <list>
         resibo rules list                               show the rule sets
         resibo rules fetch <name> [--yes]               download a rule set that may not be redistributed

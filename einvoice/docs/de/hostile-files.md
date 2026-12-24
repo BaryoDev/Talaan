@@ -14,15 +14,17 @@ Eine Rechnungsdatei kann jeder schicken. Resibo behandelt deshalb jede Datei so,
 | --- | --- | --- |
 | Größe des XML | 200 MB | 512 MB |
 | Verschachtelte Elemente | 256 Ebenen | 256 Ebenen |
+| Elemente, Attribute und Texte | 5 Millionen | keine eigene Grenze |
 | Ein regulärer Ausdruck einer Regel | 2 Sekunden | entfällt |
 | Aufwand für eine Regeldatei | eine feste Zahl von Schritten | entfällt |
 
 | Grenze | `EmbeddedInvoice.Extract` |
 | --- | --- |
 | Größe des PDF | 500 MB |
-| Entpackte Daten insgesamt | 512 MB |
+| Größe des enthaltenen XML | 20 MB oder der Wert von `maxXmlBytes` |
+| Aufwand für das Lesen des PDF | wächst mit der Größe der Datei |
 
-Diese Grenzen sind fest. Sie halten Dateien auf, die den Prozess zum Absturz bringen würden. Sie sorgen nicht dafür, dass
+Bis auf `maxXmlBytes` sind diese Grenzen fest. Sie halten Dateien auf, die den Prozess zum Absturz bringen würden. Sie sorgen nicht dafür, dass
 jede Datei wenig Aufwand macht.
 
 ## Was die Anwendung tun sollte

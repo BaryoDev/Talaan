@@ -97,13 +97,16 @@ to `<dir>/<pdf file name>.xml`.
 
 ## Known differences from the official tools
 
-- Messages of the format check (ids `cvc-...`) are worded differently, and there may be more or fewer of
-  them. Whether the check passes is compared with Xerces, see `eng/oracle`.
+- Findings of the format check (ids `cvc-...`) are worded differently, may carry another `cvc-` id, and there
+  may be more or fewer of them. Whether the check passes is compared with Xerces, see `eng/oracle`.
 - When a rule meets a value it cannot compute with, Saxon reports an error for the whole rule file. This
   library may report the failed rule instead, because it evaluates variables only when needed. Both
   reject the document. Seen with damaged dates in the French BR-FR-03 rules.
 - Locations follow the KoSIT style. CEN, Peppol and Factur-X files compiled with other tools write the
   same places in another notation.
+- Asian multi-byte encodings (such as Shift_JIS, Big5, GB18030) and some Arabic, Thai and rare IBM code pages
+  are not read; the official checker reads them. All ISO 8859 parts Java has except Thai, all Windows code pages from
+  1250 to 1258, the common DOS and Mac pages, KOI8, UTF-16 and UTF-32 are treated as by the official checker.
 - A schema of your own may not use minInclusive or maxInclusive values with more than 28 digits:
   System.Xml refuses to load it. None of the official schemas does.
 
@@ -112,6 +115,10 @@ to `<dir>/<pdf file name>.xml`.
 Invoices come from strangers. No DTDs, no external entities, no network access while validating,
 depth and size limits, no stack overflow on deep nesting, regex timeouts. `tests/Talaan.Tests/
 XlsxSecurityTests.cs` shows the house style for testing this.
+
+`InvoiceChecker.Check` never throws for bad content: the reason is in `CheckResult.Error`. Reading a PDF is
+paid from a budget that grows with its size, so every kind of small file that causes much work is stopped by
+the same check. `EmbeddedInvoice` and the loader in Resibo.Pdf use one rule to choose the invoice in a PDF.
 
 ## Truthfulness
 

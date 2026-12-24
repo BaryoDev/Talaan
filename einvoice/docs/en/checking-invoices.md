@@ -49,6 +49,11 @@ a letter where a number belongs. They usually come from the program that wrote t
 in the official German checker, the German business rules are not run in this case. The ZUGFeRD / Factur-X
 rules are run anyway, so there you may see rule errors too, some of which only follow from the format error.
 
+The ids and texts of format errors are not those of the official checker. Both use `cvc-` codes from the XML Schema
+standard, but the official checker often lists two or three for one mistake where Resibo lists one, or another
+one. Whether a file passes the format check is the same in all our comparisons. So do not compare `cvc-` ids
+between the two. The ids of rule errors are the official ones.
+
 **Rule errors** say that the XML is well built but the content breaks a rule: a missing Leitweg-ID, a sum
 that does not add up, a VAT category without its reason.
 

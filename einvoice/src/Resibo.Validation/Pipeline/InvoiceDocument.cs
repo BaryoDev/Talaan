@@ -25,8 +25,15 @@ internal sealed class InvoiceDocument
     /// <summary>Deepest element nesting. The deepest official element path has about 15 levels.</summary>
     public const int MaxDepth = 256;
 
+    /// <summary>
+    /// Most nodes (elements, attributes, texts). An invoice with 20,000 lines has about two million.
+    /// Without this limit a file of tiny elements would need far more memory than its size.
+    /// </summary>
+    public const int MaxNodes = XdmDocument.MaxNodes;
+
     private readonly byte[]? _bytes;
     private readonly string? _text;
+    private readonly bool _isXml11;
 
     public string RootName { get; private set; } = "";
     public string RootNamespace { get; private set; } = "";
@@ -44,14 +51,22 @@ internal sealed class InvoiceDocument
     /// <summary>The document as a node tree for the rule engine, built on first use.</summary>
     public XdmDocument Tree => _tree.Value;
 
-    private InvoiceDocument(byte[]? bytes, string? text)
+    private InvoiceDocument(byte[]? bytes, string? text, bool isXml11 = false)
     {
         _bytes = bytes;
         _text = text;
+        _isXml11 = isXml11;
         _tree = new Lazy<XdmDocument>(() =>
         {
-            using var reader = OpenReader();
-            return XdmDocument.Load(reader);
+            try
+            {
+                using var reader = OpenReader();
+                return XdmDocument.Load(reader);
+            }
+            catch (XmlException e)
+            {
+                throw new UnreadableDocumentException(e.Message, e.LineNumber > 0 ? e.LineNumber : null, e);
+            }
         });
     }
 
@@ -71,7 +86,15 @@ internal sealed class InvoiceDocument
 
     public static InvoiceDocument FromBytes(byte[] bytes)
     {
-        var text = LegacyEncodings.DecodeIfNeeded(bytes);
+        string? text;
+        try
+        {
+            text = LegacyEncodings.DecodeIfNeeded(bytes);
+        }
+        catch (DecoderFallbackException e)
+        {
+            throw WrongEncoding(e);
+        }
         var document = text is null ? new InvoiceDocument(bytes, null) : FromDecoded(text);
         document.Bytes = bytes;
         return Scan(document);
@@ -83,10 +106,14 @@ internal sealed class InvoiceDocument
         return Scan(FromDecoded(text.Length > 0 && text[0] == '\uFEFF' ? text.Substring(1) : text));
     }
 
-    // XML 1.1 differs from 1.0 only in rare characters. System.Xml refuses the version number, the
-    // official validator accepts it, so such a document is read as 1.0.
-    private static InvoiceDocument FromDecoded(string text) =>
-        new(null, LegacyEncodings.WithoutVersion11(text));
+    private static InvoiceDocument FromDecoded(string text)
+    {
+        var readable = LegacyEncodings.WithoutVersion11(text, out var isXml11);
+        return new InvoiceDocument(null, readable, isXml11);
+    }
+
+    private static UnreadableDocumentException WrongEncoding(Exception e) =>
+        new("The text encoding of the file cannot be read: " + e.Message, 1, e);
 
     public XmlReader OpenReader()
     {
@@ -96,6 +123,8 @@ internal sealed class InvoiceDocument
             XmlResolver = null,
             MaxCharactersInDocument = MaxBytes,
             CloseInput = true,
+            // Only concerns references such as &#1;. Characters in the text are always checked.
+            CheckCharacters = !_isXml11,
         };
         return _text is not null
             ? XmlReader.Create(new StringReader(_text), settings)
@@ -111,8 +140,12 @@ internal sealed class InvoiceDocument
             using var reader = document.OpenReader();
             string? parent = null;
             StringBuilder? profile = null;
+            var nodes = 0;
             while (reader.Read())
             {
+                if (reader.NodeType != XmlNodeType.EndElement) nodes += 1 + reader.AttributeCount;
+                if (nodes > MaxNodes)
+                    throw new UnreadableDocumentException($"The document has more than {MaxNodes} elements, attributes and texts.");
                 // Comments may split the text, and only XML white space is trimmed: a no-break space
                 // makes a different profile id for the official rules too.
                 if (profile is not null)
@@ -148,7 +181,7 @@ internal sealed class InvoiceDocument
         }
         catch (Exception e) when (e is DecoderFallbackException or ArgumentException or NotSupportedException)
         {
-            throw new UnreadableDocumentException("The text encoding of the file cannot be read: " + e.Message, 1, e);
+            throw WrongEncoding(e);
         }
     }
 }

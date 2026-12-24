@@ -14,15 +14,17 @@ Anyone can send you an invoice file. Resibo treats every file as if an attacker 
 | --- | --- | --- |
 | Size of the XML | 200 MB | 512 MB |
 | Nested elements | 256 levels | 256 levels |
+| Elements, attributes and texts | 5 million | none of its own |
 | One regular expression of a rule | 2 seconds | not used |
 | Work for one rule file | a fixed number of steps | not used |
 
 | Limit | `EmbeddedInvoice.Extract` |
 | --- | --- |
 | Size of the PDF | 500 MB |
-| Unpacked data in total | 512 MB |
+| Size of the XML in it | 20 MB, or what you pass as `maxXmlBytes` |
+| Work for reading the PDF | grows with the size of the file |
 
-These limits are fixed. They stop files that would bring the process down. They do not make every file
+Except for `maxXmlBytes` these limits are fixed. They stop files that would bring the process down. They do not make every file
 cheap to handle.
 
 ## What you should do

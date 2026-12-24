@@ -60,6 +60,10 @@ invoice.pdf
 This file has the profile EN 16931, so the German rules checked it. With another profile, such as EXTENDED,
 the report names the ZUGFeRD / Factur-X rules.
 
+A PDF may hold several XML files. One with a standard name such as `factur-x.xml` comes first. If there are
+several different invoices, `Extract` raises an `InvalidDataException`, because nobody can say which one is meant.
+`InvoicePdfProcessor.LoadFromPdf` follows the same rule.
+
 Only the XML is checked. Nobody checks whether the PDF shows the same amounts as the XML. If they differ,
 that is a problem for the receiver, so create both from the same data.
 

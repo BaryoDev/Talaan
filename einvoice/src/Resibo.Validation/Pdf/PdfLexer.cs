@@ -7,11 +7,18 @@ namespace Resibo.Validation.Pdf;
 internal sealed class PdfLexer
 {
     private const int MaxDepth = 64;
+
+    // What an object costs besides its bytes, because it takes far more memory than "1 " does.
+    private const int ObjectCost = 16;
+    private const int DictCost = 64;
+
+    private readonly PdfBudget _budget;
     private readonly byte[] _data;
     private readonly int _end;
 
-    public PdfLexer(byte[] data, int position = 0)
+    public PdfLexer(byte[] data, PdfBudget budget, int position = 0)
     {
+        _budget = budget;
         _data = data;
         _end = data.Length;
         Position = Math.Max(0, position);
@@ -38,6 +45,13 @@ internal sealed class PdfLexer
 
     public void SkipSpace()
     {
+        var start = Position;
+        SkipSpaceAndComments();
+        _budget.Charge(Position - start);
+    }
+
+    private void SkipSpaceAndComments()
+    {
         while (Position < _end)
         {
             var b = _data[Position];
@@ -58,6 +72,15 @@ internal sealed class PdfLexer
         if (depth > MaxDepth) throw new PdfFormatException("PDF objects are nested too deeply.");
         SkipSpace();
         if (Position >= _end) return EndOfData;
+        var start = Position;
+        var value = ReadValue(depth);
+        // Lists and dictionaries were charged item by item.
+        _budget.Charge(value is PdfDict ? DictCost : value is List<object?> ? ObjectCost : Position - start + ObjectCost);
+        return value;
+    }
+
+    private object? ReadValue(int depth)
+    {
         var b = _data[Position];
         switch (b)
         {

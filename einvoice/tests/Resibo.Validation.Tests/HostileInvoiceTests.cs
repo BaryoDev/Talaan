@@ -80,6 +80,52 @@ public class HostileInvoiceTests
     }
 
     [TestMethod]
+    public void MillionsOfTinyElementsAreStoppedEarly()
+    {
+        // 80 MB. Kept in memory as nodes they would need several GB.
+        var bytes = new byte[80_000_007];
+        Encoding.ASCII.GetBytes("<a>").CopyTo(bytes, 0);
+        for (var i = 3; i < bytes.Length - 4; i += 4) Encoding.ASCII.GetBytes("<a/>").CopyTo(bytes, i);
+        Encoding.ASCII.GetBytes("</a>").CopyTo(bytes, bytes.Length - 4);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var result = Checker.Check(new MemoryStream(bytes));
+        Assert.IsNotNull(result.Error);
+        StringAssert.Contains(result.Findings.Single().Message, "more than 5000000");
+        Assert.IsTrue(GC.GetAllocatedBytesForCurrentThread() - before < 600_000_000);
+    }
+
+    [TestMethod]
+    public void BytesThatDoNotFitTheEncodingAreAResultNotAnException()
+    {
+        foreach (var version in new[] { "1.0", "1.1" })
+            foreach (var mark in new[] { "", "\u00EF\u00BB\u00BF" })
+                foreach (var declared in new[] { "", " encoding=\"UTF-8\"" })
+                {
+                    var bytes = Encoding.Latin1.GetBytes($"{mark}<?xml version=\"{version}\"{declared}?><Invoice>\u00E9</Invoice>");
+                    var result = Checker.Check(new MemoryStream(bytes));
+                    Assert.IsFalse(result.IsValid);
+                    Assert.IsNotNull(result.Error);
+                }
+    }
+
+    [TestMethod]
+    public void NoInputMakesTheCheckerThrow()
+    {
+        // Random damage at the start of the file, where encoding and version are decided.
+        var random = new Random(5);
+        var utf8 = Encoding.UTF8.GetBytes(Ubl);
+        var seeds = new[] { utf8, Encoding.Unicode.GetBytes("\uFEFF" + Ubl), Encoding.BigEndianUnicode.GetBytes(Ubl), Encoding.UTF32.GetBytes(Ubl),
+            Encoding.UTF8.GetBytes(Ubl.Replace("version=\"1.0\"", "version=\"1.1\"")), Encoding.UTF8.GetBytes(Ubl.Replace("UTF-8", "IBM850")) };
+        for (var i = 0; i < 1500; i++)
+        {
+            var bytes = (byte[])seeds[i % seeds.Length].Clone();
+            for (var k = random.Next(1, 6); k > 0; k--) bytes[random.Next(random.Next(2) == 0 ? 60 : bytes.Length)] = (byte)random.Next(256);
+            if (random.Next(5) == 0) bytes = bytes[..random.Next(bytes.Length)];
+            Assert.IsNotNull(Checker.Check(new MemoryStream(bytes)));
+        }
+    }
+
+    [TestMethod]
     public void ManyAttributesAndLongNames()
     {
         var attributes = string.Concat(Enumerable.Range(0, 20_000).Select(i => $" a{i}=\"\""));
@@ -123,6 +169,124 @@ public class PdfTests
         var watch = Stopwatch.StartNew();
         Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(Pdf("/FlateDecode", packed.ToArray())));
         Assert.IsTrue(watch.Elapsed.TotalSeconds < 30);
+    }
+
+    private static void Refused(byte[] pdf, string? reason = null, int megabytes = 700)
+    {
+        InvalidDataException? error = null;
+        var allocated = 0L;
+        var watch = Stopwatch.StartNew();
+        var thread = new Thread(() =>
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            try { EmbeddedInvoice.Extract(pdf); }
+            catch (InvalidDataException e) { error = e; }
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }, 256 * 1024);
+        thread.Start();
+        Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(20)), "too slow");
+        Assert.IsNotNull(error);
+        if (reason is not null) StringAssert.Contains(error.Message, reason);
+        Assert.IsTrue(allocated < megabytes * 1_000_000L, $"{allocated:N0} bytes");
+    }
+
+    private static byte[] Join(params byte[][] parts) => parts.SelectMany(p => p).ToArray();
+
+    private static byte[] Latin(string s) => Encoding.Latin1.GetBytes(s);
+
+    private static byte[] Stream(int number, string dict, byte[] data) =>
+        Join(Latin($"{number} 0 obj <<{dict}/Length {data.Length}>> stream\n"), data, Latin("\nendstream endobj\n"));
+
+    [TestMethod]
+    public void ObjectStreamsInsideObjectStreams()
+    {
+        // The cross-reference says object 1 is in stream 2, 2 is in stream 3, and so on.
+        const int count = 200_000;
+        using var rows = new MemoryStream();
+        rows.Write(new byte[5]);
+        for (var i = 1; i < count; i++) rows.Write(new byte[] { 2, (byte)((i + 1) >> 24), (byte)((i + 1) >> 16), (byte)((i + 1) >> 8), (byte)(i + 1) });
+        var table = Deflate(rows.ToArray());
+        Refused(Join(Latin("%PDF-1.7\n"),
+            Stream(999_999, $"/Type/XRef/W[1 4 0]/Index[0 {count}]/Size {count}/Root 1 0 R/Filter/FlateDecode", table), Latin("startxref\n9\n%%EOF")));
+    }
+
+    [TestMethod]
+    public void ObjectStreamsThatNeedEachOtherForTheirLength()
+    {
+        // The length of stream n is an object in stream n + 1.
+        var pdf = new StringBuilder("%PDF-1.7\n");
+        for (var i = 10; i < 20_000; i += 2)
+            pdf.Append($"{i} 0 obj <</Type/ObjStm/N 1/First 5/Length {i + 3} 0 R>> stream\n{i + 1} 0 7 endstream endobj\n");
+        Refused(Latin(pdf + "trailer <</Root 11 0 R>>"));
+    }
+
+    [TestMethod]
+    [DataRow("(")]
+    [DataRow("<")]
+    [DataRow("<<")]
+    [DataRow("[")]
+    [DataRow("<</A(")]
+    [DataRow("<</Length 1 0 R>> stream\n")]
+    [DataRow("%")]
+    public void ObjectsWithoutAnEnd(string start) =>
+        Refused(Latin("%PDF-1.7\n" + string.Concat(Enumerable.Range(1, 20_000).Select(i => $"{i} 0 obj{start}\n")) + string.Concat(Enumerable.Repeat("trailer" + start + "\n", 20_000))));
+
+    [TestMethod]
+    public void ManyObjectsAtTheSameLargePlace()
+    {
+        var head = string.Concat(Enumerable.Range(10, 20_000).Select(i => $"{i} 0 "));
+        var data = Deflate(Join(Latin(head + "("), Enumerable.Repeat((byte)'a', 20_000_000).ToArray()));
+        Refused(Join(Latin("%PDF-1.7\n"), Stream(2, $"/Type/ObjStm/N 20000/First {head.Length}/Filter/FlateDecode", data), Latin("trailer <</Root 10 0 R>>")));
+    }
+
+    [TestMethod]
+    public void ADoubleCompressionBomb()
+    {
+        var inner = Deflate(Join(Latin("<Invoice>"), Enumerable.Repeat((byte)' ', 100_000_000).ToArray()));
+        Refused(Pdf("[/FlateDecode/FlateDecode]", Deflate(inner)), "size limit", 200);
+    }
+
+    [TestMethod]
+    public void TheSizeLimitCanBeChanged()
+    {
+        var xml = Join(Latin("<Invoice>"), Enumerable.Repeat((byte)' ', 25_000_000).ToArray(), Latin("</Invoice>"));
+        var pdf = Pdf("/FlateDecode", Deflate(xml));
+        Refused(pdf, "size limit");
+        Assert.AreEqual(xml.Length, EmbeddedInvoice.Extract(pdf, 30_000_000).Xml.Length);
+        Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(pdf, xml.Length - 1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => EmbeddedInvoice.Extract(pdf, 0));
+    }
+
+    private static byte[] WithFiles(params (string Name, string Xml, bool InNames)[] files)
+    {
+        var specs = files.Select((f, i) => (f.InNames, Ref: $"{10 + 2 * i} 0 R", f.Name)).ToList();
+        var pdf = "%PDF-1.7\n1 0 obj <</Type/Catalog/AF[" + string.Join(" ", specs.Where(s => !s.InNames).Select(s => s.Ref))
+            + "]/Names<</EmbeddedFiles<</Names[" + string.Join(" ", specs.Where(s => s.InNames).Select(s => $"({s.Name}) {s.Ref}")) + "]>>>>>> endobj\n";
+        for (var i = 0; i < files.Length; i++)
+            pdf += $"{10 + 2 * i} 0 obj <</Type/Filespec/F({files[i].Name})/EF<</F {11 + 2 * i} 0 R>>>> endobj\n"
+                + $"{11 + 2 * i} 0 obj <</Length {files[i].Xml.Length}>> stream\n{files[i].Xml}\nendstream endobj\n";
+        return Latin(pdf + "trailer <</Root 1 0 R>>");
+    }
+
+    [TestMethod]
+    public void SeveralDifferentInvoicesAreAnError()
+    {
+        const string a = "<Invoice>1</Invoice>", b = "<Invoice>2</Invoice>", other = "<Something/>";
+        foreach (var names in new[] { true, false })
+        {
+            var e = Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(WithFiles(("factur-x.xml", a, names), ("Factur-X.xml", b, false))));
+            Assert.AreEqual("The PDF holds more than one invoice: factur-x.xml, Factur-X.xml.", e.Message);
+        }
+        Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(WithFiles(("factur-x.xml", a, true), ("xrechnung.xml", b, true))));
+        Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(WithFiles(("a.xml", a, true), ("b.xml", b, true))));
+
+        string Found(params (string, string, bool)[] files) => Encoding.Latin1.GetString(EmbeddedInvoice.Extract(WithFiles(files)).Xml);
+        Assert.AreEqual(a, Found(("factur-x.xml", a, true), ("factur-x.xml", a, false)));
+        Assert.AreEqual(b, Found(("a.xml", a, true), ("factur-x.xml", b, true)));
+        Assert.AreEqual(b, Found(("a.xml", other, true), ("b.xml", b, true)));
+        Assert.AreEqual(b, Found(("order-x.xml", "<Order/>", true), ("b.xml", b, true)));
+        Assert.AreEqual("<Order/>", Found(("order-x.xml", "<Order/>", true)));
+        Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(WithFiles(("a.xml", other, true))));
     }
 
     [TestMethod]

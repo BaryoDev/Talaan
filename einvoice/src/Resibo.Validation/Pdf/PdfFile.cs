@@ -12,9 +12,19 @@ internal sealed class PdfFile
     private const int MaxObjects = 2_000_000;
     private const int MaxXrefSections = 4096;
     private const int MaxTreeNodes = 100_000;
+    private const int MaxFilters = 16;
+    private const int MaxLookups = 32;
+
+    // Work allowed for any file, and for each of its bytes. Ordinary PDFs need less than one unit
+    // per byte, because pages and images are never read; those that must be scanned need about five.
+    private const long BaseWork = 64 * 1024 * 1024;
+    private const int WorkPerByte = 8;
 
     private readonly byte[] _data;
-    private readonly PdfFilters _filters;
+    private readonly PdfBudget _budget;
+    private readonly PdfBudget _fileBudget;
+    private readonly long _maxFileSize;
+    private readonly PdfFilters _filters = new();
     private readonly Dictionary<int, Entry> _entries = new();
     private readonly Dictionary<int, object?> _cache = new();
     private readonly Dictionary<int, Dictionary<int, object?>> _objectStreams = new();
@@ -22,6 +32,7 @@ internal sealed class PdfFile
     private readonly PdfDict _trailer = new();
     private PdfDecryption? _decryption;
     private bool _scanned;
+    private int _lookups;
 
     private readonly struct Entry
     {
@@ -31,16 +42,19 @@ internal sealed class PdfFile
         public int Generation { get; }
     }
 
-    public PdfFile(byte[] data, long maxOutput)
+    /// <summary>Opens a PDF whose embedded files may have at most <paramref name="maxFileSize"/> bytes each.</summary>
+    public PdfFile(byte[] data, long maxFileSize)
     {
         _data = data;
-        _filters = new PdfFilters(maxOutput);
+        _maxFileSize = maxFileSize;
+        _budget = new PdfBudget(BaseWork + (long)WorkPerByte * data.Length);
+        _fileBudget = new PdfBudget(4 * maxFileSize); // For the embedded files, all together.
         if (Find(Ascii("%PDF-"), 0, Math.Min(data.Length, 4096)) < 0) throw new PdfFormatException("This is not a PDF file.");
         try
         {
             ReadCrossReferences();
         }
-        catch (PdfFormatException)
+        catch (PdfFormatException e) when (e is not PdfLimitException)
         {
             Scan();
         }
@@ -52,7 +66,10 @@ internal sealed class PdfFile
 
     // Embedded files ---------------------------------------------------------------------------
 
-    /// <summary>All embedded files with their names, in the order of the document.</summary>
+    /// <summary>
+    /// All embedded files with their names, in the order of the document. The content is unpacked
+    /// only when asked for.
+    /// </summary>
     public IEnumerable<(string Name, Func<byte[]> Content)> EmbeddedFiles()
     {
         var seen = new HashSet<int>();
@@ -71,12 +88,12 @@ internal sealed class PdfFile
     private (string, Func<byte[]>)? Describe(PdfDict spec, HashSet<int> seen)
     {
         if (Resolve(spec["EF"]) is not PdfDict files) return null;
-        foreach (var key in new[] { "UF", "F", "Unix", "DOS", "Mac" })
+        foreach (var key in new[] { "UF", "F" })
         {
             if (Resolve(files[key]) is not PdfStream stream) continue;
             if (!seen.Add(stream.Start)) return null;
             var name = (Resolve(spec["UF"]) as PdfString ?? Resolve(spec["F"]) as PdfString)?.ToText() ?? "";
-            return (name, () => Decode(stream));
+            return (name, () => Decode(stream, _fileBudget, _maxFileSize));
         }
         return null;
     }
@@ -104,11 +121,17 @@ internal sealed class PdfFile
             if (Resolve(item) is not PdfDict node) continue;
             if (Resolve(node["Names"]) is List<object?> pairs)
                 for (var i = 1; i < pairs.Count; i += 2)
+                {
+                    _budget.Charge(1);
                     if (Resolve(pairs[i]) is PdfDict spec)
                         yield return spec;
+                }
             if (Resolve(node["Kids"]) is List<object?> kids)
                 for (var i = kids.Count - 1; i >= 0; i--)
+                {
+                    _budget.Charge(1);
                     pending.Push(kids[i]);
+                }
         }
     }
 
@@ -126,6 +149,8 @@ internal sealed class PdfFile
         if (!_entries.TryGetValue(number, out var entry) || !_loading.Add(number)) return null;
         try
         {
+            // An object may need an object stream, whose length may be yet another object, and so on.
+            if (++_lookups > MaxLookups) throw new PdfFormatException("PDF objects refer to each other too deeply.");
             object? value;
             if (entry.Container > 0)
                 value = ObjectStream(entry.Container) is { } inner && inner.TryGetValue(number, out var v) ? v : null;
@@ -146,6 +171,7 @@ internal sealed class PdfFile
         }
         finally
         {
+            _lookups--;
             _loading.Remove(number);
         }
     }
@@ -154,7 +180,7 @@ internal sealed class PdfFile
     {
         number = -1;
         if (offset < 0 || offset >= _data.Length) return null;
-        var lexer = new PdfLexer(_data, offset);
+        var lexer = new PdfLexer(_data, _budget, offset);
         if (lexer.ReadObject() is not double n || lexer.ReadObject() is not double g
             || lexer.ReadObject() is not PdfKeyword { Value: "obj" }) return null;
         number = (int)n;
@@ -173,12 +199,14 @@ internal sealed class PdfFile
     private Dictionary<int, object?>? ObjectStream(int number)
     {
         if (_objectStreams.TryGetValue(number, out var known)) return known;
+        // An object stream cannot be inside another one.
+        if (!_entries.TryGetValue(number, out var place) || place.Container > 0) return null;
         if (Get(number) is not PdfStream stream) return null;
-        var data = Decode(stream);
+        var data = Decode(stream, _budget, long.MaxValue);
         var result = new Dictionary<int, object?>();
         if (Resolve(stream.Dict["N"]) is double n && Resolve(stream.Dict["First"]) is double first and >= 0)
         {
-            var header = new PdfLexer(data);
+            var header = new PdfLexer(data, _budget);
             var places = new List<(int Number, int Offset)>();
             for (var i = 0; i < Math.Min(n, MaxObjects); i++)
             {
@@ -187,16 +215,17 @@ internal sealed class PdfFile
             }
             foreach (var (id, offset) in places)
             {
-                var value = new PdfLexer(data, (int)Math.Min(first + offset, int.MaxValue)).ReadObject();
+                var value = new PdfLexer(data, _budget, (int)Math.Min(first + offset, int.MaxValue)).ReadObject();
                 if (!result.ContainsKey(id)) result[id] = value is PdfKeyword || ReferenceEquals(value, PdfLexer.EndOfData) ? null : value;
             }
         }
         return _objectStreams[number] = result;
     }
 
-    private byte[] Decode(PdfStream stream)
+    private byte[] Decode(PdfStream stream, PdfBudget budget, long limit)
     {
         var length = LengthOf(stream);
+        _budget.Charge(length);
         var data = new byte[length];
         Buffer.BlockCopy(_data, stream.Start, data, 0, length);
 
@@ -210,10 +239,12 @@ internal sealed class PdfFile
             if (!identity) data = _decryption.DecryptStream(data, stream.Number, stream.Generation,
                 (Resolve(stream.Dict["Type"]) as PdfName)?.Value == "EmbeddedFile");
         }
-        if (filters.Count > 16) throw new PdfFormatException("A PDF stream uses too many filters.");
+        if (filters.Count > MaxFilters) throw new PdfFormatException("A PDF stream uses too many filters.");
         for (var i = 0; i < filters.Count; i++)
             if (Resolve(filters[i]) is PdfName name)
-                data = _filters.Decode(data, name.Value, i < parameters.Count ? Resolve(parameters[i]) as PdfDict : null, Resolve);
+                data = _filters.Decode(data, name.Value, i < parameters.Count ? Resolve(parameters[i]) as PdfDict : null, Resolve, budget,
+                    i == filters.Count - 1 || limit > long.MaxValue / 3 ? limit : limit * 3);
+        if (data.Length > limit) throw new PdfLimitException("An embedded file in the PDF is larger than the size limit.");
         return data;
     }
 
@@ -235,6 +266,7 @@ internal sealed class PdfFile
         }
         var end = Find(Ascii("endstream"), stream.Start, _data.Length);
         if (end < 0) end = _data.Length;
+        _budget.Charge(end - stream.Start);
         if (end > stream.Start && _data[end - 1] == '\n') end--;
         if (end > stream.Start && _data[end - 1] == '\r') end--;
         return end - stream.Start;
@@ -246,7 +278,7 @@ internal sealed class PdfFile
     {
         var marker = FindLast(Ascii("startxref"));
         if (marker < 0) throw new PdfFormatException("No startxref.");
-        if (new PdfLexer(_data, marker + 9).ReadObject() is not double start) throw new PdfFormatException("No startxref value.");
+        if (new PdfLexer(_data, _budget, marker + 9).ReadObject() is not double start) throw new PdfFormatException("No startxref value.");
 
         var pending = new Queue<double>();
         var visited = new HashSet<double>();
@@ -257,7 +289,7 @@ internal sealed class PdfFile
             if (!visited.Add(offset)) continue;
             if (visited.Count > MaxXrefSections) throw new PdfFormatException("Too many cross-reference sections.");
             if (offset < 0 || offset >= _data.Length) throw new PdfFormatException("A cross-reference points outside the file.");
-            var lexer = new PdfLexer(_data, (int)offset);
+            var lexer = new PdfLexer(_data, _budget, (int)offset);
             lexer.SkipSpace();
             var dict = StartsWith("xref", lexer.Position) ? ReadTable(lexer) : ReadXrefStream(lexer.Position);
             foreach (var pair in dict.Items)
@@ -291,7 +323,7 @@ internal sealed class PdfFile
         var widths = (stream.Dict["W"] as List<object?>)?.OfType<double>().Select(ToInt).ToArray();
         if (widths is not { Length: 3 } || widths.Any(w => w is < 0 or > 8) || widths.Sum() == 0)
             throw new PdfFormatException("The cross-reference stream is damaged.");
-        var data = Decode(stream);
+        var data = Decode(stream, _budget, long.MaxValue);
         var index = (stream.Dict["Index"] as List<object?>)?.OfType<double>().ToList()
             ?? new List<double> { 0, stream.Dict["Size"] is double size ? size : 0 };
         var p = 0;
@@ -343,7 +375,7 @@ internal sealed class PdfFile
             _entries[number] = new Entry(p, 0, generation);
         }
         for (var at = Find(Ascii("trailer"), 0, _data.Length); at >= 0; at = Find(Ascii("trailer"), at + 7, _data.Length))
-            if (new PdfLexer(_data, at + 7).ReadObject() is PdfDict dict)
+            if (new PdfLexer(_data, _budget, at + 7).ReadObject() is PdfDict dict)
                 foreach (var pair in dict.Items) _trailer.Items[pair.Key] = pair.Value;
 
         foreach (var pair in _entries.OrderBy(e => e.Value.Offset).ToList())
@@ -353,8 +385,9 @@ internal sealed class PdfFile
             {
                 value = ReadIndirect(pair.Value.Offset, out _);
             }
-            catch (PdfFormatException)
+            catch (PdfFormatException e) when (e is not PdfLimitException)
             {
+                _budget.Charge(2000); // An exception takes about as long as reading that much.
                 continue;
             }
             var type = ((value as PdfStream)?.Dict ?? value as PdfDict)?["Type"] as PdfName;
@@ -375,7 +408,7 @@ internal sealed class PdfFile
                         _trailer.Items["Root"] = new PdfRef(inner.Key, 0);
                 }
             }
-            catch (PdfFormatException e) when (!e.Message.Contains("limit"))
+            catch (PdfFormatException e) when (e is not PdfLimitException)
             {
                 // One damaged object stream should not hide the others.
             }

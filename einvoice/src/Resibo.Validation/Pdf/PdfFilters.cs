@@ -2,22 +2,42 @@ using System.IO.Compression;
 
 namespace Resibo.Validation.Pdf;
 
-/// <summary>Stream decoders, all of them charged against one budget for the whole file.</summary>
+/// <summary>
+/// How much work one PDF may cause. Everything that is read, searched or unpacked is charged here,
+/// so a small file cannot keep the computer busy or fill its memory, whatever the trick is.
+/// </summary>
+internal sealed class PdfBudget
+{
+    private long _left;
+
+    public PdfBudget(long units) => _left = units;
+
+    /// <param name="units">About one per byte looked at or produced.</param>
+    public void Charge(long units)
+    {
+        _left -= units;
+        if (_left < 0) throw new PdfLimitException("Reading this PDF takes far more work than its size explains, so it was stopped at the limit.");
+    }
+}
+
+/// <summary>Stream decoders.</summary>
 internal sealed class PdfFilters
 {
-    private long _budget;
-
-    /// <param name="maxOutput">Most bytes that all decoded streams together may produce.</param>
-    public PdfFilters(long maxOutput) => _budget = maxOutput;
+    private PdfBudget _budget = null!;
+    private long _room;
 
     private void Charge(long count)
     {
-        _budget -= count;
-        if (_budget < 0) throw new PdfFormatException("The PDF expands to more data than the size limit allows.");
+        _budget.Charge(count);
+        _room -= count;
+        if (_room < 0) throw new PdfLimitException("An embedded file in the PDF is larger than the size limit.");
     }
 
-    public byte[] Decode(byte[] data, string filter, PdfDict? parameters, Func<object?, object?> resolve)
+    /// <summary>Undoes one filter. It may produce at most <paramref name="limit"/> bytes.</summary>
+    public byte[] Decode(byte[] data, string filter, PdfDict? parameters, Func<object?, object?> resolve, PdfBudget budget, long limit)
     {
+        _budget = budget;
+        _room = limit;
         switch (filter)
         {
             case "FlateDecode" or "Fl":
@@ -128,11 +148,11 @@ internal sealed class PdfFilters
             var h = PdfLexer.Hex(b);
             if (h < 0) continue;
             if (high < 0) { high = h; continue; }
+            Charge(1);
             output.WriteByte((byte)(high * 16 + h));
             high = -1;
         }
         if (high >= 0) output.WriteByte((byte)(high * 16));
-        Charge(output.Length);
         return output.ToArray();
     }
 
@@ -144,7 +164,7 @@ internal sealed class PdfFilters
         foreach (var b in data)
         {
             if (b == '~') break;
-            if (b == 'z' && count == 0) { output.Write(new byte[4], 0, 4); continue; }
+            if (b == 'z' && count == 0) { Emit(0, 4); continue; }
             if (b is < (byte)'!' or > (byte)'u') continue;
             value = unchecked(value * 85 + (uint)(b - '!'));
             if (++count < 5) continue;
@@ -157,11 +177,11 @@ internal sealed class PdfFilters
             for (var i = count; i < 5; i++) value = unchecked(value * 85 + 84);
             Emit(value, count - 1);
         }
-        Charge(output.Length);
         return output.ToArray();
 
         void Emit(uint v, int bytes)
         {
+            Charge(bytes);
             for (var i = 0; i < bytes; i++) output.WriteByte((byte)(v >> (24 - 8 * i)));
         }
     }

@@ -51,6 +51,11 @@ geschrieben hat, und sind zuerst zu beheben. Wie beim amtlichen Validator werden
 diesem Fall nicht ausgeführt. Die Regeln für ZUGFeRD / Factur-X laufen trotzdem. Dort können also zusätzlich
 Regelfehler erscheinen, von denen manche nur eine Folge des Formatfehlers sind.
 
+Die Kennungen und Texte der Formatfehler sind nicht die des amtlichen Validators. Beide verwenden `cvc-`-Codes aus
+dem Standard XML Schema. Der amtliche Validator nennt für einen Fehler aber oft zwei oder drei, Resibo dagegen einen oder
+einen anderen. Ob eine Datei die Formatprüfung besteht, war in allen unseren Vergleichen gleich. `cvc-`-Kennungen eignen
+sich daher nicht für einen Vergleich der beiden. Die Kennungen der Regelfehler sind die amtlichen.
+
 **Regelfehler** bedeuten, dass das XML richtig aufgebaut ist, der Inhalt aber eine Regel verletzt: eine fehlende
 Leitweg-ID, eine Summe, die nicht aufgeht, eine Umsatzsteuerkategorie ohne Begründung.
 

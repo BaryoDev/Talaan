@@ -8,13 +8,16 @@ internal static class ExtractCommand
     {
         var batch = args.Option("--batch");
         var folder = args.Option("--out-dir");
+        var force = args.Flag("--force");
         var files = args.Rest();
         if (batch is null)
         {
-            if (files.Count is < 1 or > 2) throw new CommandException("Usage: resibo extract <file.pdf> [<out.xml>]");
-            var invoice = EmbeddedInvoice.Extract(File.ReadAllBytes(files[0]));
+            if (files.Count is < 1 or > 2) throw new CommandException("Usage: resibo extract <file.pdf> [<out.xml>] [--force]");
             var target = files.Count == 2 ? files[1] : files[0] + ".xml";
-            File.WriteAllBytes(target, invoice.Xml);
+            if (File.Exists(target) && !force) throw new CommandException($"{target} is already there and was not changed. Add --force to replace it.");
+            var invoice = EmbeddedInvoice.Extract(File.ReadAllBytes(files[0]));
+            // CreateNew, so a file that appeared in the meantime is not lost either.
+            using (var stream = new FileStream(target, force ? FileMode.Create : FileMode.CreateNew)) stream.Write(invoice.Xml);
             Console.WriteLine($"{invoice.FileName} written to {target}");
             return 0;
         }
@@ -22,11 +25,18 @@ internal static class ExtractCommand
         if (folder is null) throw new CommandException("--batch needs --out-dir <folder>.");
         Directory.CreateDirectory(folder);
         var failed = 0;
+        // Two PDFs of the same name in different folders would be written to the same place.
+        var written = new Dictionary<string, string>(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         foreach (var file in File.ReadAllLines(batch).Where(l => l.Length > 0))
         {
             try
             {
-                File.WriteAllBytes(Path.Combine(folder, Path.GetFileName(file) + ".xml"), EmbeddedInvoice.Extract(File.ReadAllBytes(file)).Xml);
+                var name = Path.GetFileName(file) + ".xml";
+                var xml = EmbeddedInvoice.Extract(File.ReadAllBytes(file)).Xml;
+                if (written.TryGetValue(name, out var other))
+                    throw new InvalidDataException($"not extracted, because {name} already holds the invoice of {other}.");
+                File.WriteAllBytes(Path.Combine(folder, name), xml);
+                written.Add(name, file);
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
             {

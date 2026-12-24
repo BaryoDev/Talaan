@@ -4,18 +4,15 @@ using System.Text.RegularExpressions;
 namespace Resibo.Validation.Pipeline;
 
 /// <summary>
-/// Reads the older single-byte encodings that modern .NET does not support without an extra
-/// package, and documents that say they are XML 1.1.
+/// Reads what System.Xml reads differently from the XML parser of the official checkers: older
+/// single-byte encodings, ASCII with other bytes in it, UTF-32, and documents that say they are
+/// XML 1.1.
 /// </summary>
 internal static class LegacyEncodings
 {
-    // Characters for the bytes 128 to 255. The bytes below are plain ASCII in all of them.
-    private static readonly Dictionary<string, string> Tables = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> AsciiNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["windows-1252"] = "\u20ac\ufffd\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\ufffd\u017d\ufffd\ufffd\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\ufffd\u017e\u0178\u00a0\u00a1\u00a2\u00a3\u00a4\u00a5\u00a6\u00a7\u00a8\u00a9\u00aa\u00ab\u00ac\u00ad\u00ae\u00af\u00b0\u00b1\u00b2\u00b3\u00b4\u00b5\u00b6\u00b7\u00b8\u00b9\u00ba\u00bb\u00bc\u00bd\u00be\u00bf\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8\u00c9\u00ca\u00cb\u00cc\u00cd\u00ce\u00cf\u00d0\u00d1\u00d2\u00d3\u00d4\u00d5\u00d6\u00d7\u00d8\u00d9\u00da\u00db\u00dc\u00dd\u00de\u00df\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec\u00ed\u00ee\u00ef\u00f0\u00f1\u00f2\u00f3\u00f4\u00f5\u00f6\u00f7\u00f8\u00f9\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff",
-        ["iso-8859-15"] = "\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f\u00a0\u00a1\u00a2\u00a3\u20ac\u00a5\u0160\u00a7\u0161\u00a9\u00aa\u00ab\u00ac\u00ad\u00ae\u00af\u00b0\u00b1\u00b2\u00b3\u017d\u00b5\u00b6\u00b7\u017e\u00b9\u00ba\u00bb\u0152\u0153\u0178\u00bf\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8\u00c9\u00ca\u00cb\u00cc\u00cd\u00ce\u00cf\u00d0\u00d1\u00d2\u00d3\u00d4\u00d5\u00d6\u00d7\u00d8\u00d9\u00da\u00db\u00dc\u00dd\u00de\u00df\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec\u00ed\u00ee\u00ef\u00f0\u00f1\u00f2\u00f3\u00f4\u00f5\u00f6\u00f7\u00f8\u00f9\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff",
-        ["windows-1250"] = "\u20ac\ufffd\u201a\ufffd\u201e\u2026\u2020\u2021\ufffd\u2030\u0160\u2039\u015a\u0164\u017d\u0179\ufffd\u2018\u2019\u201c\u201d\u2022\u2013\u2014\ufffd\u2122\u0161\u203a\u015b\u0165\u017e\u017a\u00a0\u02c7\u02d8\u0141\u00a4\u0104\u00a6\u00a7\u00a8\u00a9\u015e\u00ab\u00ac\u00ad\u00ae\u017b\u00b0\u00b1\u02db\u0142\u00b4\u00b5\u00b6\u00b7\u00b8\u0105\u015f\u00bb\u013d\u02dd\u013e\u017c\u0154\u00c1\u00c2\u0102\u00c4\u0139\u0106\u00c7\u010c\u00c9\u0118\u00cb\u011a\u00cd\u00ce\u010e\u0110\u0143\u0147\u00d3\u00d4\u0150\u00d6\u00d7\u0158\u016e\u00da\u0170\u00dc\u00dd\u0162\u00df\u0155\u00e1\u00e2\u0103\u00e4\u013a\u0107\u00e7\u010d\u00e9\u0119\u00eb\u011b\u00ed\u00ee\u010f\u0111\u0144\u0148\u00f3\u00f4\u0151\u00f6\u00f7\u0159\u016f\u00fa\u0171\u00fc\u00fd\u0163\u02d9",
-        ["iso-8859-2"] = "\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f\u00a0\u0104\u02d8\u0141\u00a4\u013d\u015a\u00a7\u00a8\u0160\u015e\u0164\u0179\u00ad\u017d\u017b\u00b0\u0105\u02db\u0142\u00b4\u013e\u015b\u02c7\u00b8\u0161\u015f\u0165\u017a\u02dd\u017e\u017c\u0154\u00c1\u00c2\u0102\u00c4\u0139\u0106\u00c7\u010c\u00c9\u0118\u00cb\u011a\u00cd\u00ce\u010e\u0110\u0143\u0147\u00d3\u00d4\u0150\u00d6\u00d7\u0158\u016e\u00da\u0170\u00dc\u00dd\u0162\u00df\u0155\u00e1\u00e2\u0103\u00e4\u013a\u0107\u00e7\u010d\u00e9\u0119\u00eb\u011b\u00ed\u00ee\u010f\u0111\u0144\u0148\u00f3\u00f4\u0151\u00f6\u00f7\u0159\u016f\u00fa\u0171\u00fc\u00fd\u0163\u02d9",
+        "US-ASCII", "ASCII", "ANSI_X3.4-1968", "ANSI_X3.4-1986", "cp367", "csASCII", "IBM367", "iso-ir-6", "ISO646-US", "us",
     };
 
     // Only ever sees 200 characters, so it needs no time limit.
@@ -24,35 +21,127 @@ internal static class LegacyEncodings
         RegexOptions.CultureInvariant);
 
     /// <summary>The decoded text, or null when System.Xml can read the bytes by itself.</summary>
+    /// <exception cref="UnreadableDocumentException">The official checkers do not read such a file.</exception>
+    /// <exception cref="DecoderFallbackException">A byte does not fit the encoding.</exception>
     public static string? DecodeIfNeeded(byte[] bytes)
     {
-        if (bytes.Length < 6 || bytes[0] != '<' || bytes[1] != '?') return HasMarkAndVersion11(bytes);
-        var match = Declaration.Match(Encoding.ASCII.GetString(bytes, 0, Math.Min(bytes.Length, 200)));
+        if (bytes.Length < 6) return null;
+        // The official parser knows UTF-32 only without a byte order mark, and takes the name
+        // UTF-32 for the big-endian form.
+        var big32 = StartsWith(bytes, 0, 0, 0, (byte)'<');
+        if (big32 || StartsWith(bytes, (byte)'<', 0, 0, 0))
+        {
+            var text = new UTF32Encoding(big32, false, true).GetString(bytes);
+            var declared = Declaration.Match(text.Substring(0, Math.Min(text.Length, 200))).Groups["e"].Value.ToUpperInvariant();
+            if (declared is "" or "ISO-10646-UCS-4" || declared == (big32 ? "UTF-32BE" : "UTF-32LE") || (big32 && declared == "UTF-32")) return text;
+            throw Utf32Refused();
+        }
+        if (StartsWith(bytes, 0, 0, 0xFE, 0xFF) || StartsWith(bytes, 0xFF, 0xFE, 0, 0)) throw Utf32Refused();
+
+        if (Utf16(bytes) is { } wide)
+            return VersionOf(wide.GetString(bytes, 0, Math.Min(bytes.Length & ~1, 400)).TrimStart('\uFEFF')) == "1.1"
+                ? wide.GetString(bytes).TrimStart('\uFEFF') : null;
+        if (StartsWith(bytes, (byte)'<', 0) || StartsWith(bytes, 0, (byte)'<'))
+            throw new UnreadableDocumentException("The file is in UTF-16, but has neither a byte order mark nor an XML declaration.", 1);
+
+        var mark = StartsWith(bytes, 0xEF, 0xBB, 0xBF) ? 3 : 0;
+        var match = Declaration.Match(Encoding.ASCII.GetString(bytes, mark, Math.Min(bytes.Length - mark, 200)));
         if (!match.Success) return null;
         var name = match.Groups["e"].Value;
-        if (name.Equals("cp1252", StringComparison.OrdinalIgnoreCase)) name = "windows-1252";
-        if (name.Equals("latin-9", StringComparison.OrdinalIgnoreCase)) name = "iso-8859-15";
-        if (!Tables.TryGetValue(name, out var table))
-            return match.Groups["v"].Value == "1.1" && name.ToUpperInvariant() is "" or "UTF-8"
-                ? new UTF8Encoding(false, true).GetString(bytes) : null;
-        var chars = new char[bytes.Length];
-        for (var i = 0; i < bytes.Length; i++) chars[i] = bytes[i] < 128 ? (char)bytes[i] : table[bytes[i] - 128];
-        return new string(chars);
+        if (AsciiNames.Contains(name))
+        {
+            var at = Array.FindIndex(bytes, mark, b => b > 127);
+            if (at >= 0) throw new UnreadableDocumentException(
+                $"The file says it is in {name}, but byte {at + 1} is not an ASCII character. The declared encoding is probably wrong.",
+                bytes.Take(at).Count(b => b == '\n') + 1);
+            return Encoding.ASCII.GetString(bytes, mark, bytes.Length - mark);
+        }
+        if (EncodingTables.Find(name) is { } table)
+        {
+            var chars = new char[bytes.Length - mark];
+            for (var i = 0; i < chars.Length; i++) 
+            {
+                var b = bytes[i + mark];
+                chars[i] = b < 128 ? (char)b : table[b - 128];
+            }
+            return new string(chars);
+        }
+        // Under this name the official parser does not mind damaged characters.
+        if (name.Equals("UTF8", StringComparison.OrdinalIgnoreCase))
+            return new UTF8Encoding(false, false).GetString(bytes, mark, bytes.Length - mark);
+        return match.Groups["v"].Value == "1.1" && (name.Length == 0 || name.Equals("UTF-8", StringComparison.OrdinalIgnoreCase))
+            ? new UTF8Encoding(false, true).GetString(bytes, mark, bytes.Length - mark) : null;
     }
 
-    private static string? HasMarkAndVersion11(byte[] bytes)
+    private static UnreadableDocumentException Utf32Refused() =>
+        new("The official checkers do not read this form of UTF-32. Use UTF-8.", 1);
+
+    private static bool StartsWith(byte[] bytes, params byte[] start)
     {
-        if (bytes.Length < 9 || bytes[0] != 0xEF || bytes[1] != 0xBB || bytes[2] != 0xBF) return null;
-        var match = Declaration.Match(Encoding.ASCII.GetString(bytes, 3, Math.Min(bytes.Length - 3, 200)));
-        return match.Success && match.Groups["v"].Value == "1.1"
-            ? new UTF8Encoding(false, true).GetString(bytes, 3, bytes.Length - 3) : null;
+        for (var i = 0; i < start.Length; i++)
+            if (bytes[i] != start[i]) return false;
+        return true;
     }
 
-    public static string WithoutVersion11(string text)
+    private static Encoding? Utf16(byte[] bytes) =>
+        StartsWith(bytes, 0xFF, 0xFE) || StartsWith(bytes, (byte)'<', 0, (byte)'?', 0) ? new UnicodeEncoding(false, false, true)
+        : StartsWith(bytes, 0xFE, 0xFF) || StartsWith(bytes, 0, (byte)'<', 0, (byte)'?') ? new UnicodeEncoding(true, false, true)
+        : null;
+
+    private static string VersionOf(string start) => Declaration.Match(start) is { Success: true } m ? m.Groups["v"].Value : "";
+
+    /// <summary>
+    /// System.Xml refuses XML 1.1. The text of such a document is changed here so that it can be
+    /// read as XML 1.0 with the same content. <paramref name="is11"/> tells the caller to allow
+    /// references to control characters, which only XML 1.1 has.
+    /// </summary>
+    public static string WithoutVersion11(string text, out bool is11)
     {
         var match = Declaration.Match(text.Length > 200 ? text.Substring(0, 200) : text);
-        if (!match.Success || match.Groups["v"].Value != "1.1") return text;
+        is11 = match.Success && match.Groups["v"].Value == "1.1";
+        if (!is11) return text;
+
+        foreach (var c in text)
+            if (c is >= '\u007F' and <= '\u009F' and not '\u0085')
+                throw new UnreadableDocumentException($"The character U+{(int)c:X4} must be written as a reference in XML 1.1.");
+        CheckReferences(text);
+
         var at = match.Groups["v"].Index;
-        return text.Substring(0, at) + "1.0" + text.Substring(at + 3);
+        text = text.Substring(0, at) + "1.0" + text.Substring(at + 3);
+        // These end a line in XML 1.1.
+        return text.IndexOf('\u0085') < 0 && text.IndexOf('\u2028') < 0 ? text
+            : text.Replace("\r\u0085", "\n").Replace('\u0085', '\n').Replace('\u2028', '\n');
+    }
+
+    // System.Xml is told to let every reference through, so those to impossible characters are
+    // found here. Anything else that is wrong is left to System.Xml.
+    private static void CheckReferences(string text)
+    {
+        var at = 0;
+        while ((at = text.IndexOfAny(new[] { '&', '<' }, at)) >= 0)
+        {
+            var end = Skip("<!--", "-->") ?? Skip("<![CDATA[", "]]>") ?? Skip("<?", "?>");
+            if (end is null && Is("&#"))
+            {
+                end = text.IndexOf(';', at, Math.Min(text.Length - at, 40)) is var e and >= 0 ? e : at + 2;
+                if (!IsCharacter(text.Substring(at + 2, Math.Max(0, end.Value - at - 2))))
+                    throw new UnreadableDocumentException($"{text.Substring(at, Math.Min(end.Value - at + 1, text.Length - at))} is not a character that XML 1.1 allows.");
+            }
+            if (end < 0) return;
+            at = (end ?? at) + 1;
+        }
+
+        bool Is(string what) => string.CompareOrdinal(text, at, what, 0, what.Length) == 0;
+        int? Skip(string from, string to) => Is(from) ? text.IndexOf(to, at + from.Length, StringComparison.Ordinal) : null;
+    }
+
+    private static bool IsCharacter(string reference)
+    {
+        var hex = reference.StartsWith("x", StringComparison.Ordinal);
+        var digits = reference.Substring(hex ? 1 : 0).TrimStart('0');
+        if (!digits.All(c => c is >= '0' and <= '9' || (hex && c is (>= 'a' and <= 'f') or (>= 'A' and <= 'F')))) return false;
+        if (digits.Length is 0 or > 7) return false;
+        var code = Convert.ToInt32(digits, hex ? 16 : 10);
+        return code is < 0xD800 or (>= 0xE000 and <= 0xFFFD) or (>= 0x10000 and <= 0x10FFFF);
     }
 }

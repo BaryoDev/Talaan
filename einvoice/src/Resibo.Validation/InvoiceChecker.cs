@@ -6,6 +6,11 @@ namespace Resibo.Validation;
 /// <summary>
 /// Checks invoices against one or more rule sets. Create one and keep it: loading the rules takes
 /// far longer than a check. All members can be called from several threads at once.
+/// <para>
+/// Whatever is wrong with the content of an invoice ends up in the result, not in an exception.
+/// Exceptions mean something else: a stream that cannot be read, or rule files that are missing
+/// or damaged.
+/// </para>
 /// </summary>
 public sealed class InvoiceChecker
 {
@@ -38,10 +43,9 @@ public sealed class InvoiceChecker
 
     private CheckResult Check(Func<InvoiceDocument> read)
     {
-        InvoiceDocument document;
         try
         {
-            document = read();
+            return Check(read());
         }
         catch (UnreadableDocumentException e)
         {
@@ -54,7 +58,10 @@ public sealed class InvoiceChecker
                 },
             };
         }
+    }
 
+    private CheckResult Check(InvoiceDocument document)
+    {
         foreach (var ruleSet in _ruleSets)
             foreach (var scenario in ruleSet.Scenarios)
                 if (scenario.Matches(document))

@@ -11,7 +11,7 @@ internal sealed class XdmDocument
     public const int MaxDepth = 1000;
 
     /// <summary>Documents with more nodes than this are refused.</summary>
-    public const int MaxNodes = 20_000_000;
+    public const int MaxNodes = 5_000_000;
 
     private static int s_sequence;
     private static readonly XdmNode[] None = Array.Empty<XdmNode>();

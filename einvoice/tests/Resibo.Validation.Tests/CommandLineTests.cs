@@ -103,6 +103,66 @@ public class CommandLineTests
     }
 
     [TestMethod]
+    public void ExtractNeverReplacesAFileByAccident()
+    {
+        var pdf = TestFiles.PathOf("pdf/plain.pdf");
+        var target = Path.Combine(_folder, "out.xml");
+        File.WriteAllText(target, "mine");
+        var (exit, _, error) = Run("extract", pdf, target);
+        Assert.AreEqual(2, exit);
+        StringAssert.Contains(error, "--force");
+        Assert.AreEqual("mine", File.ReadAllText(target));
+        Assert.AreEqual(0, Run("extract", pdf, target, "--force").Exit);
+        CollectionAssert.AreEqual(File.ReadAllBytes(TestFiles.PathOf("pdf/embedded.xml")), File.ReadAllBytes(target));
+    }
+
+    [TestMethod]
+    public void TwoPdfsOfTheSameNameInABatchAreReported()
+    {
+        var files = new[] { "a", "b" }.Select(d => Path.Combine(_folder, d, "x.pdf")).ToArray();
+        foreach (var file in files)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.Copy(TestFiles.PathOf("pdf/plain.pdf"), file);
+        }
+        var list = Path.Combine(_folder, "list.txt");
+        File.WriteAllLines(list, files);
+        // A second run may replace the results of the first.
+        for (var i = 0; i < 2; i++)
+        {
+            var (exit, _, error) = Run("extract", "--batch", list, "--out-dir", Path.Combine(_folder, "out"));
+            Assert.AreEqual(1, exit);
+            StringAssert.StartsWith(error, files[1] + ": not extracted");
+            Assert.AreEqual(1, Directory.GetFiles(Path.Combine(_folder, "out")).Length);
+        }
+    }
+
+    [TestMethod]
+    public void ABatchKeepsTheOrderAndWritesEachResultAtOnce()
+    {
+        // The last file is a pipe that nobody writes to yet: the results before it must be there already.
+        if (!OperatingSystem.IsLinux()) return;
+        var pipe = Path.Combine(_folder, "pipe");
+        System.Diagnostics.Process.Start("mkfifo", pipe).WaitForExit();
+        var files = Enumerable.Range(0, 5).Select(_ => TestFiles.PathOf("cii.xml")).Append(pipe).ToArray();
+        var list = Path.Combine(_folder, "files.txt");
+        var output = Path.Combine(_folder, "out.jsonl");
+        File.WriteAllLines(list, files);
+        var run = Task.Run(() => Program.Run(new[] { "validate", "--batch", list, "--out", output, "--threads", "2" }));
+        int Lines()
+        {
+            if (!File.Exists(output)) return 0;
+            using var reader = new StreamReader(new FileStream(output, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            return reader.ReadToEnd().Count(c => c == '\n');
+        }
+        var early = SpinWait.SpinUntil(() => Lines() == 5, TimeSpan.FromSeconds(60));
+        File.WriteAllText(pipe, "x");
+        Assert.AreEqual(1, run.Result);
+        Assert.IsTrue(early);
+        CollectionAssert.AreEqual(files, File.ReadAllLines(output).Select(l => JsonDocument.Parse(l).RootElement.GetProperty("file").GetString()).ToArray());
+    }
+
+    [TestMethod]
     public void OwnSourcesInAFolderAreNeverReplacedByBundledOnes()
     {
         // RuleSets.Create may use bundled sources only for a folder without any .sch file.
