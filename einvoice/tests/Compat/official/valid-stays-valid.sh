@@ -3,7 +3,7 @@
 # Writes the comparison invoices with both packages, checks every pair that differs with the official
 # rules, and prints a table. A pair that was valid before must stay valid.
 #   ZUGFERD_DOCS=<documentation folder of ZUGFeRD-csharp> RESIBO_LAB=<lab, see eng/oracle> valid-stays-valid.sh [work folder] [threads]
-# Give a work folder that already has pairs/ in it to skip the export.
+# A work folder with pairs/ in it is not exported again, and files that are already checked are skipped.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 docs="${ZUGFERD_DOCS:?folder with zugferd10, zugferdi201 and zugferd240en}"
@@ -28,7 +28,8 @@ fi
 [ "$here/SchemaCheck.java" -nt "$work/classes/SchemaCheck.class" ] && javac -d "$work/classes" -cp "$tools/saxon/*" "$here/SchemaCheck.java"
 for side in old new; do
   python3 "$here/pairs.py" lists "$work" "$side"
-  java -Xmx2g -cp "$work/classes:$tools/saxon/*" SchemaCheck "$docs" "$work/rules20" "$work/$side.schema.txt" "$work/$side.schema.tsv" "$threads"
-  ORACLE_JAVA_OPTS="-Xmx2g -Xss16m" "$here/../../../eng/oracle/run-oracle.sh" kosit "$work/$side.kosit.txt" "$work/$side.kosit.jsonl" "$threads"
+  java -Xmx1200m -cp "$work/classes:$tools/saxon/*" SchemaCheck "$docs" "$work/rules20" "$work/$side.schema.txt" "$work/$side.schema.tsv" "$threads"
+  [ -f "$work/$side.kosit.jsonl" ] && [ "$(wc -l < "$work/$side.kosit.jsonl")" = "$(wc -l < "$work/$side.kosit.txt")" ] && continue
+  ORACLE_JAVA_OPTS="-Xmx1200m -Xss16m" "$here/../../../eng/oracle/run-oracle.sh" kosit "$work/$side.kosit.txt" "$work/$side.kosit.jsonl" "$threads"
 done
 python3 "$here/pairs.py" table "$work"

@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: Unknown cannot be saved.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -69,6 +70,10 @@ namespace s2industries.ZUGFeRD
 
         public static string EnumToString(this TaxRegistrationSchemeID codes)
         {
+            if (codes == TaxRegistrationSchemeID.Unknown)
+            {
+                throw new UnsupportedException("The invoice has a tax number whose TaxRegistrationSchemeID is not known. Set FC or VA before saving. InvoiceDescriptor.ReadProblems has the text that was in the file.");
+            }
             return codes.ToString("g");
         } // !ToString()
     }

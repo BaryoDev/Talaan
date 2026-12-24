@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: added missing codes of the EN 16931 code list and Unknown.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -1092,5 +1093,22 @@ namespace s2industries.ZUGFeRD
         /// </summary>
         [EnumStringValue("ZWG")]
         ZWG,
+
+        /// <summary>
+        /// Renminbi (offshore)
+        /// </summary>
+        [EnumStringValue("CNH")]
+        CNH,
+
+        /// <summary>
+        /// Caribbean guilder
+        /// </summary>
+        [EnumStringValue("XCG")]
+        XCG,
+
+        /// <summary>
+        /// The file has no currency or one that is not in this list, see InvoiceDescriptor.ReadProblems. Cannot be saved.
+        /// </summary>
+        Unknown
     }
 }

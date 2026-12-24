@@ -566,7 +566,7 @@ namespace s2industries.ZUGFeRD
                     {
                         _Writer.WriteStartElement("ram", "AttachmentBinaryObject", Profile.Comfort | Profile.Extended); // BT-125, BT-X-31
                         _Writer.WriteAttributeString("filename", document.Filename);
-                        _Writer.WriteAttributeString("mimeCode", MimeTypeMapper.GetMimeType(document.Filename));
+                        _Writer.WriteAttributeString("mimeCode", MimeTypeMapper.GetMimeType(document.Filename, document._MimeType));
                         _Writer.WriteValue(Convert.ToBase64String(document.AttachmentBinaryObject));
                         _Writer.WriteEndElement(); // !AttachmentBinaryObject()
                     }
@@ -947,7 +947,7 @@ namespace s2industries.ZUGFeRD
                     foreach (PaymentTerms paymentTerms in this._Descriptor.GetTradePaymentTerms())
                     {
                         _Writer.WriteStartElement("ram", "SpecifiedTradePaymentTerms");
-                        _Writer.WriteOptionalElementString("ram", "Description", paymentTerms.Description);
+                        _Writer.WriteOptionalElementString("ram", "Description", _GetPaymentTermDescription(paymentTerms));
                         if (paymentTerms.DueDate.HasValue)
                         {
                             _Writer.WriteStartElement("ram", "DueDateDateTime");

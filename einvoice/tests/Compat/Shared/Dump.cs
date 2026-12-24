@@ -55,7 +55,9 @@ public static class Dump
         }
 
         result.Append(path).Append(" : ").Append(value.GetType().Name).Append('\n');
-        foreach (PropertyInfo property in value.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance).OrderBy(p => p.Name, StringComparer.Ordinal))
+        foreach (PropertyInfo property in value.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.Name != "ReadProblems" && p.Name != "ThirdPartyPayments") // only in Resibo
+            .OrderBy(p => p.Name, StringComparer.Ordinal))
         {
             Write(result, path + "." + property.Name, property.GetValue(value), depth + 1);
         }

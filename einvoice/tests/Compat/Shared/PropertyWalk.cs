@@ -17,8 +17,8 @@ public static class PropertyWalk
     /// <summary>One changed invoice. Value is null if the property was removed.</summary>
     public sealed record Step(string Base, string Path, object Value, Func<InvoiceDescriptor> Build);
 
-    // Set by Save, or the other half of a property that exists twice.
-    private static readonly HashSet<string> Skipped = new HashSet<string> { "Profile", "ChargeIndicator" };
+    // Set by Save, the other half of a property that exists twice, or only in Resibo.
+    private static readonly HashSet<string> Skipped = new HashSet<string> { "Profile", "ChargeIndicator", "ReadProblems", "ThirdPartyPayments" };
 
     // Payment by direct debit and by card exclude each other and a transfer, and service charges change the sums.
     private static readonly (string Name, Func<InvoiceDescriptor> Build, string[] Paths)[] Bases =
@@ -105,6 +105,31 @@ public static class PropertyWalk
                 if (canBeMissing && current != null && !(current is IList { Count: 0 }) && paths.Any(p => path.StartsWith(p, StringComparison.Ordinal)))
                 {
                     yield return new Step(name, path, null, () => With(build, path, null));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds one value of the full invoice to a simple one, which the released package writes correctly.
+    /// Shows best what changes for somebody whose invoices are valid.
+    /// </summary>
+    public static IEnumerable<Step> Additions()
+    {
+        foreach (string scenario in new[] { "standard", "credit-note" })
+        {
+            Func<InvoiceDescriptor> build = () => Scenarios.All().First(s => s.Key == scenario).Value();
+            foreach (string owner in new[] { "", ".Seller", ".Buyer", ".TradeLineItems[0]", ".TradeLineItems[0].AssociatedDocument", ".PaymentMeans", ".SellerContact", ".BuyerContact", ".CreditorBankAccounts[0]" })
+            {
+                object from = owner.Length == 0 ? Scenarios.Everything() : Get(Scenarios.Everything(), owner);
+                foreach (PropertyInfo property in PropertiesOf(from.GetType()))
+                {
+                    string path = owner + "." + property.Name;
+                    object value = property.GetValue(from);
+                    if (value != null && !(value is IList { Count: 0 }) && Dump.Of(value) != Dump.Of(Get(build(), path)))
+                    {
+                        yield return new Step(scenario, path, value, () => With(build, path, Get(Scenarios.Everything(), path)));
+                    }
                 }
             }
         }

@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: added missing codes of the EN 16931 code list and Unknown.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -453,6 +454,18 @@ namespace s2industries.ZUGFeRD
         /// EN16931 interpretation: Invoice
         /// </summary>
         [EnumStringValue("877")]
-        FinalConstructionInvoice
+        FinalConstructionInvoice,
+
+        /// <summary>
+        /// Customs invoice
+        /// EN16931 interpretation: Invoice
+        /// </summary>
+        [EnumStringValue("935")]
+        CustomsInvoice,
+
+        /// <summary>
+        /// The file has no type or one that is not in this list, see InvoiceDescriptor.ReadProblems. Cannot be saved.
+        /// </summary>
+        Unknown
     }
 }

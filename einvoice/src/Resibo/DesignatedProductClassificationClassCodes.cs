@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: added CVD.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -961,6 +962,11 @@ namespace s2industries.ZUGFeRD
         /// Mutually defined
         /// Item type identification mutually agreed between interchanging parties.
         /// </summary>
-        ZZZ
+        ZZZ,
+
+        /// <summary>
+        /// Clean Vehicles Directive, only for XRechnung CVD
+        /// </summary>
+        CVD
     }
 }

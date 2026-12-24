@@ -781,6 +781,10 @@ internal sealed class ToFa3Conversion
         if (_in.DuePayableAmount is { } payable && payable != due)
             Unmapped("DuePayableAmount", Plain(payable), $"It is not the total minus the paid amount plus rounding, which is {Plain(due)}.");
 
+        foreach (var other in _in.ThirdPartyPayments)
+            Unmapped("ThirdPartyPayments", Join(" ", Plain(other.Amount), Clean(other.Type), Clean(other.Description)),
+                "It is collected for somebody else and does not belong to the total of the invoice. The buyer must learn about it in another way.");
+
         foreach (var term in _in.PaymentTerms) Term(payment, term);
         Means(payment);
 

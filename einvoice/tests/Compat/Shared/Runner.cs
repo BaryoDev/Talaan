@@ -73,6 +73,13 @@ public static class Runner
                 yield return output;
             }
         }
+        foreach (PropertyWalk.Step step in PropertyWalk.Additions())
+        {
+            foreach (KeyValuePair<string, byte[]> output in AllTargets("add|" + step.Base + "|" + step.Path, step.Build, true, false))
+            {
+                yield return output;
+            }
+        }
     }
 
     /// <summary>Loads every file, dumps what was read and writes it again.</summary>

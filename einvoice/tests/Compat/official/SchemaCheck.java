@@ -12,6 +12,7 @@ import net.sf.saxon.s9api.*;
  * Checks ZUGFeRD and Factur-X files with the published schema and Schematron of their version and profile.
  * Usage: SchemaCheck &lt;documentation folder&gt; &lt;folder with the compiled 2.0 Schematron&gt; &lt;list&gt; &lt;out&gt; &lt;threads&gt;
  * The file names look like name.Version23.Comfort.CII.xml. Output: file, valid or invalid, messages; separated by tabs.
+ * Files that are already in the output are skipped, so that a stopped run can go on.
  */
 public class SchemaCheck {
     static final Processor SAXON = new Processor(false);
@@ -19,12 +20,22 @@ public class SchemaCheck {
     static final Map<String, XsltExecutable> RULES = new ConcurrentHashMap<>();
 
     public static void main(String[] args) throws Exception {
+        Path result = Paths.get(args[3]);
+        Set<String> done = new HashSet<>();
+        if (Files.exists(result)) {
+            List<String> lines = Files.readAllLines(result);
+            lines.removeIf(l -> l.split("\t", -1).length != 3); // the last one can be incomplete
+            Files.write(result, lines);
+            lines.forEach(l -> done.add(l.substring(0, l.indexOf('\t'))));
+        }
         ExecutorService pool = Executors.newFixedThreadPool(Integer.parseInt(args[4]));
         Map<String, Future<String>> results = new LinkedHashMap<>();
         for (String file : Files.readAllLines(Paths.get(args[2]))) {
-            results.put(file, pool.submit(() -> check(new File(file), args[0], args[1])));
+            if (!done.contains(new File(file).getName())) {
+                results.put(file, pool.submit(() -> check(new File(file), args[0], args[1])));
+            }
         }
-        try (PrintWriter out = new PrintWriter(args[3], "UTF-8")) {
+        try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(result, StandardOpenOption.CREATE, StandardOpenOption.APPEND), true)) {
             for (Map.Entry<String, Future<String>> e : results.entrySet()) {
                 String messages = e.getValue().get();
                 out.println(new File(e.getKey()).getName() + "\t" + (messages.isEmpty() ? "valid" : "invalid") + "\t" + messages);

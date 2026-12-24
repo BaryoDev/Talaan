@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: _HasOtherText.
 using System;
 using System.Diagnostics;
 
@@ -67,5 +68,10 @@ namespace s2industries.ZUGFeRD
         /// The actual amount of discount or surcharge
         /// </summary>
         public decimal? ActualAmount { get; set; }
+
+        /// <summary>
+        /// In a loaded XRechnung the description is the rest of the text, it does not describe days and percentage.
+        /// </summary>
+        internal bool _HasOtherText;
     }
 }

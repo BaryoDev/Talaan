@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: service charges as document level charges for the formats that do not know the group.
+// Changed for Resibo: service charges as document level charges for the formats that do not know the group; ReadProblems and strict loading.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -106,6 +106,28 @@ namespace s2industries.ZUGFeRD
         /// BT-11
         /// </summary>
         public SpecifiedProcuringProject SpecifiedProcuringProject { get; set; }
+
+        /// <summary>
+        /// Values of the loaded file that could not be read, e.g. unknown codes or "1,50" as an amount. Empty for a new invoice.
+        /// </summary>
+        public IReadOnlyList<ReadProblem> ReadProblems { get; internal set; } = new List<ReadProblem>().AsReadOnly();
+
+        /// <summary>
+        /// The type when a UBL file was loaded, and whether the file was an Invoice (or else a CreditNote).
+        /// Codes like 380 are in use in both.
+        /// </summary>
+        internal KeyValuePair<InvoiceType, bool>? _UblDocument;
+
+        /// <summary>
+        /// BT-24 of a loaded XRechnung extension or XRechnung CVD, otherwise null. XRechnung 3.0 is saved with it.
+        /// </summary>
+        internal string _XRechnungExtension;
+
+        /// <summary>
+        /// Payments that the seller collects for others (BG-DEX-09). Only in the XRechnung extension and only in UBL.
+        /// An invoice with such payments is saved as XRechnung extension.
+        /// </summary>
+        public List<ThirdPartyPayment> ThirdPartyPayments { get; internal set; } = new List<ThirdPartyPayment>();
 
         /// <summary>
         /// Currency of the invoice
@@ -621,6 +643,24 @@ namespace s2industries.ZUGFeRD
         /// <returns></returns>
         public static InvoiceDescriptor Load(Stream stream)
         {
+            return Load(stream, strict: false);
+        } // !Load()
+
+
+        /// <summary>
+        /// Loads a ZUGFeRD invoice. See ReadProblems for values that cannot be read.
+        /// </summary>
+        /// <param name="stream">Where to read the invoice</param>
+        /// <param name="strict">true: throws an InvoiceReadException if there are such values</param>
+        /// <returns></returns>
+        public static InvoiceDescriptor Load(Stream stream, bool strict)
+        {
+            return ReadContext.Load(() => _Load(stream), strict);
+        } // !Load()
+
+
+        private static InvoiceDescriptor _Load(Stream stream)
+        {
             IInvoiceDescriptorReader reader = new InvoiceDescriptor1Reader();
             if (reader.IsReadableByThisReaderVersion(stream))
             {
@@ -659,6 +699,24 @@ namespace s2industries.ZUGFeRD
         /// <param name="filename">Name of the ZUGFeRD invoice file</param>
         /// <returns></returns>
         public static InvoiceDescriptor Load(string filename)
+        {
+            return Load(filename, strict: false);
+        } // !Load()
+
+
+        /// <summary>
+        /// Loads a ZUGFeRD invoice. See ReadProblems for values that cannot be read.
+        /// </summary>
+        /// <param name="filename">Where to read the invoice</param>
+        /// <param name="strict">true: throws an InvoiceReadException if there are such values</param>
+        /// <returns></returns>
+        public static InvoiceDescriptor Load(string filename, bool strict)
+        {
+            return ReadContext.Load(() => _Load(filename), strict);
+        } // !Load()
+
+
+        private static InvoiceDescriptor _Load(string filename)
         {
             IInvoiceDescriptorReader reader = new InvoiceDescriptor1Reader();
             if (reader.IsReadableByThisReaderVersion(filename))

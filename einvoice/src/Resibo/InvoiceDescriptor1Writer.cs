@@ -392,7 +392,7 @@ namespace s2industries.ZUGFeRD
                     foreach (PaymentTerms paymentTerms in this._Descriptor.GetTradePaymentTerms())
                     {
                         _Writer.WriteStartElement("ram", "SpecifiedTradePaymentTerms");
-                        _Writer.WriteOptionalElementString("ram", "Description", paymentTerms.Description);
+                        _Writer.WriteOptionalElementString("ram", "Description", _GetPaymentTermDescription(paymentTerms));
                         if (paymentTerms.DueDate.HasValue)
                         {
                             _Writer.WriteStartElement("ram", "DueDateDateTime");
@@ -429,7 +429,7 @@ namespace s2industries.ZUGFeRD
                         DateTime? dueDate = null;
                         foreach (PaymentTerms paymentTerms in this._Descriptor.GetTradePaymentTerms())
                         {
-                            sbPaymentNotes.AppendLine(paymentTerms.Description);
+                            sbPaymentNotes.AppendLine(_GetPaymentTermDescription(paymentTerms));
                             dueDate = dueDate ?? paymentTerms.DueDate;
                         }
                         _Writer.WriteOptionalElementString("ram", "Description", sbPaymentNotes.ToString().TrimEnd());

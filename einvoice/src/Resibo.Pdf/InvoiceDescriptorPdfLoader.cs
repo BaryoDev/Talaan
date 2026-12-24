@@ -16,7 +16,8 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: no NullReferenceException for damaged attachments.
+// Changed for Resibo: no NullReferenceException for damaged attachments; also finds invoices that are only in the list
+// of embedded files or only have /EF /UF, and refuses files with two different invoices.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,6 +25,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.Advanced;
 using PdfSharp.Pdf.IO;
@@ -66,12 +68,13 @@ namespace s2industries.ZUGFeRD.PDF
 
         private static InvoiceDescriptor _LoadXml(PdfDocument document)
         {
-            PdfStream stream = _GetEmbeddedXmlStream(document);
-            if (stream == null)
-            {
-                return null;
-            }
+            byte[] bytes = _FindInvoice(document);
+            return (bytes == null) ? null : InvoiceDescriptor.Load(new MemoryStream(bytes, writable: false));
+        } // !_LoadXml()
 
+
+        private static byte[] _Decode(PdfStream stream)
+        {
             byte[] bytes;
             if (stream.TryUnfilter())
             {
@@ -94,83 +97,129 @@ namespace s2industries.ZUGFeRD.PDF
                 bytes = trimmed;
             }
 
-            MemoryStream ms = new MemoryStream(bytes, writable: false);
-            return InvoiceDescriptor.Load(ms);
-        } // !_LoadXml()
+            return bytes;
+        } // !_Decode()
 
 
-        private static PdfStream _GetEmbeddedXmlStream(PdfDocument document, string xmlFileName = null)
+        private static readonly string[] _StandardNames = { "factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml", "zugferd.xml" };
+        private static readonly string[] _InvoiceRoots = { "CrossIndustryInvoice", "CrossIndustryDocument", "Invoice", "CreditNote" };
+        private const int MAX_NAME_TREE_NODES = 10000;
+
+
+        /// <summary>
+        /// The invoice is the attachment with a standard name, or else an xml file with the root element of an invoice.
+        /// Resibo.Validation follows the same rules.
+        /// </summary>
+        /// <returns>null if there is no invoice</returns>
+        /// <exception cref="UnsupportedException">There are two different invoices</exception>
+        private static byte[] _FindInvoice(PdfDocument document)
         {
-            List<string> potentialFilenames = new List<string>() { "zugferd.xml", "zugferd-invoice.xml", "factur-x.xml", "xrechnung.xml" };
-            if (!String.IsNullOrWhiteSpace(xmlFileName))
+            List<KeyValuePair<string, PdfStream>> files = new List<KeyValuePair<string, PdfStream>>();
+            foreach (PdfDictionary fileSpecification in _GetFileSpecifications(document))
             {
-                potentialFilenames.Add(xmlFileName);
-                potentialFilenames = potentialFilenames.Distinct().ToList();
-            }
-
-            if (!document.Internals.Catalog.Elements.ContainsKey("/AF"))
-            {
-                throw new Exception($"Could not find PDF Element AF containing {xmlFileName}");
-            }
-
-            var element = document.Internals.Catalog.Elements["/AF"];
-
-            if (element is PdfReference)
-            {
-                PdfReference objectReferece = element as PdfReference;
-                element = objectReferece.Value;
-            }
-
-
-            PdfArray xObject = element as PdfArray;
-            if (xObject != null)
-            {
-                foreach (var pdfElement in xObject.Elements)
+                PdfDictionary embeddedFiles = _Resolve(fileSpecification.Elements["/EF"]) as PdfDictionary;
+                PdfStream stream = new[] { "/UF", "/F" }.Select(k => (_Resolve(embeddedFiles?.Elements[k]) as PdfDictionary)?.Stream).FirstOrDefault(s => s != null);
+                string name = new[] { "/UF", "/F" }.Select(k => (_Resolve(fileSpecification.Elements[k]) as PdfString)?.Value).FirstOrDefault(n => !String.IsNullOrWhiteSpace(n));
+                if ((stream != null) && (name != null) && !files.Any(f => ReferenceEquals(f.Value, stream)))
                 {
-                    if (!(pdfElement is PdfReference))
-                    {
-                        continue;
-                    }
-
-                    PdfReference reference = (PdfReference)pdfElement;
-                    if (!(reference.Value is PdfDictionary))
-                    {
-                        continue;
-                    }
-
-                    var dict = (PdfDictionary)reference.Value;
-                    if (dict.Elements.ContainsKey("/EF") && dict.Elements.ContainsKey("/F"))
-                    {
-                        var filename = dict.Elements["/F"] as PdfString;
-
-                        if (string.IsNullOrWhiteSpace(filename?.Value) || !potentialFilenames.Any(pfn => pfn.Equals(filename.Value, StringComparison.OrdinalIgnoreCase)))
-                        {
-                            continue;
-                        }
-
-
-                        PdfItem efElement = dict.Elements["/EF"];
-
-                        // the element might not be present directly, but be a reference only.
-                        // Thus we have to iterate the references
-                        while (efElement is PdfReference)
-                        {                                                        
-                            var efReference = efElement as PdfReference;
-                            efElement = document.Internals.GetObject(efReference.ObjectID);
-                        }
-
-                        var efDict = efElement as PdfDictionary;
-                        var fDict = efDict?.Elements["/F"] as PdfReference;
-
-                        if (fDict != null)
-                        {
-                            var embeded = fDict.Value as PdfDictionary;
-                            return embeded?.Stream;
-                        }
-                    }
-                } // !foreach(pdfElement)
+                    files.Add(new KeyValuePair<string, PdfStream>(name.Substring(name.LastIndexOfAny(new[] { '/', '\\' }) + 1).Trim(), stream));
+                }
             }
-            return null;
-        } // !_GetEmbeddedXmlStream()
+
+            List<KeyValuePair<string, byte[]>> invoices = files.Where(f => _StandardNames.Contains(f.Key, StringComparer.OrdinalIgnoreCase))
+                .Select(f => new KeyValuePair<string, byte[]>(f.Key, _Decode(f.Value))).ToList();
+            if (invoices.Count == 0)
+            {
+                invoices = files.Where(f => f.Key.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+                    .Select(f => new KeyValuePair<string, byte[]>(f.Key, _Decode(f.Value))).Where(f => _IsInvoice(f.Value)).ToList();
+            }
+
+            if (invoices.Skip(1).Any(i => !i.Value.SequenceEqual(invoices[0].Value)))
+            {
+                throw new UnsupportedException($"The PDF holds more than one invoice: {String.Join(", ", invoices.Select(i => i.Key))}.");
+            }
+
+            if ((invoices.Count == 0) && !document.Internals.Catalog.Elements.ContainsKey("/AF"))
+            {
+                throw new Exception("Could not find PDF Element AF containing ");
+            }
+
+            return invoices.Select(i => i.Value).FirstOrDefault();
+        } // !_FindInvoice()
+
+
+        private static bool _IsInvoice(byte[] xml)
+        {
+            try
+            {
+                using (XmlReader reader = XmlReader.Create(new MemoryStream(xml, writable: false), new XmlReaderSettings() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
+                {
+                    return (reader.MoveToContent() == XmlNodeType.Element) && _InvoiceRoots.Contains(reader.LocalName);
+                }
+            }
+            catch (Exception ex) when (ex is XmlException || ex is ArgumentException || ex is NotSupportedException)
+            {
+                return false;
+            }
+        } // !_IsInvoice()
+
+
+        /// <summary>The list of embedded files (/Names) and the associated files (/AF).</summary>
+        private static IEnumerable<PdfDictionary> _GetFileSpecifications(PdfDocument document)
+        {
+            PdfDictionary catalog = document.Internals.Catalog;
+
+            Stack<PdfItem> pending = new Stack<PdfItem>();
+            HashSet<PdfItem> visited = new HashSet<PdfItem>();
+            pending.Push((_Resolve(catalog.Elements["/Names"]) as PdfDictionary)?.Elements["/EmbeddedFiles"]);
+            while ((pending.Count > 0) && (visited.Count < MAX_NAME_TREE_NODES))
+            {
+                PdfDictionary node = _Resolve(pending.Pop()) as PdfDictionary;
+                if ((node == null) || !visited.Add(node))
+                {
+                    continue;
+                }
+
+                if (_Resolve(node.Elements["/Names"]) is PdfArray pairs) // name, file, name, file, ...
+                {
+                    for (int i = 1; i < pairs.Elements.Count; i += 2)
+                    {
+                        if (_Resolve(pairs.Elements[i]) is PdfDictionary file)
+                        {
+                            yield return file;
+                        }
+                    }
+                }
+
+                if (_Resolve(node.Elements["/Kids"]) is PdfArray kids)
+                {
+                    foreach (PdfItem kid in kids.Elements)
+                    {
+                        pending.Push(kid);
+                    }
+                }
+            }
+
+            if (_Resolve(catalog.Elements["/AF"]) is PdfArray associatedFiles)
+            {
+                foreach (PdfItem item in associatedFiles.Elements)
+                {
+                    if (_Resolve(item) is PdfDictionary file)
+                    {
+                        yield return file;
+                    }
+                }
+            }
+        } // !_GetFileSpecifications()
+
+
+        private static PdfItem _Resolve(PdfItem item)
+        {
+            for (int i = 0; (i < 32) && (item is PdfReference reference); i++)
+            {
+                item = reference.Value;
+            }
+            return item;
+        } // !_Resolve()
     }
 }

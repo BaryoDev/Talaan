@@ -73,7 +73,7 @@ namespace s2industries.ZUGFeRD
                 BusinessProcess = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:BusinessProcessSpecifiedDocumentContextParameter/ram:ID", nsmgr),
                 Profile = default(Profile).FromString(XmlUtils.NodeAsString(doc.DocumentElement, "//ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", nsmgr)),
                 Name = XmlUtils.NodeAsString(doc.DocumentElement, "//rsm:ExchangedDocument/ram:Name", nsmgr),
-                Type = EnumExtensions.StringToEnum<InvoiceType>(XmlUtils.NodeAsString(doc.DocumentElement, "//rsm:ExchangedDocument/ram:TypeCode", nsmgr)),
+                Type = XmlUtils.NodeAsMandatoryCode(doc.DocumentElement, "//rsm:ExchangedDocument/ram:TypeCode", nsmgr, InvoiceType.Unknown),
                 InvoiceNo = XmlUtils.NodeAsString(doc.DocumentElement, "//rsm:ExchangedDocument/ram:ID", nsmgr),
                 InvoiceDate = XmlUtils.NodeAsDateTime(doc.DocumentElement, "//rsm:ExchangedDocument/ram:IssueDateTime/udt:DateTimeString", nsmgr)
             };
@@ -81,10 +81,8 @@ namespace s2industries.ZUGFeRD
             foreach (XmlNode node in doc.SelectNodes("//rsm:ExchangedDocument/ram:IncludedNote", nsmgr))
             {
                 string content = XmlUtils.NodeAsString(node, ".//ram:Content", nsmgr);
-                string subjectCodeAsString = XmlUtils.NodeAsString(node, ".//ram:SubjectCode", nsmgr);
-                SubjectCodes? subjectCode = EnumExtensions.StringToNullableEnum<SubjectCodes>(subjectCodeAsString);
-                string contentCodeAsString = XmlUtils.NodeAsString(node, ".//ram:ContentCode", nsmgr);
-                ContentCodes? contentCode = EnumExtensions.StringToNullableEnum<ContentCodes>(contentCodeAsString);
+                SubjectCodes? subjectCode = XmlUtils.NodeAsCode<SubjectCodes>(node, ".//ram:SubjectCode", nsmgr);
+                ContentCodes? contentCode = XmlUtils.NodeAsCode<ContentCodes>(node, ".//ram:ContentCode", nsmgr);
                 retval.AddNote(content, subjectCode, contentCode);
             }
 
@@ -96,7 +94,7 @@ namespace s2industries.ZUGFeRD
                 string id = XmlUtils.NodeAsString(node, ".//ram:ID", nsmgr);
                 string schemeID = XmlUtils.NodeAsString(node, ".//ram:ID/@schemeID", nsmgr);
 
-                retval.AddSellerTaxRegistration(id, EnumExtensions.StringToEnum<TaxRegistrationSchemeID>(schemeID));
+                retval.AddSellerTaxRegistration(id, XmlUtils.NodeAsTaxRegistrationScheme(node, ".//ram:ID/@schemeID", nsmgr));
             }
 
             if (doc.SelectSingleNode("//ram:SellerTradeParty/ram:DefinedTradeContact", nsmgr) != null)
@@ -117,7 +115,7 @@ namespace s2industries.ZUGFeRD
                 string id = XmlUtils.NodeAsString(node, ".//ram:ID", nsmgr);
                 string schemeID = XmlUtils.NodeAsString(node, ".//ram:ID/@schemeID", nsmgr);
 
-                retval.AddBuyerTaxRegistration(id, EnumExtensions.StringToEnum<TaxRegistrationSchemeID>(schemeID));
+                retval.AddBuyerTaxRegistration(id, XmlUtils.NodeAsTaxRegistrationScheme(node, ".//ram:ID/@schemeID", nsmgr));
             }
 
             if (doc.SelectSingleNode("//ram:BuyerTradeParty/ram:DefinedTradeContact", nsmgr) != null)
@@ -140,7 +138,7 @@ namespace s2industries.ZUGFeRD
                 string id = XmlUtils.NodeAsString(node, ".//ram:ID", nsmgr);
                 string schemeID = XmlUtils.NodeAsString(node, ".//ram:ID/@schemeID", nsmgr);
 
-                retval.AddSellerTaxRepresentativeTaxRegistration(id, EnumExtensions.StringToEnum<TaxRegistrationSchemeID>(schemeID));
+                retval.AddSellerTaxRepresentativeTaxRegistration(id, XmlUtils.NodeAsTaxRegistrationScheme(node, ".//ram:ID/@schemeID", nsmgr));
             }
 
             //Get all referenced and embedded documents (BG-24)
@@ -153,7 +151,7 @@ namespace s2industries.ZUGFeRD
             //Read TransportModeCodes --> BT-X-152
             if (XmlUtils.NodeExists(doc, "//ram:ApplicableHeaderTradeDelivery/ram:RelatedSupplyChainConsignment/ram:SpecifiedLogisticsTransportMovement/ram:ModeCode", nsmgr))
             {
-                retval.TransportMode = EnumExtensions.StringToEnum<TransportModeCodes>(XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeDelivery/ram:RelatedSupplyChainConsignment/ram:SpecifiedLogisticsTransportMovement/ram:ModeCode", nsmgr));
+                retval.TransportMode = XmlUtils.NodeAsCode<TransportModeCodes>(doc.DocumentElement, "//ram:ApplicableHeaderTradeDelivery/ram:RelatedSupplyChainConsignment/ram:SpecifiedLogisticsTransportMovement/ram:ModeCode", nsmgr);
             }
 
             retval.ShipTo = _nodeAsParty(doc.DocumentElement, "//ram:ApplicableHeaderTradeDelivery/ram:ShipToTradeParty", nsmgr);
@@ -194,7 +192,7 @@ namespace s2industries.ZUGFeRD
                 string id = XmlUtils.NodeAsString(node, ".//ram:ID", nsmgr);
                 string schemeID = XmlUtils.NodeAsString(node, ".//ram:ID/@schemeID", nsmgr);
 
-                retval.AddInvoiceeTaxRegistration(id, EnumExtensions.StringToEnum<TaxRegistrationSchemeID>(schemeID));
+                retval.AddInvoiceeTaxRegistration(id, XmlUtils.NodeAsTaxRegistrationScheme(node, ".//ram:ID/@schemeID", nsmgr));
             }
 
             retval.Invoicer = _nodeAsParty(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:InvoicerTradeParty", nsmgr);
@@ -213,19 +211,15 @@ namespace s2industries.ZUGFeRD
             retval.Payee = _nodeAsParty(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:PayeeTradeParty", nsmgr);
 
             retval.PaymentReference = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:PaymentReference", nsmgr);
-            retval.Currency = EnumExtensions.StringToEnum<CurrencyCodes>(XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:InvoiceCurrencyCode", nsmgr));
+            retval.Currency = XmlUtils.NodeAsMandatoryCode(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:InvoiceCurrencyCode", nsmgr, CurrencyCodes.Unknown);
             retval.SellerReferenceNo = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:InvoiceIssuerReference", nsmgr);
 
-            CurrencyCodes optionalTaxCurrency = EnumExtensions.StringToEnum<CurrencyCodes>(XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:TaxCurrencyCode", nsmgr)); // BT-6
-            if (optionalTaxCurrency != default)
-            {
-                retval.TaxCurrency = optionalTaxCurrency;
-            }
+            retval.TaxCurrency = XmlUtils.NodeAsCode<CurrencyCodes>(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:TaxCurrencyCode", nsmgr); // BT-6
 
             // TODO: Multiple SpecifiedTradeSettlementPaymentMeans can exist for each account/institution (with different SEPA?)
             PaymentMeans tempPaymentMeans = new PaymentMeans()
             {
-                TypeCode = EnumExtensions.StringToNullableEnum<PaymentMeansTypeCodes>(XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans/ram:TypeCode", nsmgr)),
+                TypeCode = XmlUtils.NodeAsCode<PaymentMeansTypeCodes>(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans/ram:TypeCode", nsmgr),
                 Information = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans/ram:Information", nsmgr),
                 SEPACreditorIdentifier = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeSettlement/ram:CreditorReferenceID", nsmgr),
                 SEPAMandateReference = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:SpecifiedTradePaymentTerms/ram:DirectDebitMandateID", nsmgr),
@@ -310,14 +304,14 @@ namespace s2industries.ZUGFeRD
                 retval._AddApplicableTradeTax(XmlUtils.NodeAsDecimal(node, ".//ram:BasisAmount", nsmgr, 0).Value,
                                              XmlUtils.NodeAsDecimal(node, ".//ram:RateApplicablePercent", nsmgr, 0).Value,
                                              XmlUtils.NodeAsDecimal(node, ".//ram:CalculatedAmount", nsmgr, 0).Value,
-                                             EnumExtensions.StringToNullableEnum<TaxTypes>(XmlUtils.NodeAsString(node, ".//ram:TypeCode", nsmgr)),
-                                             EnumExtensions.StringToNullableEnum<TaxCategoryCodes>(XmlUtils.NodeAsString(node, ".//ram:CategoryCode", nsmgr)),
+                                             XmlUtils.NodeAsCode<TaxTypes>(node, ".//ram:TypeCode", nsmgr),
+                                             XmlUtils.NodeAsCode<TaxCategoryCodes>(node, ".//ram:CategoryCode", nsmgr),
                                              XmlUtils.NodeAsDecimal(node, ".//ram:AllowanceChargeBasisAmount", nsmgr),
-                                             EnumExtensions.StringToNullableEnum<TaxExemptionReasonCodes>(XmlUtils.NodeAsString(node, ".//ram:ExemptionReasonCode", nsmgr)),
+                                             XmlUtils.NodeAsCode<TaxExemptionReasonCodes>(node, ".//ram:ExemptionReasonCode", nsmgr),
                                              XmlUtils.NodeAsString(node, ".//ram:ExemptionReason", nsmgr),
                                              lineTotalBasisAmount: XmlUtils.NodeAsDecimal(node, ".//ram:LineTotalBasisAmount", nsmgr))
                     .SetTaxPointDate(XmlUtils.NodeAsDateTime(node, ".//ram:TaxPointDate/udt:DateString", nsmgr),
-                                     EnumExtensions.StringToNullableEnum<DateTypeCodes>(XmlUtils.NodeAsString(node, ".//ram:DueDateTypeCode", nsmgr)));
+                                     XmlUtils.NodeAsCode<DateTypeCodes>(node, ".//ram:DueDateTypeCode", nsmgr));
             }
 
             foreach (XmlNode node in doc.SelectNodes("//ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeAllowanceCharge", nsmgr))
@@ -330,10 +324,10 @@ namespace s2industries.ZUGFeRD
                                            XmlUtils.NodeAsDecimal(node, ".//ram:ActualAmount", nsmgr, 0).Value,
                                            XmlUtils.NodeAsDecimal(node, ".//ram:CalculationPercent", nsmgr),
                                            XmlUtils.NodeAsString(node, ".//ram:Reason", nsmgr),
-                                           EnumExtensions.StringToNullableEnum<TaxTypes>(XmlUtils.NodeAsString(node, ".//ram:CategoryTradeTax/ram:TypeCode", nsmgr)),
-                                           EnumExtensions.StringToNullableEnum<TaxCategoryCodes>(XmlUtils.NodeAsString(node, ".//ram:CategoryTradeTax/ram:CategoryCode", nsmgr)),
+                                           XmlUtils.NodeAsCode<TaxTypes>(node, ".//ram:CategoryTradeTax/ram:TypeCode", nsmgr),
+                                           XmlUtils.NodeAsCode<TaxCategoryCodes>(node, ".//ram:CategoryTradeTax/ram:CategoryCode", nsmgr),
                                            XmlUtils.NodeAsDecimal(node, ".//ram:CategoryTradeTax/ram:RateApplicablePercent", nsmgr, 0).Value,
-                                           EnumExtensions.StringToNullableEnum<ChargeReasonCodes>(XmlUtils.NodeAsString(node, "./ram:ReasonCode", nsmgr)));
+                                           XmlUtils.NodeAsCode<ChargeReasonCodes>(node, "./ram:ReasonCode", nsmgr));
                 }
                 else // allowance
                 {
@@ -342,10 +336,10 @@ namespace s2industries.ZUGFeRD
                                               XmlUtils.NodeAsDecimal(node, ".//ram:ActualAmount", nsmgr, 0).Value,
                                               XmlUtils.NodeAsDecimal(node, ".//ram:CalculationPercent", nsmgr),
                                               XmlUtils.NodeAsString(node, ".//ram:Reason", nsmgr),
-                                              EnumExtensions.StringToNullableEnum<TaxTypes>(XmlUtils.NodeAsString(node, ".//ram:CategoryTradeTax/ram:TypeCode", nsmgr)),
-                                              EnumExtensions.StringToNullableEnum<TaxCategoryCodes>(XmlUtils.NodeAsString(node, ".//ram:CategoryTradeTax/ram:CategoryCode", nsmgr)),
+                                              XmlUtils.NodeAsCode<TaxTypes>(node, ".//ram:CategoryTradeTax/ram:TypeCode", nsmgr),
+                                              XmlUtils.NodeAsCode<TaxCategoryCodes>(node, ".//ram:CategoryTradeTax/ram:CategoryCode", nsmgr),
                                               XmlUtils.NodeAsDecimal(node, ".//ram:CategoryTradeTax/ram:RateApplicablePercent", nsmgr, 0).Value,
-                                              EnumExtensions.StringToNullableEnum<AllowanceReasonCodes>(XmlUtils.NodeAsString(node, "./ram:ReasonCode", nsmgr)));
+                                              XmlUtils.NodeAsCode<AllowanceReasonCodes>(node, "./ram:ReasonCode", nsmgr));
                 }
             }
 
@@ -353,8 +347,8 @@ namespace s2industries.ZUGFeRD
             {
                 retval._AddLogisticsServiceCharge(XmlUtils.NodeAsDecimal(node, ".//ram:AppliedAmount", nsmgr, 0).Value,
                                                   XmlUtils.NodeAsString(node, ".//ram:Description", nsmgr),
-                                                  EnumExtensions.StringToNullableEnum<TaxTypes>(XmlUtils.NodeAsString(node, ".//ram:AppliedTradeTax/ram:TypeCode", nsmgr)),
-                                                  EnumExtensions.StringToNullableEnum<TaxCategoryCodes>(XmlUtils.NodeAsString(node, ".//ram:AppliedTradeTax/ram:CategoryCode", nsmgr)),
+                                                  XmlUtils.NodeAsCode<TaxTypes>(node, ".//ram:AppliedTradeTax/ram:TypeCode", nsmgr),
+                                                  XmlUtils.NodeAsCode<TaxCategoryCodes>(node, ".//ram:AppliedTradeTax/ram:CategoryCode", nsmgr),
                                                   XmlUtils.NodeAsDecimal(node, ".//ram:AppliedTradeTax/ram:RateApplicablePercent", nsmgr, 0).Value);
             }
 
@@ -387,11 +381,11 @@ namespace s2industries.ZUGFeRD
             retval.TaxBasisAmount = XmlUtils.NodeAsDecimal(doc.DocumentElement, "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxBasisTotalAmount", nsmgr);
 
             // BT-110: TaxTotalAmount in invoice currency — prefer the element with matching currencyID, fall back to first element
-            retval.TaxTotalAmount = XmlUtils.NodeAsDecimal(doc.DocumentElement, $"//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount[@currencyID='{retval.Currency.EnumToString()}']", nsmgr);
-            if (!retval.TaxTotalAmount.HasValue)
-            {
-                retval.TaxTotalAmount = XmlUtils.NodeAsDecimal(doc.DocumentElement, "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount", nsmgr);
-            }
+            string taxTotalInInvoiceCurrency = (retval.Currency == CurrencyCodes.Unknown)
+                ? "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount[@currencyID=//ram:ApplicableHeaderTradeSettlement/ram:InvoiceCurrencyCode]"
+                : $"//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount[@currencyID='{retval.Currency.EnumToString()}']";
+            retval.TaxTotalAmount = XmlUtils.NodeAsDecimal(doc.DocumentElement,
+                XmlUtils.NodeExists(doc.DocumentElement, taxTotalInInvoiceCurrency, nsmgr) ? taxTotalInInvoiceCurrency : "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount", nsmgr);
 
             // BT-111: TaxTotalAmount in accounting currency — only when BT-6 differs from BT-5
             if (retval.TaxCurrency.HasValue && retval.TaxCurrency.Value != retval.Currency)
@@ -430,7 +424,7 @@ namespace s2industries.ZUGFeRD
             var deliveryCodeStr = XmlUtils.NodeAsString(doc.DocumentElement, "//ram:ApplicableHeaderTradeAgreement/ram:ApplicableTradeDeliveryTerms/ram:DeliveryTypeCode", nsmgr);
             if (!string.IsNullOrWhiteSpace(deliveryCodeStr))
             {
-                TradeDeliveryTermCodes? tradeCode = EnumExtensions.StringToNullableEnum<TradeDeliveryTermCodes>(deliveryCodeStr);
+                TradeDeliveryTermCodes? tradeCode = XmlUtils.NodeAsCode<TradeDeliveryTermCodes>(doc.DocumentElement, "//ram:ApplicableHeaderTradeAgreement/ram:ApplicableTradeDeliveryTerms/ram:DeliveryTypeCode", nsmgr);
                 if (tradeCode != null)
                 {
                     retval.ApplicableTradeDeliveryTermsCode = tradeCode;
@@ -480,12 +474,12 @@ namespace s2industries.ZUGFeRD
 
             string lineId = XmlUtils.NodeAsString(tradeLineItem, ".//ram:AssociatedDocumentLineDocument/ram:LineID", nsmgr, String.Empty);
 
-            LineStatusCodes? lineStatusCode = EnumExtensions.StringToNullableEnum<LineStatusCodes>(XmlUtils.NodeAsString(tradeLineItem, ".//ram:AssociatedDocumentLineDocument/ram:LineStatusCode", nsmgr, null));
-            LineStatusReasonCodes? lineStatusReasonCode = EnumExtensions.StringToNullableEnum<LineStatusReasonCodes>(XmlUtils.NodeAsString(tradeLineItem, ".//ram:AssociatedDocumentLineDocument/ram:LineStatusReasonCode", nsmgr, null));
+            LineStatusCodes? lineStatusCode = XmlUtils.NodeAsCode<LineStatusCodes>(tradeLineItem, ".//ram:AssociatedDocumentLineDocument/ram:LineStatusCode", nsmgr);
+            LineStatusReasonCodes? lineStatusReasonCode = XmlUtils.NodeAsCode<LineStatusReasonCodes>(tradeLineItem, ".//ram:AssociatedDocumentLineDocument/ram:LineStatusReasonCode", nsmgr);
 
             TradeLineItem item = new TradeLineItem(lineId)
             {
-                GlobalID = new GlobalID(EnumExtensions.StringToNullableEnum<GlobalIDSchemeIdentifiers>(XmlUtils.NodeAsString(tradeLineItem, ".//ram:SpecifiedTradeProduct/ram:GlobalID/@schemeID", nsmgr)),
+                GlobalID = new GlobalID(XmlUtils.NodeAsCode<GlobalIDSchemeIdentifiers>(tradeLineItem, ".//ram:SpecifiedTradeProduct/ram:GlobalID/@schemeID", nsmgr),
                                         XmlUtils.NodeAsString(tradeLineItem, ".//ram:SpecifiedTradeProduct/ram:GlobalID", nsmgr)),
                 SellerAssignedID = XmlUtils.NodeAsString(tradeLineItem, ".//ram:SpecifiedTradeProduct/ram:SellerAssignedID", nsmgr),
                 BuyerAssignedID = XmlUtils.NodeAsString(tradeLineItem, ".//ram:SpecifiedTradeProduct/ram:BuyerAssignedID", nsmgr),
@@ -496,14 +490,14 @@ namespace s2industries.ZUGFeRD
                 PackageQuantity = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:PackageQuantity", nsmgr),
                 ShipTo = _nodeAsParty(tradeLineItem, ".//ram:ShipToTradeParty", nsmgr),
                 LineTotalAmount = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:LineTotalAmount", nsmgr),
-                TaxCategoryCode = EnumExtensions.StringToNullableEnum<TaxCategoryCodes>(XmlUtils.NodeAsString(tradeLineItem, ".//ram:ApplicableTradeTax/ram:CategoryCode", nsmgr)),
-                TaxType = EnumExtensions.StringToNullableEnum<TaxTypes>(XmlUtils.NodeAsString(tradeLineItem, ".//ram:ApplicableTradeTax/ram:TypeCode", nsmgr)),
+                TaxCategoryCode = XmlUtils.NodeAsCode<TaxCategoryCodes>(tradeLineItem, ".//ram:ApplicableTradeTax/ram:CategoryCode", nsmgr),
+                TaxType = XmlUtils.NodeAsCode<TaxTypes>(tradeLineItem, ".//ram:ApplicableTradeTax/ram:TypeCode", nsmgr),
                 TaxPercent = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:ApplicableTradeTax/ram:RateApplicablePercent", nsmgr, 0).Value,
                 NetUnitPrice = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:NetPriceProductTradePrice/ram:ChargeAmount", nsmgr) ?? 0,
                 NetQuantity = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:NetPriceProductTradePrice/ram:BasisQuantity", nsmgr),
                 GrossUnitPrice = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:GrossPriceProductTradePrice/ram:ChargeAmount", nsmgr),
                 GrossQuantity = XmlUtils.NodeAsDecimal(tradeLineItem, ".//ram:GrossPriceProductTradePrice/ram:BasisQuantity", nsmgr),
-                UnitCode = EnumExtensions.StringToNullableEnum<QuantityCodes>(XmlUtils.NodeAsString(tradeLineItem, ".//ram:BilledQuantity/@unitCode", nsmgr)),
+                UnitCode = XmlUtils.NodeAsCode<QuantityCodes>(tradeLineItem, ".//ram:BilledQuantity/@unitCode", nsmgr),
                 BillingPeriodStart = XmlUtils.NodeAsDateTime(tradeLineItem, ".//ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString", nsmgr),
                 BillingPeriodEnd = XmlUtils.NodeAsDateTime(tradeLineItem, ".//ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString", nsmgr),
             };
@@ -529,12 +523,12 @@ namespace s2industries.ZUGFeRD
 
                 if (!String.IsNullOrWhiteSpace(unitCodeAsString))
                 {
-                    unitCode = EnumExtensions.StringToNullableEnum<QuantityCodes>(unitCodeAsString);
+                    unitCode = XmlUtils.NodeAsCode<QuantityCodes>(includedItem, ".//ram:UnitQuantity/@unitCode", nsmgr);
                 }
 
                 item.IncludedReferencedProducts.Add(new IncludedReferencedProduct()
                 {
-                    GlobalID = new GlobalID(EnumExtensions.StringToNullableEnum<GlobalIDSchemeIdentifiers>(XmlUtils.NodeAsString(includedItem, ".//ram:GlobalID/@schemeID", nsmgr)),
+                    GlobalID = new GlobalID(XmlUtils.NodeAsCode<GlobalIDSchemeIdentifiers>(includedItem, ".//ram:GlobalID/@schemeID", nsmgr),
                                         XmlUtils.NodeAsString(includedItem, ".//ram:GlobalID", nsmgr)),
                     SellerAssignedID = XmlUtils.NodeAsString(includedItem, ".//ram:SellerAssignedID", nsmgr),
                     BuyerAssignedID = XmlUtils.NodeAsString(includedItem, ".//ram:BuyerAssignedID", nsmgr),
@@ -552,8 +546,8 @@ namespace s2industries.ZUGFeRD
                 {
                     item.AssociatedDocument.Notes.Add(new Note(
                                 content: XmlUtils.NodeAsString(noteNode, ".//ram:Content", nsmgr),
-                                subjectCode: EnumExtensions.StringToNullableEnum<SubjectCodes>(XmlUtils.NodeAsString(noteNode, ".//ram:SubjectCode", nsmgr)),
-                                contentCode: EnumExtensions.StringToNullableEnum<ContentCodes>(XmlUtils.NodeAsString(noteNode, ".//ram:ContentCode", nsmgr))
+                                subjectCode: XmlUtils.NodeAsCode<SubjectCodes>(noteNode, ".//ram:SubjectCode", nsmgr),
+                                contentCode: XmlUtils.NodeAsCode<ContentCodes>(noteNode, ".//ram:ContentCode", nsmgr)
                     ));
                 }
 
@@ -564,20 +558,19 @@ namespace s2industries.ZUGFeRD
             {
                 bool chargeIndicator = XmlUtils.NodeAsBool(appliedTradeAllowanceChargeNode, "./ram:ChargeIndicator/udt:Indicator", nsmgr);
                 decimal basisAmount = XmlUtils.NodeAsDecimal(appliedTradeAllowanceChargeNode, "./ram:BasisAmount", nsmgr, 0).Value;
-                string basisAmountCurrency = XmlUtils.NodeAsString(appliedTradeAllowanceChargeNode, "./ram:BasisAmount/@currencyID", nsmgr);
                 decimal actualAmount = XmlUtils.NodeAsDecimal(appliedTradeAllowanceChargeNode, "./ram:ActualAmount", nsmgr, 0).Value;
                 string reason = XmlUtils.NodeAsString(appliedTradeAllowanceChargeNode, "./ram:Reason", nsmgr);
 
                 if (chargeIndicator) // charge
                 {
-                    item.AddTradeCharge(EnumExtensions.StringToEnum<CurrencyCodes>(basisAmountCurrency),
+                    item.AddTradeCharge(XmlUtils.NodeAsCurrency(appliedTradeAllowanceChargeNode, "./ram:BasisAmount/@currencyID", nsmgr),
                                         basisAmount,
                                         actualAmount,
                                         reason);
                 }
                 else // allowance
                 {
-                    item.AddTradeAllowance(EnumExtensions.StringToEnum<CurrencyCodes>(basisAmountCurrency),
+                    item.AddTradeAllowance(XmlUtils.NodeAsCurrency(appliedTradeAllowanceChargeNode, "./ram:BasisAmount/@currencyID", nsmgr),
                                            basisAmount,
                                            actualAmount,
                                            reason);
@@ -587,7 +580,7 @@ namespace s2industries.ZUGFeRD
             if (!item.UnitCode.HasValue)
             {
                 // UnitCode alternativ aus BilledQuantity extrahieren
-                item.UnitCode = EnumExtensions.StringToNullableEnum<QuantityCodes>(XmlUtils.NodeAsString(tradeLineItem, ".//ram:BilledQuantity/@unitCode", nsmgr));
+                item.UnitCode = XmlUtils.NodeAsCode<QuantityCodes>(tradeLineItem, ".//ram:BilledQuantity/@unitCode", nsmgr);
             }
 
             XmlNode buyerOrderReferencedDocumentNode = tradeLineItem.SelectSingleNode(".//ram:SpecifiedLineTradeAgreement/ram:BuyerOrderReferencedDocument", nsmgr);
@@ -654,15 +647,15 @@ namespace s2industries.ZUGFeRD
 
             Party retval = new Party()
             {
-                ID = new GlobalID(EnumExtensions.StringToNullableEnum<GlobalIDSchemeIdentifiers>(XmlUtils.NodeAsString(node, "ram:ID/@schemeID", nsmgr)),
+                ID = new GlobalID(XmlUtils.NodeAsCode<GlobalIDSchemeIdentifiers>(node, "ram:ID/@schemeID", nsmgr),
                                         XmlUtils.NodeAsString(node, "ram:ID", nsmgr)),
-                GlobalID = new GlobalID(EnumExtensions.StringToNullableEnum<GlobalIDSchemeIdentifiers>(XmlUtils.NodeAsString(node, "ram:GlobalID/@schemeID", nsmgr)),
+                GlobalID = new GlobalID(XmlUtils.NodeAsCode<GlobalIDSchemeIdentifiers>(node, "ram:GlobalID/@schemeID", nsmgr),
                                         XmlUtils.NodeAsString(node, "ram:GlobalID", nsmgr)),
                 Name = XmlUtils.NodeAsString(node, "ram:Name", nsmgr),
                 Description = XmlUtils.NodeAsString(node, "ram:Description", nsmgr), // BT-33 Seller only
                 Postcode = XmlUtils.NodeAsString(node, "ram:PostalTradeAddress/ram:PostcodeCode", nsmgr),
                 City = XmlUtils.NodeAsString(node, "ram:PostalTradeAddress/ram:CityName", nsmgr),
-                Country = EnumExtensions.StringToNullableEnum<CountryCodes>(XmlUtils.NodeAsString(node, "ram:PostalTradeAddress/ram:CountryID", nsmgr))
+                Country = XmlUtils.NodeAsCode<CountryCodes>(node, "ram:PostalTradeAddress/ram:CountryID", nsmgr)
             };
 
             string lineOne = XmlUtils.NodeAsString(node, "ram:PostalTradeAddress/ram:LineOne", nsmgr);
@@ -688,16 +681,16 @@ namespace s2industries.ZUGFeRD
 
         private static AdditionalReferencedDocument _getAdditionalReferencedDocument(XmlNode node, XmlNamespaceManager nsmgr)
         {
-            string strBase64BinaryData = XmlUtils.NodeAsString(node, "ram:AttachmentBinaryObject", nsmgr);
             return new AdditionalReferencedDocument
             {
                 ID = XmlUtils.NodeAsString(node, "ram:IssuerAssignedID", nsmgr),
-                TypeCode = EnumExtensions.StringToEnum<AdditionalReferencedDocumentTypeCode>(XmlUtils.NodeAsString(node, "ram:TypeCode", nsmgr)),
+                TypeCode = XmlUtils.NodeAsCode<AdditionalReferencedDocumentTypeCode>(node, "ram:TypeCode", nsmgr),
                 Name = XmlUtils.NodeAsString(node, "ram:Name", nsmgr),
                 IssueDateTime = DataTypeReader.ReadFormattedIssueDateTime(node, "ram:FormattedIssueDateTime", nsmgr),
-                AttachmentBinaryObject = !string.IsNullOrWhiteSpace(strBase64BinaryData) ? Convert.FromBase64String(strBase64BinaryData) : null,
+                AttachmentBinaryObject = XmlUtils.NodeAsBytes(node, "ram:AttachmentBinaryObject", nsmgr),
+                _MimeType = XmlUtils.NodeAsString(node, "ram:AttachmentBinaryObject/@mimeCode", nsmgr),
                 Filename = XmlUtils.NodeAsString(node, "ram:AttachmentBinaryObject/@filename", nsmgr),
-                ReferenceTypeCode = EnumExtensions.StringToNullableEnum<ReferenceTypeCodes>(XmlUtils.NodeAsString(node, "ram:ReferenceTypeCode", nsmgr))
+                ReferenceTypeCode = XmlUtils.NodeAsCode<ReferenceTypeCodes>(node, "ram:ReferenceTypeCode", nsmgr)
             };
         }
 

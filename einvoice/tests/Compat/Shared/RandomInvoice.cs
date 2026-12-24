@@ -14,8 +14,12 @@ namespace Compat.New;
 /// </summary>
 public static class RandomInvoice
 {
-    // Added after 18.0.1 in the last commit of ZUGFeRD-csharp; the released package does not know them.
-    private static readonly HashSet<string> NotInRelease = new HashSet<string> { "QuantityCodes.G26", "QuantityCodes.M68" };
+    /// <summary>
+    /// The codes of the released package. Resibo has more, and both sides need the same invoices.
+    /// "Unknown" is left out: it cannot be saved any more (R12).
+    /// </summary>
+    public static HashSet<string> Codes = new HashSet<string>(typeof(InvoiceDescriptor).Assembly.GetExportedTypes().Where(t => t.IsEnum)
+        .SelectMany(t => Enum.GetNames(t).Where(n => n != "Unknown").Select(n => t.Name + "." + n)));
 
     private static readonly string[] Texts =
     {
@@ -60,7 +64,7 @@ public static class RandomInvoice
         foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).OrderBy(p => p.Name, StringComparer.Ordinal))
         {
             MethodInfo setter = property.GetSetMethod(true) ?? property.DeclaringType.GetProperty(property.Name).GetSetMethod(true);
-            if (setter == null || property.Name == "ChargeIndicator")
+            if (setter == null || property.Name is "ChargeIndicator" or "ReadProblems" or "ThirdPartyPayments")
             {
                 continue;
             }
@@ -111,7 +115,7 @@ public static class RandomInvoice
         }
         if (type.IsEnum)
         {
-            object[] values = Enum.GetValues(type).Cast<object>().Where(v => !NotInRelease.Contains(type.Name + "." + v)).ToArray();
+            object[] values = Enum.GetValues(type).Cast<object>().Where(v => Codes.Contains(type.Name + "." + v)).ToArray();
             return values[random.Next(values.Length)];
         }
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))

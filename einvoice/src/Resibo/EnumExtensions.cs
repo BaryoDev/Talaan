@@ -16,10 +16,11 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: numeric codes are not mistaken for the position of an enum member.
+// Changed for Resibo: numeric codes are not mistaken for the position of an enum member, Unknown is neither read nor written.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 
@@ -33,6 +34,11 @@ namespace s2industries.ZUGFeRD
             if (typeof(T) == typeof(Profile))
             {
                 throw new InvalidOperationException("This method is not allowed for Profile enum. Please use Profile extension functions instead.");
+            }
+
+            if ((typeof(T) == typeof(CurrencyCodes) || typeof(T) == typeof(InvoiceType)) && (value.ToString() == UNKNOWN))
+            {
+                throw new UnsupportedException($"The {typeof(T).Name} of the invoice is not known. Set the right value before saving. InvoiceDescriptor.ReadProblems has the text that was in the file.");
             }
 
             // eventually use attribute value
@@ -93,44 +99,64 @@ namespace s2industries.ZUGFeRD
         } // !StringToEnum()
 
 
-        internal static T? StringToNullableEnum<T>(this string value) where T : struct, Enum
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                return null;
-            }
+        private const string UNKNOWN = "Unknown";
 
-            bool hasMapping = false;
-            // find out if we have custom mapping
-            foreach (var field in typeof(T).GetFields())
+
+        /// <summary>
+        /// All codes of an enum. Some have thousands of them, reflection for each value would be slow.
+        /// </summary>
+        private static class Codes<T> where T : struct, Enum
+        {
+            internal static readonly Dictionary<string, T> Values = _GetValues();
+
+
+            private static Dictionary<string, T> _GetValues()
             {
-                var attribute = field.GetCustomAttribute<EnumStringValueAttribute>();
-                if (attribute != null)
+                Dictionary<string, T> retval = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
+                List<FieldInfo> fields = typeof(T).GetFields(BindingFlags.Public | BindingFlags.Static).Where(f => f.Name != UNKNOWN).ToList();
+
+                // the codes first, "5" is not the sixth member of the list if the members have codes of their own
+                bool hasCodes = false;
+                foreach (FieldInfo field in fields)
                 {
-                    hasMapping = true;
-                    if (attribute.Value.Equals(value, StringComparison.OrdinalIgnoreCase) ||
-                        attribute.LegacyValues.Any(v => v.Equals(value, StringComparison.OrdinalIgnoreCase)))
+                    EnumStringValueAttribute attribute = field.GetCustomAttribute<EnumStringValueAttribute>();
+                    if (attribute != null)
                     {
-                        return (T)field.GetValue(null);
+                        hasCodes = true;
+                        foreach (string code in new[] { attribute.Value }.Concat(attribute.LegacyValues))
+                        {
+                            _Add(retval, code, field);
+                        }
                     }
                 }
-            }
 
-            // use default behavior if we have no custom mapping
-            if (Enum.TryParse(value, true, out T result))
-            {
-                // "5" is not the sixth member of the list if the members have codes of their own
-                if (hasMapping && Enum.IsDefined(typeof(T), result) && !String.Equals(result.ToString(), value.Trim(), StringComparison.OrdinalIgnoreCase))
+                foreach (FieldInfo field in fields)
                 {
-                    return null;
+                    _Add(retval, field.Name, field);
+                    if (!hasCodes)
+                    {
+                        _Add(retval, Convert.ToInt64(field.GetValue(null)).ToString(CultureInfo.InvariantCulture), field);
+                    }
                 }
 
-                return result;
-            }
-            else
+                return retval;
+            } // !_GetValues()
+
+
+            private static void _Add(Dictionary<string, T> values, string code, FieldInfo field)
             {
-                return null;
-            }
+                if (!values.ContainsKey(code))
+                {
+                    values.Add(code, (T)field.GetValue(null));
+                }
+            } // !_Add()
+        }
+
+
+        internal static T? StringToNullableEnum<T>(this string value) where T : struct, Enum
+        {
+            value = value?.Trim();
+            return (!String.IsNullOrEmpty(value) && Codes<T>.Values.TryGetValue(value, out T result)) ? result : (T?)null;
         } // !StringToNullableEnum()
 
 

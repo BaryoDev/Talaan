@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: UseStrictProfiles() and UseExactUnitPrices().
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -114,7 +115,8 @@ namespace s2industries.ZUGFeRD
         /// <summary>
         /// Follows the profile where the default keeps the output of ZUGFeRD-csharp:
         /// a contact has either a name or a department in Extended, Basic has no product characteristics,
-        /// UBL has the GlobalID of the seller next to its ID, and ZUGFeRD 2.0 has exemption codes in lower case.
+        /// UBL has the GlobalID of the seller next to its ID, ZUGFeRD 2.0 has exemption codes in lower case,
+        /// and CII has a gross price that equals the net price and the creditor identifier without a direct debit.
         /// </summary>
         public InvoiceOptionsBuilder UseStrictProfiles(bool enable = true)
         {

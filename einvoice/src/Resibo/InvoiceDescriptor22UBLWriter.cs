@@ -30,6 +30,7 @@ namespace s2industries.ZUGFeRD
         private ProfileAwareXmlTextWriter _Writer;
         private InvoiceDescriptor _Descriptor;
         private ILookup<string, TradeLineItem> _LinesByParentLineID;
+        private HashSet<string> _LineIDs;
         private HashSet<TradeLineItem> _WrittenLines;
 
         // UBL nests sub lines, so writing them is recursive. Files with deeper nesting are broken or hostile.
@@ -56,7 +57,10 @@ namespace s2industries.ZUGFeRD
             this._Descriptor = descriptor;
             this._Options = options ?? new InvoiceFormatOptions();
             this._Writer = new ProfileAwareXmlTextWriter(stream, descriptor.Profile, options?.AutomaticallyCleanInvalidCharacters ?? false);
-            bool isInvoice = _IsInvoiceAccordingToUBLSpecification(this._Descriptor.Type);
+            bool isInvoice = (descriptor._UblDocument?.Key == descriptor.Type)
+                ? descriptor._UblDocument.Value.Value // saved as it was loaded
+                : _IsInvoiceAccordingToUBLSpecification(descriptor.Type);
+            this._PaymentMeansTextWritten = false;
 
             Dictionary<string, string> namespaces = new Dictionary<string, string>()
             {
@@ -99,7 +103,10 @@ namespace s2industries.ZUGFeRD
             #endregion
 
 
-            _Writer.WriteOptionalElementString("cbc", "CustomizationID", "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0");
+            // Lines below lines and payments for others are only valid in the extension.
+            _LineIDs = new HashSet<string>(descriptor.GetTradeLineItems().Select(t => t.AssociatedDocument?.LineID).Where(id => !String.IsNullOrEmpty(id)));
+            bool needsExtension = (isInvoice && descriptor.ThirdPartyPayments.Any()) || descriptor.GetTradeLineItems().Any(_IsSubLine);
+            _Writer.WriteOptionalElementString("cbc", "CustomizationID", needsExtension ? ProfileExtensions.XRECHNUNG_EXTENSION : descriptor._XRechnungExtension ?? ProfileExtensions.XRECHNUNG);
             _Writer.WriteOptionalElementString("cbc", "ProfileID", String.IsNullOrWhiteSpace(this._Descriptor.BusinessProcess) ? "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0" : this._Descriptor.BusinessProcess); // BT-23
 
             _Writer.WriteOptionalElementString("cbc", "ID", this._Descriptor.InvoiceNo); //Rechnungsnummer
@@ -291,7 +298,7 @@ namespace s2industries.ZUGFeRD
                         {
                             _Writer.WriteStartElement("cbc", "EmbeddedDocumentBinaryObject"); // BT-125
                             _Writer.WriteAttributeString("filename", document.Filename);
-                            _Writer.WriteAttributeString("mimeCode", MimeTypeMapper.GetMimeType(document.Filename));
+                            _Writer.WriteAttributeString("mimeCode", MimeTypeMapper.GetMimeType(document.Filename, document._MimeType));
                             _Writer.WriteValue(Convert.ToBase64String(document.AttachmentBinaryObject));
                             _Writer.WriteEndElement(); // !cbc:EmbeddedDocumentBinaryObject
                         }
@@ -566,6 +573,15 @@ namespace s2industries.ZUGFeRD
                 _Writer.WriteEndElement(); // !PaymentTerms
             }
 
+            foreach (ThirdPartyPayment payment in isInvoice ? descriptor.ThirdPartyPayments : new List<ThirdPartyPayment>()) // the credit note schema has no PrepaidPayment
+            {
+                _Writer.WriteStartElement("cac", "PrepaidPayment"); // BG-DEX-09
+                _Writer.WriteOptionalElementString("cbc", "ID", payment.Type);
+                _writeOptionalAmount(_Writer, "cbc", "PaidAmount", payment.Amount, forceCurrency: true);
+                _Writer.WriteOptionalElementString("cbc", "InstructionID", payment.Description);
+                _Writer.WriteEndElement(); // !PrepaidPayment
+            }
+
             #region AllowanceCharge
             foreach (TradeAllowance allowance in descriptor.GetTradeAllowances())
             {
@@ -647,19 +663,24 @@ namespace s2industries.ZUGFeRD
             _Writer.WriteEndElement(); //!LegalMonetaryTotal            
 
             _LinesByParentLineID = this._Descriptor.GetTradeLineItems()
-                .Where(t => !String.IsNullOrEmpty(t.AssociatedDocument.ParentLineID))
+                .Where(_IsSubLine)
                 .ToLookup(t => t.AssociatedDocument.ParentLineID);
             _WrittenLines = new HashSet<TradeLineItem>();
             foreach (TradeLineItem tradeLineItem in this._Descriptor.GetTradeLineItems())
             {
                 //Skip items with parent line id because these are written recursively in the _WriteTradeLineItem method
-                if (String.IsNullOrEmpty(tradeLineItem.AssociatedDocument.ParentLineID))
+                if (!_IsSubLine(tradeLineItem))
                 {
                     _WriteComment(_Writer, options, InvoiceCommentConstants.IncludedSupplyChainTradeLineItemComment);
                     _WriteTradeLineItem(tradeLineItem, isInvoice, options);
                 }
             }
 
+
+            if (_WrittenLines.Count < new HashSet<TradeLineItem>(this._Descriptor.GetTradeLineItems()).Count)
+            {
+                throw new UnsupportedException("The ParentLineID of some invoice lines leads back to the line itself.");
+            }
 
             _Writer.WriteEndDocument(); //Invoice
             _Writer.Flush();
@@ -742,6 +763,15 @@ namespace s2industries.ZUGFeRD
         } // !_WriteDocumentLevelAllowanceCharges()
 
 
+        /// <summary>
+        /// A line whose parent is not in the invoice is a line of its own, otherwise it would be missing.
+        /// </summary>
+        private bool _IsSubLine(TradeLineItem tradeLineItem)
+        {
+            return !String.IsNullOrEmpty(tradeLineItem.AssociatedDocument?.ParentLineID) && _LineIDs.Contains(tradeLineItem.AssociatedDocument.ParentLineID);
+        } // !_IsSubLine()
+
+
         private void _WriteTradeLineItem(TradeLineItem tradeLineItem, bool isInvoice = true, InvoiceFormatOptions options = null, int depth = 0)
         {
             if (!_WrittenLines.Add(tradeLineItem))
@@ -754,7 +784,7 @@ namespace s2industries.ZUGFeRD
                 throw new UnsupportedException($"Invoice lines are nested more than {MAX_LINE_DEPTH} levels deep.");
             }
 
-            if (String.IsNullOrWhiteSpace(tradeLineItem.AssociatedDocument.ParentLineID))
+            if (!_IsSubLine(tradeLineItem))
             {
                 if (isInvoice)
                 {
@@ -784,17 +814,15 @@ namespace s2industries.ZUGFeRD
                 _Writer.WriteOptionalElementString("cbc", "Note", String.Join(Environment.NewLine, tradeLineItem.AssociatedDocument.Notes.Select(n => n.Content)));
             }
 
-            if (isInvoice)
+            // A line below another line can be a mere sum without quantity and price.
+            bool isSum = _IsSubLine(tradeLineItem) && (tradeLineItem.BilledQuantity == 0) && !tradeLineItem.UnitCode.HasValue && (tradeLineItem.NetUnitPrice == 0);
+            if (!isSum)
             {
-                _Writer.WriteStartElement("cbc", "InvoicedQuantity");
+                _Writer.WriteStartElement("cbc", isInvoice ? "InvoicedQuantity" : "CreditedQuantity");
+                _Writer.WriteAttributeString("unitCode", tradeLineItem.UnitCode.EnumToString());
+                _Writer.WriteValue(_formatDecimalKeepingPrecision(tradeLineItem.BilledQuantity, 4));
+                _Writer.WriteEndElement(); // !InvoicedQuantity || CreditedQuantity
             }
-            else
-            {
-                _Writer.WriteStartElement("cbc", "CreditedQuantity");
-            }
-            _Writer.WriteAttributeString("unitCode", tradeLineItem.UnitCode.EnumToString());
-            _Writer.WriteValue(_formatDecimalKeepingPrecision(tradeLineItem.BilledQuantity, 4));
-            _Writer.WriteEndElement(); // !InvoicedQuantity || CreditedQuantity
 
             _WriteComment(_Writer, options, InvoiceCommentConstants.SpecifiedTradeSettlementLineMonetarySummationComment);
             decimal lineTotalAmount = 0m;
@@ -937,58 +965,61 @@ namespace s2industries.ZUGFeRD
 
             _Writer.WriteEndElement(); //!Item
 
-            _Writer.WriteStartElement("cac", "Price");  // BG-29
-
-            _WriteComment(_Writer, options, InvoiceCommentConstants.NetPriceProductTradePriceComment);
-            _Writer.WriteStartElement("cbc", "PriceAmount");
-            _Writer.WriteAttributeString("currencyID", this._Descriptor.Currency.EnumToString());
-            // UBL-DT-01 explicitly excempts the price amount from the 2 decimal rule for amount elements,
-            // thus allowing for 4 decimal places (needed for e.g. fuel prices)
-            _Writer.WriteValue(_Options.ExactUnitPrices ? _formatDecimalKeepingPrecision(tradeLineItem.NetUnitPrice, 4) : _formatDecimal(tradeLineItem.NetUnitPrice, 4));
-            _Writer.WriteEndElement();
-
-            if (tradeLineItem.NetQuantity.HasValue)
+            if (!isSum)
             {
-                _Writer.WriteStartElement("cbc", "BaseQuantity"); // BT-149
-                _Writer.WriteAttributeString("unitCode", tradeLineItem.UnitCode.EnumToString()); // BT-150
-                _Writer.WriteValue(_formatDecimalKeepingPrecision(tradeLineItem.NetQuantity.Value, 2));
+                _Writer.WriteStartElement("cac", "Price");  // BG-29
+
+                _WriteComment(_Writer, options, InvoiceCommentConstants.NetPriceProductTradePriceComment);
+                _Writer.WriteStartElement("cbc", "PriceAmount");
+                _Writer.WriteAttributeString("currencyID", this._Descriptor.Currency.EnumToString());
+                // UBL-DT-01 explicitly excempts the price amount from the 2 decimal rule for amount elements,
+                // thus allowing for 4 decimal places (needed for e.g. fuel prices)
+                _Writer.WriteValue(_Options.ExactUnitPrices ? _formatDecimalKeepingPrecision(tradeLineItem.NetUnitPrice, 4) : _formatDecimal(tradeLineItem.NetUnitPrice, 4));
                 _Writer.WriteEndElement();
-            }
 
-            IList<AbstractTradeAllowanceCharge> charges = tradeLineItem.GetTradeAllowanceCharges();
-            if (charges.Count > 0) // only one charge possible in UBL
-            {
-                if (charges[0] is AbstractTradeAllowanceCharge tradeAllowanceCharge)
+                if (tradeLineItem.NetQuantity.HasValue)
                 {
-                    _Writer.WriteStartElement("cac", "AllowanceCharge");
-
-                    if (tradeAllowanceCharge is TradeAllowance)
-                    {
-                        _Writer.WriteOptionalElementString("cbc", "ChargeIndicator", "false");
-                    }
-                    else
-                    {
-                        _Writer.WriteOptionalElementString("cbc", "ChargeIndicator", "true");
-                    }
-
-                    _Writer.WriteStartElement("cbc", "Amount"); // BT-147
-                    _Writer.WriteAttributeString("currencyID", this._Descriptor.Currency.EnumToString());
-                    _Writer.WriteValue(_formatPricePart(tradeAllowanceCharge.ActualAmount));
+                    _Writer.WriteStartElement("cbc", "BaseQuantity"); // BT-149
+                    _Writer.WriteAttributeString("unitCode", tradeLineItem.UnitCode.EnumToString()); // BT-150
+                    _Writer.WriteValue(_formatDecimalKeepingPrecision(tradeLineItem.NetQuantity.Value, 2));
                     _Writer.WriteEndElement();
-
-                    if (tradeAllowanceCharge.BasisAmount != null) // BT-148 is optional
-                    {
-                        _Writer.WriteStartElement("cbc", "BaseAmount"); // BT-148
-                        _Writer.WriteAttributeString("currencyID", this._Descriptor.Currency.EnumToString());
-                        _Writer.WriteValue(_formatPricePart(tradeAllowanceCharge.BasisAmount.Value));
-                        _Writer.WriteEndElement();
-                    }
-
-                    _Writer.WriteEndElement(); // !AllowanceCharge()
                 }
-            }
 
-            _Writer.WriteEndElement(); //!Price
+                IList<AbstractTradeAllowanceCharge> charges = tradeLineItem.GetTradeAllowanceCharges();
+                if (charges.Count > 0) // only one charge possible in UBL
+                {
+                    if (charges[0] is AbstractTradeAllowanceCharge tradeAllowanceCharge)
+                    {
+                        _Writer.WriteStartElement("cac", "AllowanceCharge");
+
+                        if (tradeAllowanceCharge is TradeAllowance)
+                        {
+                            _Writer.WriteOptionalElementString("cbc", "ChargeIndicator", "false");
+                        }
+                        else
+                        {
+                            _Writer.WriteOptionalElementString("cbc", "ChargeIndicator", "true");
+                        }
+
+                        _Writer.WriteStartElement("cbc", "Amount"); // BT-147
+                        _Writer.WriteAttributeString("currencyID", this._Descriptor.Currency.EnumToString());
+                        _Writer.WriteValue(_formatPricePart(tradeAllowanceCharge.ActualAmount));
+                        _Writer.WriteEndElement();
+
+                        if (tradeAllowanceCharge.BasisAmount != null) // BT-148 is optional
+                        {
+                            _Writer.WriteStartElement("cbc", "BaseAmount"); // BT-148
+                            _Writer.WriteAttributeString("currencyID", this._Descriptor.Currency.EnumToString());
+                            _Writer.WriteValue(_formatPricePart(tradeAllowanceCharge.BasisAmount.Value));
+                            _Writer.WriteEndElement();
+                        }
+
+                        _Writer.WriteEndElement(); // !AllowanceCharge()
+                    }
+                }
+
+                _Writer.WriteEndElement(); //!Price
+            }
 
             // TODO Add Tax Information for the tradeline item
 
@@ -1185,9 +1216,9 @@ namespace s2industries.ZUGFeRD
                         writer.WriteEndElement();//!ID
                         writer.WriteEndElement();//!PartyIdentification
                     }
-                    if (_Options.StrictProfiles && !String.IsNullOrWhiteSpace(party.GlobalID?.ID))
+                    if ((_Options.StrictProfiles || this._Descriptor._UblDocument.HasValue) && !String.IsNullOrWhiteSpace(party.GlobalID?.ID))
                     {
-                        // Only as an option, TestPartyIdentificationShouldExistOneTime() has none for the seller.
+                        // Only as an option or if it comes from a UBL file, TestPartyIdentificationShouldExistOneTime() has none for the seller.
                         writer.WriteStartElement("cac", "PartyIdentification");
                         _writeId(party.GlobalID); // BT-29
                         writer.WriteEndElement();//!PartyIdentification
@@ -1380,11 +1411,15 @@ namespace s2industries.ZUGFeRD
         } // !_writeOriginatorDocumentReference()
 
 
+        private bool _PaymentMeansTextWritten;
+
+
         private void _writePaymentMeansCode()
         {
             _Writer.WriteStartElement("cbc", "PaymentMeansCode"); // BT-81
-            if (!String.IsNullOrWhiteSpace(this._Descriptor.PaymentMeans.Information))
+            if (!String.IsNullOrWhiteSpace(this._Descriptor.PaymentMeans.Information) && !_PaymentMeansTextWritten)
             {
+                _PaymentMeansTextWritten = true; // only once in the document (UBL-SR-46)
                 _Writer.WriteAttributeString("name", this._Descriptor.PaymentMeans.Information); // BT-82
             }
             _Writer.WriteValue(this._Descriptor.PaymentMeans.TypeCode.EnumToString());
@@ -1472,42 +1507,23 @@ namespace s2industries.ZUGFeRD
         {
             switch (type)
             {
-                case InvoiceType.RequestForPayment: // 71
-                case InvoiceType.DebitNoteRelatedToGoodsOrServices: // 80
-                case InvoiceType.MeteredServicesInvoice: // 82
-                case InvoiceType.DebitnoteRelatedToFinancialAdjustments: // 84
-                case InvoiceType.TaxNotification: // 102
-                case InvoiceType.FinalPaymentRequestBasedOnCompletionOfWork: // 218
-                case InvoiceType.PaymentRequestForCompletedUnits: // 219
-                case InvoiceType.PartialInvoice: // 326
-                case InvoiceType.CommercialInvoiceWithPackingList: // 331
-                case InvoiceType.Invoice: // 380
-                case InvoiceType.CommissionNote: // 382
-                case InvoiceType.DebitNote: // 383
-                case InvoiceType.Correction: // 384
-                case InvoiceType.PrepaymentInvoice: // 386
-                case InvoiceType.TaxInvoice: // 388
-                case InvoiceType.SelfBilledInvoice: // 389
-                case InvoiceType.FactoredInvoice: // 393
-                case InvoiceType.ConsignmentInvoice: // 395
-                case InvoiceType.ForwardersInvoiceDiscrepancyReport: // 553
-                case InvoiceType.InsurersInvoice: // 575
-                case InvoiceType.ForwardersInvoice: // 623
-                case InvoiceType.FreightInvoice: // 780
-                case InvoiceType.ClaimNotification: // 817
-                case InvoiceType.ConsularInvoice: // 870
-                case InvoiceType.PartialConstructionInvoice: // 875
-                case InvoiceType.PartialFinalConstructionInvoice: // 876
-                case InvoiceType.FinalConstructionInvoice: // 877
-                    return true;
+                // the codes that EN 16931 allows for cbc:CreditNoteTypeCode (BR-CL-01), all others are invoices
                 case InvoiceType.CreditNoteRelatedToGoodsOrServices: // 81
                 case InvoiceType.CreditNoteRelatedToFinancialAdjustments: // 83
+                case InvoiceType.SelfBilledCreditNote: // 261
+                case InvoiceType.ConsolidatedCreditNoteGoodsAndServices: // 262
+                case InvoiceType.CreditNoteForPriceVariation: // 296
+                case InvoiceType.DelcredereCreditNote: // 308
                 case InvoiceType.CreditNote: // 381
                 case InvoiceType.FactoredCreditNote: // 396
+                case InvoiceType.OcrPaymentCreditNote: // 420
+                case InvoiceType.ReversalOfCredit: // 458
+                case InvoiceType.SelfBilledFactoredCreditNote: // 502
+                case InvoiceType.PrepaymentCreditNoteCorrected: // 503
                 case InvoiceType.ForwardersCreditNote: // 532
                     return false;
                 default:
-                    throw new NotImplementedException($"Invoice type {type} not implemented in UBL writer.");
+                    return true;
             }
         } // !_IsInvoiceAccordingToUBLSpecification()
     }

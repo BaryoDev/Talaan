@@ -13,6 +13,12 @@ public class EquivalenceTests
 {
     private static string TestData => Path.Combine(Paths.Root, "tests", "Resibo.Tests", "testdata");
 
+    [ClassInitialize]
+    public static void UseTheSameCodes(TestContext context)
+    {
+        New.RandomInvoice.Codes = Old.RandomInvoice.Codes;
+    }
+
     [TestMethod]
     public void Scenarios()
     {
@@ -26,6 +32,39 @@ public class EquivalenceTests
             .Concat(Directory.GetFiles(Path.Combine(Paths.Root, "tests", "Resibo.Pdf.Tests"), "*.pdf"))
             .OrderBy(f => f, StringComparer.Ordinal).ToArray();
         Compare("files", Old.Runner.FromFiles(files), New.Runner.FromFiles(files), 500);
+    }
+
+    /// <summary>The same for all files of a folder: COMPAT_FILES=folder.</summary>
+    [TestMethod]
+    public void OtherFiles()
+    {
+        string folder = Environment.GetEnvironmentVariable("COMPAT_FILES");
+        if (folder == null)
+        {
+            Assert.Inconclusive("COMPAT_FILES is not set.");
+        }
+        string[] files = Directory.GetFiles(folder, "*.xml", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        // Files that only one of the two can load
+        string Load(IEnumerable<Output> outputs)
+        {
+            string text = Encoding.UTF8.GetString(outputs.First().Value);
+            return text.StartsWith("EXCEPTION", StringComparison.Ordinal) ? text.Split('\n')[0] : null;
+        }
+        List<string> both = new List<string>();
+        foreach (string file in files)
+        {
+            string old = Load(Old.Runner.FromFiles(new[] { file })), ours = Load(New.Runner.FromFiles(new[] { file }));
+            if (old == null && ours == null)
+            {
+                both.Add(file);
+            }
+            else
+            {
+                Console.WriteLine("not loaded: " + Path.GetFileName(file) + "\n  released: " + old + "\n  ours:     " + ours);
+            }
+        }
+        files = both.ToArray();
+        Compare("other files", Old.Runner.FromFiles(files), New.Runner.FromFiles(files), 1);
     }
 
     [TestMethod]
@@ -113,7 +152,7 @@ public class EquivalenceTests
             {
                 documented++;
             }
-            else if (++different > 0 && kinds.Add(string.Join("\n", first.Split('\n').Skip(1))) && kinds.Count <= 20)
+            else if (++different > 0 && kinds.Add(string.Join("\n", first.Split('\n').Skip(1))) && kinds.Count <= Kinds)
             {
                 report.Append(left.Key).Append('\n').Append(first);
             }
@@ -148,6 +187,8 @@ public class EquivalenceTests
             File.AppendAllText(Path.Combine(ExportFolder, "index.txt"), file + "\t" + rules + "\t" + key + "\n");
         }
     }
+
+    private static readonly int Kinds = ExportFolder == null && Environment.GetEnvironmentVariable("COMPAT_FILES") != null ? 500 : 20;
 
     private static bool IsDocument(string text)
     {

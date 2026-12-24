@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: added the missing codes of the EN 16931 code list 1.3.17.
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
@@ -1435,7 +1436,91 @@ namespace s2industries.ZUGFeRD
         /// Register of legal persons (in French : Répertoire des personnes morales)
         /// </summary>
         [EnumStringValue("0240")]
-        RegisterOfLegalPersons
+        RegisterOfLegalPersons,
+
+        /// <summary>
+        /// Hitachi Rail
+        /// </summary>
+        [EnumStringValue("0241")]
+        HitachiRail,
+
+        /// <summary>
+        /// OpenPeppol Service Provider Identification Scheme (SPIS)
+        /// </summary>
+        [EnumStringValue("0242")]
+        OpenPeppolServiceProviderIdentificationScheme,
+
+        /// <summary>
+        /// Business Partner Number (Catena-X)
+        /// </summary>
+        [EnumStringValue("0243")]
+        BusinessPartnerNumber,
+
+        /// <summary>
+        /// Tax Identification (Tax ID), Nigeria
+        /// </summary>
+        [EnumStringValue("0244")]
+        TaxIdentificationNigeria,
+
+        /// <summary>
+        /// Tax identification number (DIČ), Slovakia
+        /// </summary>
+        [EnumStringValue("0245")]
+        TaxIdentificationNumberSlovakia,
+
+        /// <summary>
+        /// German Electronic Business Address
+        /// </summary>
+        [EnumStringValue("0246")]
+        GermanElectronicBusinessAddress,
+
+        /// <summary>
+        /// Name unknown
+        /// </summary>
+        [EnumStringValue("0247")]
+        NameUnknown,
+
+        /// <summary>
+        /// Oman Value Added Tax Identification Number (VATIN)
+        /// </summary>
+        [EnumStringValue("0248")]
+        OmanValueAddedTaxIdentificationNumber,
+
+        /// <summary>
+        /// The Chamber of Commerce &amp; Industry St. Eustatius &amp; Saba establishment number
+        /// </summary>
+        [EnumStringValue("0249")]
+        TheChamberOfCommerceIndustryStEustatiusSaba,
+
+        /// <summary>
+        /// SECD - Siemens Energy Classification Dictionary
+        /// </summary>
+        [EnumStringValue("0250")]
+        SECDSiemensEnergyClassificationDictionary,
+
+        /// <summary>
+        /// The Bonaire Chamber of Commerce and Industry establishment number.
+        /// </summary>
+        [EnumStringValue("0251")]
+        TheBonaireChamberOfCommerceAndIndustryEstablishment,
+
+        /// <summary>
+        /// Code XR01 of the XRechnung extension
+        /// </summary>
+        [EnumStringValue("XR01")]
+        XR01,
+
+        /// <summary>
+        /// Code XR02 of the XRechnung extension
+        /// </summary>
+        [EnumStringValue("XR02")]
+        XR02,
+
+        /// <summary>
+        /// Code XR03 of the XRechnung extension
+        /// </summary>
+        [EnumStringValue("XR03")]
+        XR03
     }
 
 }

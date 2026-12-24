@@ -109,7 +109,8 @@ namespace s2industries.ZUGFeRD
 
             _Writer.WriteStartElement("ram", "GuidelineSpecifiedDocumentContextParameter");
             //Gruppierung der Anwendungsempfehlungsinformationen
-            _Writer.WriteElementString("ram", "ID", this._Descriptor.Profile.EnumToString(ZUGFeRDVersion.Version23));
+            _Writer.WriteElementString("ram", "ID", ((this._Descriptor.Profile == Profile.XRechnung) ? this._Descriptor._XRechnungExtension : null)
+                ?? this._Descriptor.Profile.EnumToString(ZUGFeRDVersion.Version23));
             _Writer.WriteEndElement(); // !ram:GuidelineSpecifiedDocumentContextParameter
             _Writer.WriteEndElement(); // !rsm:ExchangedDocumentContext
             #endregion
@@ -389,12 +390,19 @@ namespace s2industries.ZUGFeRD
                     if ((descriptor.Profile == Profile.XRechnung) || (descriptor.Profile == Profile.XRechnung1) || (descriptor.Profile == Profile.Comfort) || (descriptor.Profile == Profile.Basic))
                     {
                         // PEPPOL-EN16931-R046: For XRechnung, both must be present
-                        needToWriteGrossUnitPrice = hasGrossUnitPrice && hasAllowanceCharges;
+                        // A gross price that is the net price says nothing new, it is only written as an option.
+                        needToWriteGrossUnitPrice = hasGrossUnitPrice && (hasAllowanceCharges || (_Options.StrictProfiles && (tradeLineItem.GrossUnitPrice == tradeLineItem.NetUnitPrice)));
                     }
                     else
                     {
                         // For other profiles, either is sufficient
                         needToWriteGrossUnitPrice = hasGrossUnitPrice || hasAllowanceCharges;
+                    }
+
+                    // The Basic schema has one price discount only. Two of them stay out together with the gross price.
+                    if ((descriptor.Profile == Profile.Basic) && (tradeLineItem.GetTradeAllowanceCharges().Count > 1))
+                    {
+                        needToWriteGrossUnitPrice = false;
                     }
 
                     if (needToWriteGrossUnitPrice)
@@ -903,8 +911,9 @@ namespace s2industries.ZUGFeRD
             //  18. ReceivableSpecifiedTradeAccountingAccount (optional)
             //  19. SpecifiedAdvancePayment (optional)
 
-            //   1. CreditorReferenceID (BT-90) is only required/allowed on DirectDebit (BR-DE-30)
-            if ((this._Descriptor.PaymentMeans?.TypeCode == PaymentMeansTypeCodes.DirectDebit || this._Descriptor.PaymentMeans?.TypeCode == PaymentMeansTypeCodes.SEPADirectDebit) &&
+            //   1. CreditorReferenceID (BT-90) is only required/allowed on DirectDebit (BR-DE-30), a German rule.
+            // For the others only as an option, TestWriteAndReadExtended() has none.
+            if (((_Options.StrictProfiles && (this._Descriptor.Profile != Profile.XRechnung)) || this._Descriptor.PaymentMeans?.TypeCode == PaymentMeansTypeCodes.DirectDebit || this._Descriptor.PaymentMeans?.TypeCode == PaymentMeansTypeCodes.SEPADirectDebit) &&
                 !String.IsNullOrWhiteSpace(this._Descriptor.PaymentMeans?.SEPACreditorIdentifier))
             {
                 _Writer.WriteElementString("ram", "CreditorReferenceID", _Descriptor.PaymentMeans?.SEPACreditorIdentifier, ALL_PROFILES ^ Profile.Minimum);
@@ -1143,10 +1152,13 @@ namespace s2industries.ZUGFeRD
                             dueDate = dueDate ?? paymentTerms.DueDate;
                         }
 
-                        _Writer.WriteStartElement("ram", "Description");
-                        _Writer.WriteRawString(sbPaymentNotes.ToString().TrimEnd()); // BT-20
-                        _Writer.WriteRawString("\n");
-                        _Writer.WriteEndElement(); // !ram:Description
+                        if (!String.IsNullOrWhiteSpace(sbPaymentNotes.ToString()))
+                        {
+                            _Writer.WriteStartElement("ram", "Description");
+                            _Writer.WriteRawString(sbPaymentNotes.ToString().TrimEnd()); // BT-20
+                            _Writer.WriteRawString("\n");
+                            _Writer.WriteEndElement(); // !ram:Description
+                        }
                         if (dueDate.HasValue)
                         {
                             _Writer.WriteStartElement("ram", "DueDateDateTime");
@@ -1224,14 +1236,22 @@ namespace s2industries.ZUGFeRD
                     }
                     break;
                 default:
-                    foreach (PaymentTerms paymentTerms in this._Descriptor.GetTradePaymentTerms())
+                    // These profiles have one group only. Days and percentage without a text, as in a loaded XRechnung, are lines of one text.
+                    // Others stay apart, see TestPaymentTermsMultiCardinalityWithBasic().
+                    List<List<PaymentTerms>> groups = this._Descriptor.GetTradePaymentTerms().Any(t => String.IsNullOrWhiteSpace(t.Description) && (_GetStructuredPaymentTerm(t) != null))
+                        ? new List<List<PaymentTerms>> { this._Descriptor.GetTradePaymentTerms().ToList() }
+                        : this._Descriptor.GetTradePaymentTerms().Select(t => new List<PaymentTerms> { t }).ToList();
+                    foreach (List<PaymentTerms> group in groups)
                     {
+                        string description = (group.Count == 1) ? _GetPaymentTermDescription(group[0])
+                            : String.Join("\n", group.Select(t => _GetPaymentTermDescription(t)).Where(t => !String.IsNullOrWhiteSpace(t)));
+                        DateTime? dueDate = group.Select(t => t.DueDate).FirstOrDefault(d => d.HasValue);
                         _Writer.WriteStartElement("ram", "SpecifiedTradePaymentTerms");
-                        _Writer.WriteOptionalElementString("ram", "Description", paymentTerms.Description, ALL_PROFILES ^ Profile.Minimum);
-                        if (paymentTerms.DueDate.HasValue)
+                        _Writer.WriteOptionalElementString("ram", "Description", description, ALL_PROFILES ^ Profile.Minimum);
+                        if (dueDate.HasValue)
                         {
                             _Writer.WriteStartElement("ram", "DueDateDateTime", ALL_PROFILES ^ Profile.Minimum);
-                            _writeElementWithAttributeWithPrefix(_Writer, "udt", "DateTimeString", "format", "102", _formatDate(paymentTerms.DueDate.Value));
+                            _writeElementWithAttributeWithPrefix(_Writer, "udt", "DateTimeString", "format", "102", _formatDate(dueDate.Value));
                             _Writer.WriteEndElement(); // !ram:DueDateDateTime
                         }
                         _Writer.WriteOptionalElementString("ram", "DirectDebitMandateID", _Descriptor.PaymentMeans?.SEPAMandateReference, ALL_PROFILES ^ Profile.Minimum);
@@ -1662,7 +1682,7 @@ namespace s2industries.ZUGFeRD
             {
                 _Writer.WriteStartElement("ram", "AttachmentBinaryObject", subProfile); // BT-125, BT-X-31
                 _Writer.WriteAttributeString("filename", document.Filename);
-                _Writer.WriteAttributeString("mimeCode", MimeTypeMapper.GetMimeType(document.Filename));
+                _Writer.WriteAttributeString("mimeCode", MimeTypeMapper.GetMimeType(document.Filename, document._MimeType));
                 _Writer.WriteValue(Convert.ToBase64String(document.AttachmentBinaryObject));
                 _Writer.WriteEndElement(); // !AttachmentBinaryObject()
             }

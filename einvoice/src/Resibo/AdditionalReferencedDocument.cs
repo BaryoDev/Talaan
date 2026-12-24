@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: the mime type of a loaded attachment is kept.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,6 +49,11 @@ namespace s2industries.ZUGFeRD
         /// BT-17-0, BT-18-0, BT-122-0, BT-X-30
         /// </summary>
         public AdditionalReferencedDocumentTypeCode? TypeCode { get; set; }
+
+        /// <summary>
+        /// Mime type of the attachment in a loaded file
+        /// </summary>
+        internal string _MimeType;
 
         /// <summary>
         /// Reference documents are strongly typed, specify ReferenceTypeCode to allow easy processing by invoicee

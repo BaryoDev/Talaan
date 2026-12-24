@@ -16,7 +16,11 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: numbers and dates that cannot be read are reported and never guessed; codes are read here.
 using System;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.XPath;
 
@@ -108,15 +112,20 @@ namespace s2industries.ZUGFeRD
                 return defaultValue;
             }
 
-            string temp = NodeAsString(node, xpath, nsmgr, "");
-            if (Int32.TryParse(temp, out int retval))
-            {
-                return retval;
-            }
-            else
+            decimal? value = NodeAsDecimal(node, xpath, nsmgr);
+            if (!value.HasValue)
             {
                 return defaultValue;
             }
+
+            if ((value.Value != Math.Truncate(value.Value)) || (Math.Abs(value.Value) > Int32.MaxValue))
+            {
+                XmlNode selectedNode = _SelectNode(node, xpath, nsmgr);
+                ReadContext.AddProblem(selectedNode, selectedNode.InnerText, "Not a whole number");
+                return defaultValue;
+            }
+
+            return (int)value.Value;
         } // !NodeAsInt()
 
 
@@ -130,16 +139,136 @@ namespace s2industries.ZUGFeRD
                 return defaultValue;
             }
 
-            string temp = NodeAsString(node, xpath, nsmgr, "");
-            if (decimal.TryParse(temp, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal retval))
-            {
-                return retval;
-            }
-            else
+            XmlNode selectedNode = _SelectNode(node, xpath, nsmgr);
+            if (String.IsNullOrWhiteSpace(selectedNode?.InnerText))
             {
                 return defaultValue;
             }
+
+            if (TryParseDecimal(selectedNode.InnerText, out decimal retval))
+            {
+                return retval;
+            }
+
+            ReadContext.AddProblem(selectedNode, selectedNode.InnerText, "Not a number");
+            return defaultValue;
         } // !NodeAsDecimal()
+
+
+        /// <summary>
+        /// Only a sign, digits and a decimal point. "1,50" is neither 150 nor 1.50, and "(12)" is not -12.
+        /// </summary>
+        internal static bool TryParseDecimal(string text, out decimal value)
+        {
+            return Decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite,
+                CultureInfo.InvariantCulture, out value);
+        } // !TryParseDecimal()
+
+
+        /// <summary>
+        /// Reads a code. Returns null if there is none, and also if the code is not known. That one is reported.
+        /// </summary>
+        internal static T? NodeAsCode<T>(XmlNode node, string xpath, XmlNamespaceManager nsmgr = null) where T : struct, Enum
+        {
+            XmlNode selectedNode = _SelectNode(node, xpath, nsmgr);
+            string text = selectedNode?.InnerText;
+            T? retval = EnumExtensions.StringToNullableEnum<T>(text);
+            if (!retval.HasValue && !String.IsNullOrWhiteSpace(text))
+            {
+                ReadContext.AddProblem(selectedNode, text, "Unknown code");
+            }
+            return retval;
+        } // !NodeAsCode()
+
+
+        /// <summary>
+        /// Reads a code that every invoice has. Returns the given value for unknown if the code is missing or not known.
+        /// </summary>
+        internal static T NodeAsMandatoryCode<T>(XmlNode node, string xpath, XmlNamespaceManager nsmgr, T unknown) where T : struct, Enum
+        {
+            T? retval = NodeAsCode<T>(node, xpath, nsmgr);
+            if (!retval.HasValue && String.IsNullOrWhiteSpace(_SelectNode(node, xpath, nsmgr)?.InnerText))
+            {
+                ReadContext.AddProblem(node, "", "Missing", xpath.Substring(xpath.LastIndexOf('/') + 1));
+            }
+            return retval ?? unknown;
+        } // !NodeAsMandatoryCode()
+
+
+        /// <summary>
+        /// Reads the scheme of a tax number in CII. Some programs write VAT instead of VA.
+        /// </summary>
+        internal static TaxRegistrationSchemeID NodeAsTaxRegistrationScheme(XmlNode node, string xpath, XmlNamespaceManager nsmgr)
+        {
+            return _SelectNode(node, xpath, nsmgr)?.InnerText.Trim() == "VAT"
+                ? TaxRegistrationSchemeID.VA
+                : NodeAsMandatoryCode(node, xpath, nsmgr, TaxRegistrationSchemeID.Unknown);
+        } // !NodeAsTaxRegistrationScheme()
+
+
+        /// <summary>
+        /// Reads the scheme of an electronic address. Withdrawn codes such as 9958 keep their number, so that the address is not lost.
+        /// </summary>
+        internal static ElectronicAddressSchemeIdentifiers? NodeAsElectronicAddressScheme(XmlNode node, string xpath, XmlNamespaceManager nsmgr)
+        {
+            ElectronicAddressSchemeIdentifiers? retval = NodeAsCode<ElectronicAddressSchemeIdentifiers>(node, xpath, nsmgr);
+            string text = _SelectNode(node, xpath, nsmgr)?.InnerText.Trim();
+            if (!retval.HasValue && (text?.Length == 4) && (text[0] != '0') && text.All(c => (c >= '0') && (c <= '9')))
+            {
+                return (ElectronicAddressSchemeIdentifiers)Int32.Parse(text, CultureInfo.InvariantCulture);
+            }
+            return retval;
+        } // !NodeAsElectronicAddressScheme()
+
+
+        /// <summary>
+        /// Reads the currency of an amount. Without one the currency of the document applies.
+        /// </summary>
+        internal static CurrencyCodes NodeAsCurrency(XmlNode node, string xpath, XmlNamespaceManager nsmgr)
+        {
+            CurrencyCodes? retval = NodeAsCode<CurrencyCodes>(node, xpath, nsmgr);
+            if (retval.HasValue)
+            {
+                return retval.Value;
+            }
+            return String.IsNullOrWhiteSpace(_SelectNode(node, xpath, nsmgr)?.InnerText) ? ReadContext.GetCurrency(node) : CurrencyCodes.Unknown;
+        } // !NodeAsCurrency()
+
+
+        /// <summary>
+        /// Reads base64. Returns null if there is no content or if it cannot be decoded, the latter is reported.
+        /// </summary>
+        internal static byte[] NodeAsBytes(XmlNode node, string xpath, XmlNamespaceManager nsmgr = null)
+        {
+            XmlNode selectedNode = _SelectNode(node, xpath, nsmgr);
+            if (String.IsNullOrWhiteSpace(selectedNode?.InnerText))
+            {
+                return null;
+            }
+
+            try
+            {
+                return Convert.FromBase64String(selectedNode.InnerText);
+            }
+            catch (FormatException)
+            {
+                ReadContext.AddProblem(selectedNode, selectedNode.InnerText, "Not base64");
+                return null;
+            }
+        } // !NodeAsBytes()
+
+
+        private static XmlNode _SelectNode(XmlNode node, string xpath, XmlNamespaceManager nsmgr)
+        {
+            try
+            {
+                return node?.SelectSingleNode(xpath, nsmgr);
+            }
+            catch (XPathException)
+            {
+                return null;
+            }
+        } // !_SelectNode()
 
 
         /// <summary>
@@ -171,160 +300,84 @@ namespace s2industries.ZUGFeRD
                 return null;
             }
 
-            // to protect from space and /r /n characters
-            rawValue = rawValue.Trim();
-
-            switch (format)
+            DateTime? retval = _ParseDateTime(rawValue.Trim(), format);
+            if (!retval.HasValue)
             {
-                case "102":
-                    {
-                        if (rawValue.Length != 8)
-                        {
-                            throw new Exception("Wrong length of datetime element (format 102)");
-                        }
-
-                        string year = rawValue.Substring(0, 4);
-                        string month = rawValue.Substring(4, 2);
-                        string day = rawValue.Substring(6, 2);
-
-                        return _safeParseDateTime(year, month, day);
-                    }
-                case "610":
-                    {
-                        if (rawValue.Length != 6)
-                        {
-                            throw new Exception("Wrong length of datetime element (format 610)");
-                        }
-
-                        string year = rawValue.Substring(0, 4);
-                        string month = rawValue.Substring(4, 2);
-                        string day = "1";
-
-                        return _safeParseDateTime(year, month, day);
-                    }
-                case "616":
-                    {
-                        if (rawValue.Length != 6)
-                        {
-                            throw new Exception("Wrong length of datetime element (format 616)");
-                        }
-
-                        string year = rawValue.Substring(0, 4);
-                        string week = rawValue.Substring(4, 2);
-                        int yearNumber = Int32.Parse(year);
-                        int weekNumber = Int32.Parse(week);
-                        if (weekNumber < 1 || weekNumber > 53)
-                        {
-                            return null;
-                        }
-
-                        // code from https://capens.net/content/get-first-day-given-week-iso-8601
-                        DateTime jan4 = new DateTime(yearNumber, 1, 4, 0, 0, 0, DateTimeKind.Unspecified);
-                        DateTime day = jan4.AddDays((weekNumber - 1) * 7); // get a day in the requested week
-                        int dayOfWeek = ((int)day.DayOfWeek + 6) % 7; // get day of week, with [mon = 0 ... sun = 6] instead of [sun = 0 ... sat = 6]
-                        DateTime monday = day.AddDays(-dayOfWeek);
-                        // An ISO week belongs to the year of its Thursday. Week 53 of 2024 is not a week of 2024.
-                        if (monday.AddDays(3).Year != yearNumber)
-                        {
-                            return null;
-                        }
-
-                        return monday;
-                    }
+                ReadContext.AddProblem(dateNode, rawValue, "Not a date" + (format.Length > 0 ? $" in format {format}" : ""));
             }
-
-            // if none of the codes above is present, use fallback approach
-            if (rawValue.Length == 8) // yyyyMMdd
-            {
-                string year = rawValue.Substring(0, 4);
-                string month = rawValue.Substring(4, 2);
-                string day = rawValue.Substring(6, 2);
-
-                return _safeParseDateTime(year, month, day);
-            }
-            else if ((rawValue.Length == 10) && (rawValue[4] == '-') && (rawValue[7] == '-')) // yyyy-mm-dd
-            {
-                string year = rawValue.Substring(0, 4);
-                string month = rawValue.Substring(5, 2);
-                string day = rawValue.Substring(8, 2);
-
-                return _safeParseDateTime(year, month, day);
-            }
-            else if (rawValue.Length == 16 && rawValue[4] == '-' && rawValue[7] == '-' && rawValue[10] == '+') // yyyy-mm-dd+hh:mm
-            {
-                string year = rawValue.Substring(0, 4);
-                string month = rawValue.Substring(5, 2);
-                string day = rawValue.Substring(8, 2);
-
-                return _safeParseDateTime(year, month, day);
-            }
-            else if (rawValue.Length == 19) // yyyy-mm-ddThh:mm:ss
-            {
-                string year = rawValue.Substring(0, 4);
-                string month = rawValue.Substring(5, 2);
-                string day = rawValue.Substring(8, 2);
-
-                string hour = rawValue.Substring(11, 2);
-                string minute = rawValue.Substring(14, 2);
-                string second = rawValue.Substring(17, 2);
-
-
-                return _safeParseDateTime(year, month, day, hour, minute, second);
-            }
-            else
-            {
-                throw new UnsupportedException("Invalid length of datetime value");
-            }
+            return retval;
         } // !NodeAsDateTime()
 
 
-        internal static T NodeAsEnum<T>(XmlNode node, string xpath, XmlNamespaceManager nsmgr = null, T defaultValue = default(T)) where T : Enum
+        // The time zone of a date is of no interest here. 2026-01-31Z is that day, wherever the invoice is read.
+        private static readonly Regex _IsoDate = new Regex(@"^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:\d{2})?$", RegexOptions.CultureInvariant | RegexOptions.ECMAScript);
+        private static readonly Regex _CompactDate = new Regex(@"^(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})(\d{2})?)?$", RegexOptions.CultureInvariant | RegexOptions.ECMAScript);
+        private static readonly Regex _YearAndPart = new Regex(@"^(\d{4})(\d{2})$", RegexOptions.CultureInvariant | RegexOptions.ECMAScript);
+
+
+        private static DateTime? _ParseDateTime(string text, string format)
         {
-            int value = NodeAsInt(node, xpath, nsmgr);
-            if (Enum.IsDefined(typeof(T), value))
+            Match match;
+            if (format == "610" || format == "616") // yyyyMM, yyyyWW
             {
-                return (T)(object)value;
+                match = _YearAndPart.Match(text);
+                if (!match.Success)
+                {
+                    return null;
+                }
+
+                int year = _Number(match.Groups[1]), part = _Number(match.Groups[2]);
+                return (format == "610") ? _safeCreateDateTime(year, part, 1, 0, 0, 0) : _firstDayOfWeek(year, part);
             }
-            else
+
+            match = _CompactDate.Match(text);
+            if (!match.Success)
             {
-                return defaultValue;
+                match = _IsoDate.Match(text);
             }
-        } // !NodeAsEnum<T>()
+            if (!match.Success)
+            {
+                return null;
+            }
+
+            return _safeCreateDateTime(_Number(match.Groups[1]), _Number(match.Groups[2]), _Number(match.Groups[3]), _Number(match.Groups[4]), _Number(match.Groups[5]), _Number(match.Groups[6]));
+        } // !_ParseDateTime()
 
 
-        private static DateTime? _safeParseDateTime(string year, string month, string day, string hour = "0", string minute = "0", string second = "0")
+        private static int _Number(Group group)
         {
-            if (!Int32.TryParse(year, out int yearParsed))
+            return group.Success ? Int32.Parse(group.Value, CultureInfo.InvariantCulture) : 0;
+        } // !_Number()
+
+
+        private static DateTime? _firstDayOfWeek(int year, int week)
+        {
+            if ((year < 1) || (year > 9998) || (week < 1) || (week > 53))
             {
                 return null;
             }
 
-            if (!Int32.TryParse(month, out int monthParsed))
+            // code from https://capens.net/content/get-first-day-given-week-iso-8601
+            DateTime jan4 = new DateTime(year, 1, 4, 0, 0, 0, DateTimeKind.Unspecified);
+            DateTime day = jan4.AddDays((week - 1) * 7); // get a day in the requested week
+            int dayOfWeek = ((int)day.DayOfWeek + 6) % 7; // get day of week, with [mon = 0 ... sun = 6] instead of [sun = 0 ... sat = 6]
+            if ((day.Year == 1) && (day.DayOfYear <= dayOfWeek))
             {
                 return null;
             }
+            DateTime monday = day.AddDays(-dayOfWeek);
+            // An ISO week belongs to the year of its Thursday. Week 53 of 2024 is not a week of 2024.
+            return (monday.AddDays(3).Year == year) ? monday : (DateTime?)null;
+        } // !_firstDayOfWeek()
 
-            if (!Int32.TryParse(day, out int dayParsed))
+
+        private static DateTime? _safeCreateDateTime(int year, int month, int day, int hour, int minute, int second)
+        {
+            if ((year < 1) || (month < 1) || (month > 12) || (day < 1) || (day > DateTime.DaysInMonth(year, month)) || (hour > 23) || (minute > 59) || (second > 59))
             {
                 return null;
             }
-
-            if (!Int32.TryParse(hour, out int hourParsed))
-            {
-                return null;
-            }
-
-            if (!Int32.TryParse(minute, out int minuteParsed))
-            {
-                return null;
-            }
-
-            if (!Int32.TryParse(second, out int secondParsed))
-            {
-                return null;
-            }
-
-            return new DateTime(yearParsed, monthParsed, dayParsed, hourParsed, minuteParsed, secondParsed);
-        } // !_safeParseDateTime()
+            return new DateTime(year, month, day, hour, minute, second);
+        } // !_safeCreateDateTime()
     }
 }

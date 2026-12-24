@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: StrictProfiles and ExactUnitPrices.
 using System;
 using System.Collections.Generic;
 using System.Text;

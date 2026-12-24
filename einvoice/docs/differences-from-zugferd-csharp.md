@@ -2,14 +2,52 @@
 
 Resibo and Resibo.Pdf have the same namespaces, types and signatures as ZUGFeRD-csharp and
 ZUGFeRD.PDF-csharp 18.0.1. Output changes only where 18.0.1 wrote files that the published schemas or
-rules reject, or where its readers returned values that are not in the file. This page lists every such
-change.
+rules reject, where it dropped or changed data of the invoice, or where its readers returned values that
+are not in the file. This page lists every such change.
+
+## Will my valid invoices change?
+
+Only where 18.0.1 lost or changed data of your invoice. No file that was valid became invalid.
+
+We wrote the same invoices with 18.0.1 and with Resibo, and checked every pair that differs with the official
+rules: KoSIT for XRechnung, schema and Schematron of ZUGFeRD and Factur-X for the rest. Most of the test invoices
+use every property at once or miss mandatory ones, so most of the old files were invalid.
+
+| Output | Files | Byte for byte the same | Different, old file invalid | Different, old file valid | Valid before, invalid now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ZUGFeRD 1.0, all profiles | 5,490 | 297 | 5,174 | 19 | 0 |
+| ZUGFeRD 2.0, all profiles | 8,980 | 837 | 8,130 | 13 | 0 |
+| Factur-X / ZUGFeRD 2.3 Minimum | 1,830 | 3 | 1,827 | 0 | 0 |
+| ... Basic WL | 1,830 | 316 | 1,498 | 16 | 0 |
+| ... Basic | 1,830 | 296 | 1,520 | 14 | 0 |
+| ... Comfort (EN 16931) | 1,830 | 66 | 1,763 | 1 | 0 |
+| ... Extended | 1,633 | 1,437 | 190 | 6 | 0 |
+| XRechnung 3.0, CII | 1,830 | 23 | 1,807 | 0 | 0 |
+| XRechnung 3.0, UBL | 1,553 | 9 | 1,352 | 192 | 0 |
+| **Total** | 26,806 | 3,284 | 23,261 | 261 | 0 |
+
+The 261 valid files changed for these reasons, all of them lost or changed data. The numbers are explained below; one
+file can have several.
+
+| Files | Reason |
+| ---: | --- |
+| 190 | UBL: text of the payment means was lost (U24) |
+| 82 | UBL: order line, standard item number or country of origin of a line was lost (U28) |
+| 81 | UBL: subject code of a note was lost (U26) |
+| 80 | UBL: due date of a credit note was lost (U5) |
+| 29 | a code that was not in the loaded file had been invented (R1, R12) |
+| 21 | tax number of the seller was lost in the small profiles (C13) |
+| 21 | days and percentage of a cash discount were lost or changed (C18, U25, R9) |
+| 21 | other data that was lost or changed (Z8, R14, U17, U18, U22, U2, R6, U13, R13, C14) |
+
+The profiles XRechnung 1 and EReporting are not in the table, because there are no current official rules for them.
+If you load a file and save it again, the changes under "Reading" apply too.
+
+## How this list is checked
 
 The numbers are used in `tests/Compat/Compat.Tests/KnownDifferences.cs`. That test writes the same
 invoices with both packages and compares the bytes. Where they differ, it applies the rules below to the
 old document. If anything else is left, the test fails.
-
-ZUGFeRD 2.0 output (`Version20`) is unchanged.
 
 ## Factur-X / ZUGFeRD 2.3 and XRechnung, CII
 
@@ -27,6 +65,13 @@ ZUGFeRD 2.0 output (`Version20`) is unchanged.
 | C10 | Basic, Comfort, Extended; category: all but Extended | comment lines without a name and with category O | name `TEXT`; category and rate of the first tax breakdown | BR-25; category O must not be mixed with others (BR-O-11 to BR-O-14) |
 | C11 | all | quantities rounded to 4 decimals | all decimals, at least as many as before | the line total no longer matched the quantity |
 | C12 | XRechnung | `#VERZUG#TAGE=30#PROZENT=5.00#` | `Verzugszinsen nach 30 Tagen: 5.00 %` | BR-DE-18 allows only `#SKONTO#` |
+| C13 | Minimum, BasicWL, Basic | tax number of the seller (`FC`, BT-32) lost | written | lost data; the Factur-X 1.08 schema has it |
+| C14 | Basic | gross price and price discount of a line lost | written, if there is one discount at most | lost data; the Basic schema has one discount |
+| C15 | all but XRechnung | name and account number of the payer | only the IBAN | schema error |
+| C16 | XRechnung | empty `IBANID`, and references without a number | left out | PEPPOL-EN16931-R008 |
+| C17 | XRechnung | payment terms with a due date only have an empty `Description` | no `Description` | PEPPOL-EN16931-R008 |
+| C18 | Basic WL, Basic, Comfort, XRechnung 1; also ZUGFeRD 1.0 and 2.0 | cash discount or late payment given by days and percentage without a description: not in the file | text of the payment terms, `#SKONTO#TAGE=14#PROZENT=2.00#`, in one group with the other terms and the first due date | lost data; the schema has one group and no element for days |
+| C19 | all | attachment without a known file extension: `application/octet-stream` | the type that the loaded file had, e.g. `text/csv`; also in UBL and 2.0 | changed data |
 
 ## XRechnung, UBL
 
@@ -48,11 +93,34 @@ ZUGFeRD 2.0 output (`Version20`) is unchanged.
 | U14 | empty elements such as `<cbc:CityName></cbc:CityName>` | left out | PEPPOL-EN16931-R008 |
 | U15 | `NullReferenceException` for a debtor account without payment means, or a charge without tax | file is written | crash |
 
+These values were dropped without a message, or came out changed. They are written now:
+
+| No. | Data | Where |
+| --- | --- | --- |
+| U16 | `BusinessProcess` | `ProfileID`; the Peppol value stays the default |
+| U17 | seller order number without a buyer order number | `SalesOrderID`; the mandatory `ID` is `NA` |
+| U18 | second and further preceding invoices | one `BillingReference` each |
+| U19 | tax point date and code of the tax breakdown | `TaxPointDate`, `InvoicePeriod/DescriptionCode` |
+| U20 | tender or lot (document type 50) | `OriginatorDocumentReference` instead of a supporting document |
+| U21 | link of a supporting document (`URIID`) | `Attachment/ExternalReference/URI` |
+| U22 | payee | `PayeeParty`, unless it is the seller |
+| U23 | scheme of the delivery location, and its `GlobalID` | `DeliveryLocation/ID` |
+| U24 | payment means text, account number without IBAN, mandate without debtor account | `PaymentMeansCode/@name` in the first group only (UBL-SR-46), `ID`, `PaymentMandate` |
+| U25 | cash discount and late payment terms given by days and percentage | text of the payment terms, `#SKONTO#TAGE=14#PROZENT=2.00#` |
+| U26 | subject code of a note | `#AAI#` before the text |
+| U27 | department of a contact without a person name | `Contact/Name` |
+| U28 | order line, standard item number and country of origin of a line | `OrderLineReference`, `StandardItemIdentification`, `OriginCountry` |
+| U29 | sub-lines or payments to third parties, which are only valid in the XRechnung extension | `CustomizationID` of the extension, `...xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0` |
+| U30 | credit notes: a loaded `CreditNote` with a type such as 380 or 326 became an `Invoice`; types without a mapping, such as 751, gave a `NotImplementedException` | a loaded document keeps its root element until `Type` changes. Otherwise 81, 83, 261, 262, 296, 308, 381, 396, 420, 458, 502, 503 and 532 are credit notes, all others invoices |
+| U31 | a line whose `ParentLineID` is not in the invoice was missing | a line of its own |
+| U32 | sub-lines that are only a sum got `InvoicedQuantity` 0 without a unit and a price of 0 | neither of them |
+| U33 | payments to third parties of the XRechnung extension (BG-DEX-09), new property `ThirdPartyPayments` | `PrepaidPayment` |
+
 Also in UBL:
 
 - Lines are nested correctly at any depth. Before, a line in a parent line could be written more than
   once, and lines that contain each other ended the process with a stack overflow. Now more than 100
-  levels give an `UnsupportedException`.
+  levels give an `UnsupportedException`, and so does a `ParentLineID` that leads back to the line itself.
 - The accounting cost of a line (BT-133) is written.
 
 ## ZUGFeRD 1.0
@@ -65,22 +133,65 @@ Also in UBL:
 | V4 | delivery date of a line after the delivery note | before it | order of the schema |
 | V5 | party `Description`, `DirectDebitMandateID` | not written | not in the schema |
 
+## ZUGFeRD 2.0
+
+This version is outdated. These changes make its files follow the 2.0.1 schema and Schematron.
+
+| No. | Profiles | Before | Now |
+| --- | --- | --- | --- |
+| Z1 | Minimum, BasicWL | lines, contacts, supporting documents, payment text, account holder and BIC | not written |
+| Z2 | all | comment lines had only the comment | complete line, name `TEXT`, tax as in C10 |
+| Z3 | Basic, Comfort | documents of a line in the wrong place | only the invoiced object (type 130), in the settlement, in Comfort |
+| Z4 | Extended | wrong order and date format in supporting documents and delivery notes | order of the schema |
+| Z5 | all but Extended | elements that only Extended has: line status, included products, delivery notes, invoicer, dates of references, content codes, basis and reason of a price discount | not written |
+| Z6 | all but Extended | service charges as `SpecifiedLogisticsServiceCharge` | charges, as in C5 |
+| Z7 | all but Extended | discount and penalty elements in the payment terms | in the text of the terms; no text in Minimum and BasicWL |
+| Z8 | BasicWL, Basic, Comfort | delivery address lost | written |
+| Z9 | Minimum, BasicWL, Basic | second tax total | not written |
+| Z10 | all | rate on lines, allowances and charges of category O | no rate |
+| Z11 | all | `GermanBankleitzahlID`, account number of the payer | not written |
+| Z12 | all | no delivery element without delivery data | empty element, if the invoice has a seller |
+
+What is left: Minimum and BasicWL accept only the invoice type 751, which `Type` must say.
+Exemption codes must be in lower case in 2.0, and `UseStrictProfiles()` writes them so.
+
 ## Reading
 
 | No. | Before | Now |
 | --- | --- | --- |
-| R1 | a missing reason code became the first code of the list (41 or AA), which was written on the next save | `null` |
+| R1 | a missing or unknown reason code became the first code of the list (41 or AA), which was written on the next save | `null` |
 | R2 | a missing base amount in UBL became 0 | `null`, and the currency comes from the amount |
-| R3 | the SEPA creditor identifier in UBL was read as seller ID | only as creditor identifier |
+| R3 | the SEPA creditor identifier in UBL was read as ID of the seller or payee | only as creditor identifier |
 | R4 | supporting documents in UBL had type code 0 | `ReferenceDocument` (916) |
 | R5 | name and VAT identifier of the tax representative in UBL were not read | read |
 | R6 | the accounting cost of a UBL line was read as that of the invoice | belongs to the line |
-| R7 | header values in UBL could come from any element with the same name | only from the header |
-| R8 | a UBL line repeated values of its sub-lines and documents of other lines | only its own values |
+| R7 | header values in UBL could come from any element with the same name, for example the preceding invoice of a line | only from the header |
+| R8 | a UBL line repeated values of its sub-lines (quantity, unit, prices, exemption) and documents of other lines | only its own values; a line without a quantity has 0 |
+| R9 | `#SKONTO#` and `#VERZUG#` lines of the payment terms in UBL were text; in CII, lines with a mistake such as `PROZENT=2,00` were read in part and written back changed or not at all | exact lines are read as `PaymentTerms` with days, percentage and base amount, in UBL too. The first one has the remaining text as `Description`. Lines with a mistake stay text. Spaces around lines are dropped |
+| R10 | a UBL note was cut at a `#` in the text | cut only at a leading subject code such as `#AAI#` |
+| R11 | the data of U5 and U16 to U28 was not read from UBL | read. A document of type 50 in a credit note is the project |
+| R12 | a missing or unknown code became the first code of its list, which was written on the next save: currency AED, tax type AAA, tax category A, invoice type 71, note codes, accounting account type 0. A numeric code that is in no list was kept as a number, and `0321` became `321` | `null`. `Currency`, `Type` and the scheme of a tax number cannot be `null`, they are `Unknown`, and `Save` throws an `UnsupportedException` until they are set. An identifier or address whose scheme is unknown is written without scheme, or not at all where the scheme is mandatory |
+| R13 | 3,200 codes of the current lists were not known, for example the units `A9` and `MIK`, reference types, note subjects, ID schemes `0246` and `XR01`, item list `CVD`, invoice type 935. Every UBL tax scheme but `VAT` was `Unknown` | known. The new enum members come after the old ones, no number changed. UBL tax schemes other than `VAT` are `FC` (BT-32) |
+| R14 | a CII tax number with the scheme `VAT` became `FC` | `VA` |
+| R15 | the tax currency AED was read as missing, and with it the tax total in that currency | read |
+| R16 | CII files with the identifier of the XRechnung extension had the profile `Unknown`, those of XRechnung CVD could not be loaded, and `Save` replaced both identifiers, in UBL too | `Profile.XRechnung`; `Save` with this profile keeps the identifier |
+| R17 | a creditor identifier at the payee in UBL was not read | read; it is written at the seller |
+| R18 | the seller ID was only read from the first `PartyIdentification` in UBL, a second identifier with a scheme was not read | from any; a second identifier with a scheme is the `ID` with that scheme |
+| R19 | numbers with other characters were read wrong: `1,50` as 150, `(12)` as -12, `1e3` as 1000 | not read: `null`, or 0 where the property cannot be `null`. Only sign, digits, point and surrounding spaces are allowed |
+| R20 | dates with a time zone such as `2026-01-31Z` or `2026-01-31-05:00` and impossible dates such as `2026-02-31` gave an exception in UBL | the time zone is dropped; an impossible date is `null` |
+| R21 | the exemption reason and code of a UBL line were not read | read |
+| R22 | a UBL sub-line with the same `ID` as another one was dropped | read |
+| R23 | an attachment that is not base64 gave a `FormatException` | `null` |
+
+Everything of R12, R19, R20 and R23 that could not be read is listed in `InvoiceDescriptor.ReadProblems`, with
+path, text and reason. `Load` does not throw for it, so that a switch does not stop your import. Use
+`InvoiceDescriptor.Load(file, strict: true)` to get an `InvoiceReadException` instead.
 
 Also:
 
 - UBL credit notes are recognised with any namespace prefix. Before, only `ubl:`, `ns0:` or none worked.
+- A file that has an invoice only inside of another element is rejected with an `UnsupportedException`.
+  Before, it gave a `NullReferenceException` or `XPathException`.
 - Files with a document type (DTD) are rejected with an `XmlException`. So are files with more than 256
   nested elements or larger than 512 MB. Entities are never expanded, nothing is loaded
   from disk or network.
@@ -92,6 +203,9 @@ Also:
 
 `Save(path, ZUGFeRDVersion.Version23, Profile.BasicWL)` works. Before, only the overload with a stream
 accepted this profile.
+
+The file is only touched when the invoice is complete. Before, an exception while saving left an existing file
+empty or cut off.
 
 ## PDF
 
@@ -105,6 +219,10 @@ accepted this profile.
 | missing Arial, Times New Roman or Courier New: font not embedded | Liberation Sans, Serif or Mono, if installed; they have the same character widths | all fonts must be embedded |
 | bold and italic could be embedded with the regular font | the matching style, if installed | wrong widths |
 
+`InvoicePdfProcessor.LoadFromPdf` also finds an invoice that is only in the list of embedded files, and a file
+entry with only a `UF` name or stream. If a PDF holds two different invoices, it throws an
+`UnsupportedException` that names both. Before, it took the first one it found.
+
 The source PDF must still bring what PDF/A needs. Fonts that are neither embedded nor installed,
 encryption or forbidden actions in the source are not repaired. `eng/verapdf/check.sh` checks files.
 
@@ -113,17 +231,35 @@ encryption or forbidden actions in the source are not repaired. `eng/verapdf/che
 These are known and unchanged, because the inherited tests expect the old output, the invoice data
 itself does not fit the profile, or the change needs more than a correction.
 
-- Unit prices are rounded to 4 decimals. With more decimals, PEPPOL-EN16931-R120 can fail. Give the price
-  for a larger base quantity instead.
+- Unit prices are rounded to 4 decimals. With more decimals, PEPPOL-EN16931-R120 can fail, and a
+  tiny price such as 0.00004 becomes 0. Use the option `UseExactUnitPrices()` for such prices, see below.
 - Extended writes both `PersonName` and `DepartmentName` of a contact. The Factur-X 1.08 Schematron
-  rejects this. Set only one of them.
-- Basic writes product characteristics, which its schema does not have.
-- Basic and BasicWL have no rounding amount. An invoice with one fails BR-CO-16.
+  rejects this. Set only one of them, or use the option below.
+- Basic writes product characteristics, which its schema does not have. The same option leaves them out.
+- UBL has no `GlobalID` of the seller if there is also an `ID`. The same option writes both. An invoice that was
+  loaded from UBL keeps both without it.
+- Basic and BasicWL have no rounding amount. Their schemas have no element for it, so an invoice with one
+  fails BR-CO-16. Use Comfort.
 - Sub-lines are only valid in Extended. In the other profiles their amounts are counted twice (BR-CO-10).
-- ZUGFeRD 2.0 output does not always follow its schema. The version is outdated, use 2.3.
-- UBL output leaves out: payee, seller GlobalID, all but the first preceding invoice, seller order number
-  without buyer order number, links to external documents, note subject codes, order line reference,
-  standard item number, country of origin, tax point date and payment means text.
-- UBL output leaves out payment terms that have no description, for example a cash discount given only
-  by days and percentage. Set the description.
+- Gross prices are only written together with a price discount, except in Extended. Without one, the gross price
+  equals the net price. `UseStrictProfiles()` writes it.
+- The creditor identifier (BT-90) is only written with a direct debit. `UseStrictProfiles()` writes it with other
+  payment means too, except in XRechnung.
+- Several payment terms that all have a text give several groups in Basic and Comfort. Their schemas have one.
+- UBL files of another country, such as Peppol BIS, are saved with the identifier of XRechnung, because
+  `Profile` has no value for them.
+- CII files with the French profile EXTENDED-CTC-FR cannot be loaded.
 - Card numbers are written as given. BR-51 allows only the last 4 to 6 digits.
+- What a format has no place for is left out without a message. `docs/data-coverage.md` lists it.
+
+## New options
+
+They are off by default, so a switch does not change your files.
+
+```csharp
+var options = InvoiceOptionsBuilder.Create()
+    .UseExactUnitPrices()   // all decimals of unit prices
+    .UseStrictProfiles()    // follow the profile where the default keeps the output of 18.0.1
+    .Build();
+invoice.Save(stream, ZUGFeRDVersion.Version23, Profile.Extended, ZUGFeRDFormats.CII, options);
+```

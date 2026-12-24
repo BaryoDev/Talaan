@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: culture independent dates, unrounded quantities, VAT category of comment lines, file handle closed on errors.
+// Changed for Resibo: culture independent dates, unrounded quantities, VAT category of comment lines, a file is only replaced after the invoice was written without errors.
 using System.Linq;
 using System;
 using System.Collections.Generic;
@@ -41,10 +41,14 @@ namespace s2industries.ZUGFeRD
         {
             if (Validate(descriptor, true))
             {
-                using (FileStream fs = new FileStream(filename, FileMode.Create, FileAccess.Write))
+                // First to memory. If the invoice cannot be written, a file that is already there stays as it is.
+                using (MemoryStream ms = new MemoryStream())
                 {
-                    Save(descriptor, fs, format, options);
-                    fs.Flush();
+                    Save(descriptor, ms, format, options);
+                    using (FileStream fs = new FileStream(filename, FileMode.Create, FileAccess.Write))
+                    {
+                        ms.WriteTo(fs);
+                    }
                 }
             }
         } // !Save()
@@ -100,6 +104,21 @@ namespace s2industries.ZUGFeRD
 
             return Math.Round(value.Value, numDecimals, MidpointRounding.AwayFromZero).ToString($"F{numDecimals}", CultureInfo.InvariantCulture);
         } // !_formatDecimal()
+
+
+        /// <summary>
+        /// The text of a payment term. If there is none, days and percentage take its place, so that they are not lost.
+        /// For profiles without elements for them.
+        /// </summary>
+        protected string _GetPaymentTermDescription(PaymentTerms paymentTerms)
+        {
+            string structuredTerm = _GetStructuredPaymentTerm(paymentTerms);
+            if ((structuredTerm == null) || String.IsNullOrWhiteSpace(paymentTerms.Description))
+            {
+                return structuredTerm ?? paymentTerms.Description;
+            }
+            return paymentTerms._HasOtherText ? (paymentTerms.Description + "\n" + structuredTerm) : paymentTerms.Description;
+        } // !_GetPaymentTermDescription()
 
 
         /// <summary>

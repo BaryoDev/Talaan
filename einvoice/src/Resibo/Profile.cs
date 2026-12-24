@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: culture independent profile name.
+// Changed for Resibo: culture independent profile name, XRechnung extension.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -131,9 +131,23 @@ namespace s2industries.ZUGFeRD
             }
             else
             {
-                return Profile.Unknown;
+                return IsXRechnungExtension(s) ? Profile.XRechnung : Profile.Unknown;
             }
         } // !FromString()
+
+
+        internal const string XRECHNUNG = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
+        internal const string XRECHNUNG_EXTENSION = XRECHNUNG + "#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0";
+        internal const string XRECHNUNG_CVD = XRECHNUNG + "#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9";
+
+
+        /// <summary>
+        /// XRechnung extension and XRechnung CVD. They have no profile of their own, an invoice keeps the identifier it was loaded with.
+        /// </summary>
+        internal static bool IsXRechnungExtension(string id)
+        {
+            return String.Equals(id, XRECHNUNG_EXTENSION, StringComparison.OrdinalIgnoreCase) || String.Equals(id, XRECHNUNG_CVD, StringComparison.OrdinalIgnoreCase);
+        } // !IsXRechnungExtension()
 
 
         internal static string EnumToString(this Profile profile, ZUGFeRDVersion version)

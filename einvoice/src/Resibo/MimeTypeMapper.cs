@@ -44,18 +44,19 @@ namespace s2industries.ZUGFeRD
         };
 
 
-        internal static string GetMimeType(string filename)
+        /// <param name="mimeType">the type of a loaded attachment, for names without a known extension</param>
+        internal static string GetMimeType(string filename, string mimeType = null)
         {
             if (!String.IsNullOrWhiteSpace(filename))
             {
                 string extension = System.IO.Path.GetExtension(filename);
-                if (!String.IsNullOrWhiteSpace(extension) && _MimeTypes.TryGetValue(extension.ToLowerInvariant(), out string mimeType))
+                if (!String.IsNullOrWhiteSpace(extension) && _MimeTypes.TryGetValue(extension.ToLowerInvariant(), out string knownMimeType))
                 {
-                    return mimeType;
+                    return knownMimeType;
                 }
             }
 
-            return "application/octet-stream";
+            return String.IsNullOrWhiteSpace(mimeType) ? "application/octet-stream" : mimeType;
         } // !GetMimeType()
     }
 }

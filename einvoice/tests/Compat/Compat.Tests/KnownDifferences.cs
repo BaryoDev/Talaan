@@ -37,6 +37,12 @@ internal static class KnownDifferences
         if (key.Contains(".xml|", StringComparison.Ordinal))
         {
             LoadedFile(left.Root, right.Root);
+            Codes(left.Root, right.Root);
+            PaymentTexts("R9 payment terms of XRechnung", left.Root, right.Root);
+        }
+        if (format == "CII" && profile != "XRechnung")
+        {
+            PaymentTexts("C18 cash discount as text", left.Root, right.Root);
         }
         Reader(left.Root, right.Root);
         if (format == "UBL")
@@ -78,6 +84,17 @@ internal static class KnownDifferences
         ("R9 payment terms of XRechnung", Pattern(@"^\.PaymentTerms.*"), Pattern(".*"), Pattern(".*")),
         ("R10 text of notes with #", Pattern(@"^\.Notes\[\d+\]\..*"), Pattern(".*"), Pattern(".*")),
         ("R11 more of UBL", Pattern(@"^\.(Payee\.Name|InvoiceReferencedDocuments.*|_InvoiceReferencedDocuments.*|AdditionalReferencedDocuments.*|(Applicable)?Taxes\[\d+\]\.(TaxPointDate|DueDateTypeCode)|TradeLineItems\[\d+\]\.OriginTradeCountry|(Buyer|Payee)\.(Global)?ID\..*)"), Pattern(@".*"), Pattern(".*")),
+        ("R12 no invented codes", Pattern(@"\.(ContentCode|SubjectCode|TradeAccountTypeCode|ReferenceTypeCode|TypeCode|CategoryCode|TaxCategoryCode)"), Pattern(".+"), Pattern("null")),
+        ("R13 more codes are known", Pattern(@"\.(ContentCode|SubjectCode|ReferenceTypeCode|UnitCode|SchemeID|ListID)"), Pattern("null|Unknown"), Pattern(".+")),
+        ("R8 a line does not repeat what its sub-lines contain", Pattern(@"^\.TradeLineItems\[\d+\]\.(BilledQuantity|NetUnitPrice|LineTotalAmount)"), Pattern(".*"), Pattern("0")),
+        ("R12 no invented codes", Pattern(@"^\.(Seller|Buyer)ElectronicAddress(\..*)?"), Pattern(".*"), Pattern(@"null|\(missing\)")),
+        ("R13 more codes are known", Pattern(@"^\.(Seller|Buyer)ElectronicAddress(\..*)?"), Pattern(@"null|\(missing\)"), Pattern(".*")),
+        ("R12 no invented codes", Pattern(@"\.(SchemeID|TaxType|TaxCategoryCode|ReasonCode|UnitCode)"), Pattern(".+"), Pattern("null")),
+        ("R16 XRechnung extension and CVD", Pattern(@"^\.Profile"), Pattern("Unknown"), Pattern("XRechnung")),
+        ("R17 creditor identifier of the payee", Pattern(@"^\.PaymentMeans\.SEPACreditorIdentifier"), Pattern("\"\""), Pattern(".+")),
+        ("R12 no invented codes", Pattern(@"^\.Type"), Pattern("RequestForPayment"), Pattern("Unknown")),
+        ("R15 AED as tax currency", Pattern(@"^\.(TaxCurrency|TaxTotalAmountInAccountingCurrency)"), Pattern("null"), Pattern(".+")),
+        ("R14 VAT is VA", Pattern(@"\.SchemeID"), Pattern("FC"), Pattern("VA")),
         ("R3 creditor identifier is no seller id", Pattern(@"^\.Seller\.(Global)?ID\.(ID|SchemeID)"), Pattern(".*"), Pattern(".*")),
     };
 
@@ -95,9 +112,19 @@ internal static class KnownDifferences
             Use("U15 no exception for accounts without payment means and charges without tax");
             return null;
         }
+        if (Regex.IsMatch(before, "^EXCEPTION System.NotImplementedException: Invoice type \\w+ not implemented in UBL writer") && after.TrimStart('\uFEFF').StartsWith("<", StringComparison.Ordinal))
+        {
+            Use("U30 credit notes stay credit notes, all types can be saved");
+            return null;
+        }
         if (before.StartsWith("EXCEPTION System.InvalidOperationException: Nullable object must have a value", StringComparison.Ordinal) && Regex.IsMatch(after[..Math.Min(4000, after.Length)], "urn:(zugferd.de:2p0|factur-x.eu:1p0):(minimum|basicwl)"))
         {
             Use("Z1 elements unknown to Minimum and BasicWL");
+            return null;
+        }
+        if (after.StartsWith("EXCEPTION s2industries.ZUGFeRD.UnsupportedException: The InvoiceType of the invoice is not known", StringComparison.Ordinal))
+        {
+            Use("R12 no invented codes");
             return null;
         }
         if (!before.StartsWith(" : InvoiceDescriptor", StringComparison.Ordinal) || !after.StartsWith(" : InvoiceDescriptor", StringComparison.Ordinal))
@@ -163,12 +190,244 @@ internal static class KnownDifferences
         foreach (XElement payee in Named(ours, "PayeeTradeParty").Where(p => !Named(old, "PayeeTradeParty").Elements().Any(e => e.Name.LocalName == "Name")))
         {
             Remove(rule, payee.Elements().Where(e => e.Name.LocalName == "Name"));
+            RemoveIfEmpty(payee);
         }
         if (!Named(old, "AdditionalReferencedDocument").Elements().Any(e => e.Name.LocalName == "URIID"))
         {
             Remove(rule, Named(ours, "AdditionalReferencedDocument").Elements().Where(e => e.Name.LocalName == "URIID"));
         }
         Remove(rule, ours.Elements(Cac + "OriginatorDocumentReference").Skip(old.Elements(Cac + "AdditionalDocumentReference").Count(d => (string)d.Element(Cbc + "DocumentTypeCode") == "50")));
+    }
+
+    /// <summary>Payment terms as lines of text; days and percentage in elements count as the text they come from.</summary>
+    private static string[] PaymentLines(XElement root)
+    {
+        List<string> lines = new List<string>();
+        foreach (XElement terms in Named(root, "SpecifiedTradePaymentTerms").Concat(root.Elements(Cac + "PaymentTerms")))
+        {
+            foreach (XElement e in terms.Elements())
+            {
+                if (e.Name.LocalName is "Description" or "Note")
+                {
+                    lines.AddRange(e.Value.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
+                }
+                else if (e.Name.LocalName is "ApplicableTradePaymentDiscountTerms" or "ApplicableTradePaymentPenaltyTerms")
+                {
+                    string Get(string name) => e.Elements().FirstOrDefault(x => x.Name.LocalName == name)?.Value;
+                    if (Get("BasisPeriodMeasure") != null)
+                    {
+                        lines.Add((e.Name.LocalName.Contains("Discount") ? "#SKONTO#TAGE=" : "#VERZUG#TAGE=") + Get("BasisPeriodMeasure") + "#PROZENT=" + Get("CalculationPercent")
+                            + (Get("BasisAmount") == null ? "" : "#BASISBETRAG=" + Get("BasisAmount")) + "#");
+                    }
+                }
+            }
+        }
+        return lines.Select(l => Regex.Replace(Regex.Replace(l, @"Verzugszinsen nach (-?\d+) Tagen: (-?[0-9.]+) %(?: auf (-?[0-9.]+))?",
+                m => "#VERZUG#TAGE=" + m.Groups[1].Value + "#PROZENT=" + m.Groups[2].Value + (m.Groups[3].Success ? "#BASISBETRAG=" + m.Groups[3].Value : "") + "#"), @"=(-?\d+)(\.\d+)?(?=#)",
+                m => "=" + decimal.Parse(m.Groups[1].Value + m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))
+            .Distinct().OrderBy(l => l, StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>Other places and order for the same payment terms.</summary>
+    private static void PaymentTexts(string rule, XElement old, XElement ours)
+    {
+        string[] left = PaymentLines(old), right = PaymentLines(ours);
+        bool IsStructured(string line) => Regex.IsMatch(line, "#(SKONTO|VERZUG)#", RegexOptions.IgnoreCase);
+        // Ours has all lines. The released package lost those that it had read as days and percentage, or changed them.
+        if (!right.Any(IsStructured) || right.Length < left.Length || !left.Where(l => !IsStructured(l)).All(right.Contains))
+        {
+            return;
+        }
+        if (rule.StartsWith("C18", StringComparison.Ordinal) && left.SequenceEqual(right) && old.ToString() == ours.ToString())
+        {
+            return;
+        }
+        Use(rule);
+        string[] dates = new[] { old, ours }.Select(r => Named(r, "SpecifiedTradePaymentTerms").Elements().FirstOrDefault(e => e.Name.LocalName == "DueDateDateTime")?.Value).ToArray();
+        if (dates[0] == dates[1] && Named(old, "SpecifiedTradePaymentTerms").Length > 1 && Named(ours, "SpecifiedTradePaymentTerms").Length == 1)
+        {
+            // one group instead of several, with the first due date
+            Named(old, "SpecifiedTradePaymentTerms").Concat(Named(ours, "SpecifiedTradePaymentTerms")).Remove();
+        }
+        foreach (XElement root in new[] { old, ours })
+        {
+            XElement[] groups = Named(root, "SpecifiedTradePaymentTerms").Concat(root.Elements(Cac + "PaymentTerms")).ToArray();
+            groups.Elements().Where(e => e.Name.LocalName is "Description" or "Note" or "ApplicableTradePaymentDiscountTerms" or "ApplicableTradePaymentPenaltyTerms").Remove();
+            foreach (XElement group in groups)
+            {
+                RemoveIfEmpty(group);
+            }
+        }
+    }
+
+    /// <summary>Codes that the released package invented or did not know, after saving the file again.</summary>
+    private static void Codes(XElement old, XElement ours)
+    {
+        foreach ((string group, string[] codes) in new[] { ("IncludedNote", new[] { "ContentCode", "SubjectCode" }), ("AdditionalReferencedDocument", new[] { "ReferenceTypeCode" }) })
+        {
+            foreach ((XElement element, XElement ourElement) in Named(old, group).Zip(Named(ours, group)).ToArray())
+            {
+                foreach (string code in codes)
+                {
+                    XElement[] left = element.Elements().Where(e => e.Name.LocalName == code).ToArray(), right = ourElement.Elements().Where(e => e.Name.LocalName == code).ToArray();
+                    if (left.Length != right.Length)
+                    {
+                        Remove("R12 no invented codes", left);
+                        Remove("R13 more codes are known", right);
+                    }
+                }
+            }
+        }
+        foreach (XElement id in Named(old, "SpecifiedTaxRegistration").Elements().Where(i => (string)i.Attribute("schemeID") == "Unknown").ToArray())
+        {
+            Use("R13 more codes are known");
+            id.SetAttributeValue("schemeID", "FC");
+        }
+        foreach ((XElement tax, XElement ourTax) in TaxesOfLines(old).Zip(TaxesOfLines(ours)).Where(p => p.First != null).ToArray())
+        {
+            string category = (string)(tax.Element(Cbc + "ID") ?? tax.Elements().FirstOrDefault(e => e.Name.LocalName == "CategoryCode"));
+            if (category == "A" && (ourTax == null || !ourTax.Elements().Any(e => e.Name.LocalName is "ID" or "CategoryCode")))
+            {
+                XElement[] parents = { tax.Parent, ourTax?.Parent };
+                Remove("R12 no invented codes", new[] { tax, ourTax }.Where(t => t != null));
+                foreach (XElement parent in parents)
+                {
+                    RemoveIfEmpty(parent);
+                }
+            }
+        }
+        foreach ((string name, string code) in new[] { ("SpecifiedTradeAllowanceCharge", "ReasonCode"), ("AllowanceCharge", "AllowanceChargeReasonCode") })
+        {
+            foreach ((XElement charge, XElement ourCharge) in Named(old, name).Zip(Named(ours, name)).ToArray())
+            {
+                if (!ourCharge.Elements().Any(e => e.Name.LocalName == code))
+                {
+                    Remove("R12 no invented codes", charge.Elements().Where(e => e.Name.LocalName == code));
+                }
+            }
+        }
+        foreach (XElement id in ours.Descendants().Where(e => (string)e.Attribute("schemeID") is "XR01" or "XR02" or "XR03").ToArray())
+        {
+            Use("R13 more codes are known");
+            if (id.Name.LocalName is "GlobalID" or "URIID" or "EndpointID" || id.Parent.Name == Cac + "StandardItemIdentification")
+            {
+                XElement parent = id.Parent;
+                id.Remove();
+                RemoveIfEmpty(parent);
+            }
+            else
+            {
+                id.Attribute("schemeID").Remove();
+            }
+        }
+        // 0321 is no scheme, 321 neither
+        foreach (XElement id in old.Descendants().Where(e => (string)e.Attribute("schemeID") == "321").ToArray())
+        {
+            Use("R12 no invented codes");
+            if (id.Name.LocalName is "GlobalID" or "URIID" or "EndpointID" || id.Parent.Name == Cac + "StandardItemIdentification")
+            {
+                XElement parent = id.Parent;
+                id.Remove();
+                RemoveIfEmpty(parent);
+            }
+            else
+            {
+                id.Attribute("schemeID").Remove();
+            }
+        }
+        foreach (XElement unit in old.Descendants().Where(e => (string)e.Attribute("unitCode") == "").ToArray())
+        {
+            string unitCode = (string)ours.Descendants(unit.Name).FirstOrDefault(e => e.Value == unit.Value)?.Attribute("unitCode");
+            if (!string.IsNullOrEmpty(unitCode))
+            {
+                Use("R13 more codes are known");
+                unit.SetAttributeValue("unitCode", unitCode);
+            }
+        }
+        // documents of the first line in all lines
+        foreach ((XElement line, XElement ourLine) in DocumentsOfLines(old).Zip(DocumentsOfLines(ours)).ToArray())
+        {
+            string[] own = ourLine.Elements().Where(IsLineDocument).Select(d => d.Value).ToArray();
+            Remove("R8 a line does not repeat what its sub-lines contain", line.Elements().Where(d => IsLineDocument(d) && !own.Contains(d.Value)
+                && DocumentsOfLines(old).Where(l => l != line).Elements().Any(o => o.Name == d.Name && o.Value == d.Value)));
+        }
+        if (Named(old, "ReceivableSpecifiedTradeAccountingAccount").Count(InHeader) > Named(ours, "ReceivableSpecifiedTradeAccountingAccount").Count(InHeader))
+        {
+            string[] own = Named(ours, "ReceivableSpecifiedTradeAccountingAccount").Where(InHeader).Select(a => a.Value).ToArray();
+            Remove("R6 accounting cost of a line", Named(old, "ReceivableSpecifiedTradeAccountingAccount").Where(a => InHeader(a) && !own.Contains(a.Value)));
+        }
+        XElement urn = ours.Descendants().FirstOrDefault(e => e.Value.StartsWith("urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#", StringComparison.Ordinal) && !e.HasElements);
+        if (urn != null && old.Descendants(urn.Name).FirstOrDefault(e => e.Value == ProfileUrn) is XElement oldUrn)
+        {
+            Use("R16 XRechnung extension and CVD");
+            oldUrn.Value = urn.Value;
+        }
+        Remove("R13 more codes are known", ours.Descendants().Where(e => (string)e.Attribute("listID") == "CVD").Select(e => e.Parent));
+        Remove("R12 no invented codes", old.Descendants(Ram + "ReceivableSpecifiedTradeAccountingAccount").Elements(Ram + "TypeCode").Where(c => c.Value == "0"));
+        foreach (XElement id in Named(old, "SellerTradeParty").Elements().Where(e => e.Name.LocalName == "ID" && !e.HasAttributes).ToArray())
+        {
+            // the creditor identifier, which now is in its own element only
+            if (!Named(ours, "SellerTradeParty").Elements().Any(e => e.Name.LocalName == "ID" && e.Value == id.Value))
+            {
+                Remove("R3 creditor identifier is no seller id", new[] { id });
+            }
+        }
+        foreach (XElement id in old.Elements(Cac + "AccountingSupplierParty").Descendants(Cac + "PartyIdentification").Elements(Cbc + "ID").Where(e => !e.HasAttributes).ToArray())
+        {
+            if (!ours.Elements(Cac + "AccountingSupplierParty").Descendants(Cac + "PartyIdentification").Elements(Cbc + "ID").Any(e => !e.HasAttributes && e.Value == id.Value))
+            {
+                Remove("R3 creditor identifier is no seller id", new[] { id.Parent });
+            }
+        }
+        if (!Named(old, "CreditorReferenceID").Any(e => e.Value.Length > 0))
+        {
+            Remove("R17 creditor identifier of the payee", Named(ours, "CreditorReferenceID"));
+        }
+        if (!old.Descendants().Any(e => (string)e.Attribute("schemeID") == "SEPA"))
+        {
+            Remove("R17 creditor identifier of the payee", ours.Descendants().Where(e => (string)e.Attribute("schemeID") == "SEPA").Select(e => e.Parent));
+        }
+        if (!old.Descendants().Any(e => !string.IsNullOrEmpty((string)e.Attribute("schemeAgencyID"))))
+        {
+            Remove("R17 creditor identifier of the payee", ours.Descendants().Where(e => e.Attribute("schemeAgencyID") != null && e.Parent.Name.LocalName == "SpecifiedTradeSettlementPaymentMeans"));
+        }
+        foreach (XElement amount in old.Descendants().Where(e => (string)e.Attribute("currencyID") == "AED").ToArray())
+        {
+            Use("R12 no invented codes");
+            amount.SetAttributeValue("currencyID", (string)ours.Descendants().Attributes("currencyID").FirstOrDefault());
+        }
+        XElement[] taxIds = Named(old, "SpecifiedTaxRegistration").Elements().ToArray(), ourTaxIds = Named(ours, "SpecifiedTaxRegistration").Elements().ToArray();
+        foreach (XElement id in ourTaxIds.Where(i => (string)i.Attribute("schemeID") == "VA" && !taxIds.Any(t => t.Value == i.Value && (string)t.Attribute("schemeID") == "VA")))
+        {
+            // a tax number that was no VAT number for the released package, which does not write it in small profiles
+            Use("R14 VAT is VA");
+            id.SetAttributeValue("schemeID", "FC");
+            if (!taxIds.Any(t => t.Value == id.Value))
+            {
+                id.Parent.Remove();
+            }
+        }
+        foreach (XElement id in old.Descendants(Cac + "TaxScheme").Elements(Cbc + "ID").Where(i => i.Value == "ID").ToArray())
+        {
+            string number = (string)id.Parent.Parent.Element(Cbc + "CompanyID");
+            XElement ourId = ours.Descendants(Cac + "PartyTaxScheme").Where(s => (string)s.Element(Cbc + "CompanyID") == number).Elements(Cac + "TaxScheme").Elements(Cbc + "ID").FirstOrDefault();
+            if (ourId?.Value == "VAT")
+            {
+                Use("R14 VAT is VA");
+                id.Value = "VAT";
+            }
+        }
+        foreach (XElement id in ours.Descendants().Where(e => (string)e.Attribute("schemeID") is "AAD" or "AIR"
+            && !old.Descendants(e.Name).Any(o => o.Value == e.Value && o.Attribute("schemeID") != null)).ToArray())
+        {
+            Use("R13 more codes are known");
+            id.Attribute("schemeID").Remove();
+        }
+        foreach (XElement id in old.Descendants(Cac + "TaxScheme").Elements(Cbc + "ID").Where(i => i.Value == "Unknown"))
+        {
+            Use("R13 more codes are known");
+            id.Value = "ID";
+        }
     }
 
     /// <summary>Effects of the reader on files that were loaded and saved again.</summary>
@@ -213,6 +472,26 @@ internal static class KnownDifferences
             Use("R4 type of supporting documents");
             code.Value = "916";
         }
+    }
+
+    private const string ProfileUrn = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
+
+    /// <summary>The tax element of each line, null if a line has none.</summary>
+    private static XElement[] TaxesOfLines(XElement root)
+    {
+        return root.Descendants().Where(e => e.Name.LocalName is "IncludedSupplyChainTradeLineItem" or "InvoiceLine" or "CreditNoteLine" or "SubInvoiceLine")
+            .Select(l => l.Name.Namespace == Cac ? l.Element(Cac + "Item")?.Element(Cac + "ClassifiedTaxCategory") : l.Elements().Elements().FirstOrDefault(e => e.Name.LocalName == "ApplicableTradeTax")).ToArray();
+    }
+
+    /// <summary>The elements that hold the documents of a line, in all formats.</summary>
+    private static XElement[] DocumentsOfLines(XElement root)
+    {
+        return root.Descendants().Where(e => e.Name.LocalName is "SpecifiedLineTradeAgreement" or "SpecifiedLineTradeSettlement" or "SpecifiedSupplyChainTradeAgreement" or "InvoiceLine" or "CreditNoteLine" or "SubInvoiceLine").ToArray();
+    }
+
+    private static bool IsLineDocument(XElement e)
+    {
+        return e.Name.LocalName == "AdditionalReferencedDocument" || e.Name == Cac + "DocumentReference";
     }
 
     private static bool InHeader(XElement charge)
@@ -289,6 +568,9 @@ internal static class KnownDifferences
             Remove("C13 tax number of the seller", ourTransaction.Elements(Ram + "ApplicableHeaderTradeAgreement").Elements(Ram + "SellerTradeParty")
                 .Elements(Ram + "SpecifiedTaxRegistration").Where(r => (string)r.Element(Ram + "ID")?.Attribute("schemeID") == "FC"));
             RemoveIfEmpty(ourTransaction.Elements(Ram + "ApplicableHeaderTradeAgreement").Elements(Ram + "SellerTradeParty").FirstOrDefault());
+            // written as "Unknown" by the released package (R13)
+            Remove(null, transaction.Elements(Ram + "ApplicableHeaderTradeAgreement").Elements(Ram + "SellerTradeParty")
+                .Elements(Ram + "SpecifiedTaxRegistration").Where(r => (string)r.Element(Ram + "ID")?.Attribute("schemeID") == "FC"));
         }
         if (profile == "Basic")
         {
@@ -345,6 +627,11 @@ internal static class KnownDifferences
         RoundTo(4, "C11 quantities", ours.Descendants().Where(e => e.Name == Ram + "BasisQuantity" || e.Name == Ram + "BilledQuantity"));
         if (profile.StartsWith("XRechnung", StringComparison.Ordinal))
         {
+            Remove("C17 due date without a text", settlement.Elements(Ram + "SpecifiedTradePaymentTerms").Elements(Ram + "Description").Where(d => d.Value.Length == 0));
+            foreach (XElement terms in settlement.Elements(Ram + "SpecifiedTradePaymentTerms").ToArray())
+            {
+                RemoveIfEmpty(terms);
+            }
             foreach (XElement note in settlement.Elements(Ram + "SpecifiedTradePaymentTerms").Elements(Ram + "Description"))
             {
                 string text = Regex.Replace(note.Value,
@@ -563,6 +850,28 @@ internal static class KnownDifferences
 
     private static void Ubl(XElement old, XElement ours)
     {
+        XElement id = old.Element(Cbc + "CustomizationID"), ourId = ours.Element(Cbc + "CustomizationID");
+        if (ourId != null && id != null && ourId.Value == id.Value + "#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0"
+            && ours.Descendants().Any(e => e.Name.LocalName is "SubInvoiceLine" or "SubCreditNoteLine" or "PrepaidPayment"))
+        {
+            Use("U29 identifier of the XRechnung extension");
+            ourId.Value = id.Value;
+        }
+        Remove("U33 payments to third parties", ours.Elements(Cac + "PrepaidPayment"));
+        if (Lines(ours).Count() > Lines(old).Count())
+        {
+            string[] known = Lines(old).Select(l => (string)l.Element(Cbc + "ID")).ToArray();
+            Remove("U31 lines whose parent is missing", Lines(ours).Where(l => !known.Contains((string)l.Element(Cbc + "ID"))));
+        }
+        if (old.Name.LocalName == "Invoice" && ours.Name.LocalName == "CreditNote")
+        {
+            Use("U30 credit notes stay credit notes, all types can be saved");
+            old.ReplaceAttributes(ours.Attributes());
+            foreach (XElement e in old.DescendantsAndSelf().Where(e => e.Name.LocalName is "Invoice" or "InvoiceLine" or "InvoicedQuantity" or "InvoiceTypeCode"))
+            {
+                e.Name = (e == old ? ours.Name.Namespace : e.Name.Namespace) + e.Name.LocalName.Replace("Invoiced", "Credited").Replace("Invoice", "CreditNote");
+            }
+        }
         XElement empty = ours.Descendants().FirstOrDefault(e => !e.HasElements && !e.HasAttributes && e.Value.Length == 0);
         // payment means stay for now, because they are compared by position
         RemoveEmpty("U14 no empty elements", old, e => !e.AncestorsAndSelf(Cac + "PaymentMeans").Any());
@@ -634,6 +943,10 @@ internal static class KnownDifferences
             {
                 Use("U12 comment lines");
                 ourTax.ReplaceWith(new XElement(tax));
+            }
+            if (ourLine.Name.LocalName.StartsWith("Sub", StringComparison.Ordinal) && ourLine.Element(Cac + "Price") == null)
+            {
+                Remove("U32 lines that are a sum", line.Elements().Where(e => (e.Name.LocalName.EndsWith("edQuantity", StringComparison.Ordinal) || e.Name == Cac + "Price")));
             }
             RoundTo(4, "U13 quantities and price parts", ourLine.Elements().Where(e => e.Name.LocalName.EndsWith("edQuantity", StringComparison.Ordinal)));
             RoundTo(2, "U13 quantities and price parts", ourLine.Elements(Cac + "Price").Elements(Cbc + "BaseQuantity"));

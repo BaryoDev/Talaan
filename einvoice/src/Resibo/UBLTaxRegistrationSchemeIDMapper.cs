@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: every scheme but VAT is a tax number.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -26,17 +27,22 @@ namespace s2industries.ZUGFeRD
     {
         internal static TaxRegistrationSchemeID Map(string value)
         {
-            if (value.Trim().Equals("VAT", StringComparison.OrdinalIgnoreCase))
+            if (String.IsNullOrWhiteSpace(value))
+            {
+                return TaxRegistrationSchemeID.Unknown;
+            }
+            else if (value.Trim().Equals("VAT", StringComparison.OrdinalIgnoreCase))
             {
                 return TaxRegistrationSchemeID.VA;
             }
-            else if (value.Trim().Equals("ID", StringComparison.OrdinalIgnoreCase))
+            else if (value.Trim().Equals("VA", StringComparison.OrdinalIgnoreCase))
             {
-                return TaxRegistrationSchemeID.FC;
+                return TaxRegistrationSchemeID.VA;
             }
             else
             {
-                return default(TaxRegistrationSchemeID).FromString(value);
+                // EN 16931 binds every scheme but VAT to the tax number (BT-32), e.g. TAX in Norway.
+                return TaxRegistrationSchemeID.FC;
             }
         } // !Map()
 

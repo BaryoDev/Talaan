@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: added the missing codes of the EN 16931 code list 1.3.17.
 using System;
 
 namespace s2industries.ZUGFeRD
@@ -649,5 +650,59 @@ namespace s2industries.ZUGFeRD
         /// </summary>
         [EnumStringValue("EM")]
         ElectronicMailSmtp,
+
+        /// <summary>
+        /// OpenPeppol Service Provider Identification Scheme (SPIS)
+        /// </summary>
+        [EnumStringValue("0242")]
+        OpenPeppolServiceProviderIdentificationScheme,
+
+        /// <summary>
+        /// Tax Identification (Tax ID), Nigeria
+        /// </summary>
+        [EnumStringValue("0244")]
+        TaxIdentificationNigeria,
+
+        /// <summary>
+        /// Tax identification number (DIČ), Slovakia
+        /// </summary>
+        [EnumStringValue("0245")]
+        TaxIdentificationNumberSlovakia,
+
+        /// <summary>
+        /// German Electronic Business Address
+        /// </summary>
+        [EnumStringValue("0246")]
+        GermanElectronicBusinessAddress,
+
+        /// <summary>
+        /// Oman Value Added Tax Identification Number (VATIN)
+        /// </summary>
+        [EnumStringValue("0248")]
+        OmanValueAddedTaxIdentificationNumber,
+
+        /// <summary>
+        /// 9960, a code of the EN 16931 list
+        /// </summary>
+        [EnumStringValue("9960")]
+        Code9960,
+
+        /// <summary>
+        /// Code XR01 of the XRechnung extension
+        /// </summary>
+        [EnumStringValue("XR01")]
+        XR01,
+
+        /// <summary>
+        /// Code XR02 of the XRechnung extension
+        /// </summary>
+        [EnumStringValue("XR02")]
+        XR02,
+
+        /// <summary>
+        /// Code XR03 of the XRechnung extension
+        /// </summary>
+        [EnumStringValue("XR03")]
+        XR03
     }
 }
