@@ -114,8 +114,8 @@ as a PDF, see [PDF invoices](docs/en/pdf-invoices.md).
 | France | FNFE-MPE rules for the reform | fetched | Same verdict as a Java reference on 4,135 files, again mostly changed samples. |
 | Belgium | Peppol BIS Billing 3, and the older UBL.BE | Peppol: fetched. UBL.BE: you place them | Same verdict as a reference on 1,076 Peppol files in UBL for each version and on 1,047 UBL.BE files. Peppol files in CII have not been compared. |
 
-A test on a separate hidden set of files has not been run yet. No country has been compared with the
-live system of a tax administration. Details are in [Countries and rules](docs/en/countries-and-rules.md).
+A separate agent also tested the library on a hidden set of files and projects: [results](docs/hidden-test.md).
+No country has been compared with the live system of a tax administration. Details are in [Countries and rules](docs/en/countries-and-rules.md).
 
 ## Packages
 

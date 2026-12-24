@@ -73,3 +73,38 @@ With ZUGFeRD-csharp 18.0.1 in place of our package, the same 3 projects do not c
 
 This build had a known mistake that the hidden files did not show: with a comment at one place inside the profile id
 of an invoice, it could say "valid" where the official checker rejects. A generated file found it.
+
+### Second grade, 24 December 2026, commit a173f0e (EveryInvoice 0.1.0-preview.1)
+
+The same hidden set, on the build with that mistake fixed. The builders had seen the general kinds of problems from the
+first grade, so this grade is somewhat weaker evidence than the first one.
+
+| Files | Result |
+|---|---|
+| All rows of the first grade, except PDFs | the same numbers, everything matches |
+| Invoice taken out of a PDF, now with the 4 PDFs that hold one invoice in two formats | 179 of 179 |
+| New random variants | 846 of 846 with the same verdict and rule numbers |
+| New files with unusual encodings and `xsi` attributes, compared with the official German checker | 360 of 360 |
+| PDFs that `LoadFromPdf` loads | 161 of 179 |
+
+For 54 more random variants the official tools gave no result. ZUGFeRD-csharp 18.0.1 fails on the same 18 PDFs: 16 use
+an early, misspelled or pre-release format identifier, one has an encoding name that .NET does not know, and one cannot
+be opened by the PDF library.
+
+| Real projects | Hidden | Name exposed |
+|---|---|---|
+| Compile after the switch | 9 of 11 | 1 of 2 |
+| All their tests pass | 4 of 6 | 1 of 2 |
+| Tests that pass | 1,290 of 1,293 | 374 of 453 |
+| Outputs compared | 115 | 4 |
+| ... identical | 101 | 0 |
+| ... differ only as documented | 8 | 4 |
+| ... differ in another way | 4 | 0 |
+| ... missing, the project does not compile | 2 | 0 |
+
+The one output that moved to "documented" did so because the grader checks more exactly now, not because the library
+changed.
+
+With ZUGFeRD-csharp 18.0.1 the same 3 projects do not compile, and the 4 other outputs differ too. Only 2 failed tests
+come from our package: one project uses a text as unknown that is now the name of a code, and one test sets a size limit
+that our longer code lists exceed.

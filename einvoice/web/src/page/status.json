@@ -1,26 +1,31 @@
 {
  "updated": "2026-12-24",
- "summary": "First hidden test: the checker matched the official result on every scored file. The one-line switch is not perfect yet: 9 of 11 hidden projects compile.",
+ "summary": "Second hidden test, on the final build: the checker matched the official result on every scored file. The one-line switch works in 9 of 11 hidden projects. The other 2 also fail with the last version of the old library.",
  "numbers": [
   {
    "value": "3,943 of 3,943",
    "label": "hidden documents with the same rule numbers as the official tools. 2,089 are whole invoices and all have the same verdict.",
-   "note": "Graded once, by a separate agent, on an earlier build. The test on the final build is running now. 98 cases were left out: 11 where the official tool fails, 87 that also exist among our open files."
+   "note": "Graded twice by a separate agent, with the same result. The last time was on this build. 98 cases were left out: 11 where the official tool fails, 87 that also exist among our open files."
   },
   {
    "value": "9 of 11",
    "label": "hidden real projects that compile after changing one line.",
-   "note": "The other 2 also fail with the last version of the old library, because they use an even older one."
+   "note": "The other 2 also fail with the last version of the old library. They were written for an even older one."
   },
   {
    "value": "1,290 of 1,293",
    "label": "tests of the hidden projects that pass after the switch.",
-   "note": "1 of the 3 failures also happens with the old library. 2 happen only with ours."
+   "note": "1 of the 3 failures also happens with the old library. 2 happen only with ours, because our code lists are longer."
   },
   {
-   "value": "108 of 115",
-   "label": "compared files from the hidden projects that are identical (101) or differ only as we documented (7).",
-   "note": "5 differ in another way, 4 of them with the last old version too. 2 could not be made, because the project does not compile."
+   "value": "109 of 115",
+   "label": "compared files from the hidden projects that are identical (101) or differ only as we documented (8).",
+   "note": "4 differ in another way, and they do so with the last old version too. 2 could not be made, because the project does not compile."
+  },
+  {
+   "value": "161 of 179",
+   "label": "hidden PDFs that the replacement loads as an invoice. The old library fails on the same 18.",
+   "note": "16 of the other 18 use an early, misspelled or pre-release format name. The checker itself reads the invoice in all 179."
   },
   {
    "value": "339 of 339",
@@ -73,7 +78,6 @@
   "Use on Windows and on the old .NET Framework."
  ],
  "next": [
-  "Run the hidden test again on this build. It is running now.",
   "Move the code to its own repository.",
   "Test on Windows with the old .NET Framework, on GitHub."
  ],
