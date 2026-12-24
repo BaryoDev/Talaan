@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The invoices of the comparison with the released package serve as input here as well. -->
+    <Compile Include="../Compat/Shared/Scenarios.cs" Link="Scenarios.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/Resibo/Resibo.csproj" />
   </ItemGroup>
 

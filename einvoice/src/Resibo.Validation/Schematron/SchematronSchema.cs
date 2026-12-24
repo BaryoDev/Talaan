@@ -115,7 +115,6 @@ internal sealed class CompiledRule
     {
         var slots = _slots == 0 ? Array.Empty<XdmValue?>() : new XdmValue?[_slots];
         var context = new Context(env, node, slots);
-        // The expressions restore the focus they change, so all variables can share this one snapshot.
         Context? snapshot = _variables.Length == 0 ? null : context.Snapshot();
         foreach (KeyValuePair<int, Expr> v in _variables) slots[v.Key] = new LazyValue(v.Value, snapshot!);
         foreach (CompiledAssertion a in _assertions)

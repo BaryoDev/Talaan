@@ -41,4 +41,41 @@ internal sealed record RuleCatalog(string Id, string Title, string Publisher, st
                     "6436303f7a2c1a4bf5eddd5c89fb0c60e2d563cd725f2ab12b2fd5ad98680ad6"),
             }),
     };
+
+    /// <summary>Sets that this tool cannot download by itself, with what to do instead.</summary>
+    public static IReadOnlyDictionary<string, string> ByHand { get; } = new Dictionary<string, string>
+    {
+        ["fr-ctc-1.4.0.04"] = """
+            Published by FNFE-MPE at https://github.com/fnfempe/France_RFE (release 1.4.0.04, commit
+            97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d). The repository says Apache-2.0, the headers of the rule
+            files say EUPL; the two disagree, so the files are not part of this tool.
+            Copy the folders UBL, CII and Factur-X, each with 1xsd and schematron, to
+              {0}
+            """,
+        ["facturx-2.5.2"] = FacturX("2.5.2"),
+        ["facturx-2.6"] = FacturX("2.6"),
+        ["ubl.be-1.31"] = """
+            The rules of the UBL.BE vendor format (GLOBALUBL.BE.sch, version 1.31) carry no licence. Belgian law
+            asks for Peppol BIS Billing 3, not for this format: resibo rules fetch peppol-3.0.22.
+            If you do need UBL.BE, put the file GLOBALUBL.BE.sch into
+              {0}
+            """,
+    };
+
+    /// <summary>Folder below the rules folder where such a set belongs.</summary>
+    public static string FolderOf(string id) => id switch
+    {
+        "fr-ctc-1.4.0.04" => "fr",
+        "facturx-2.5.2" => System.IO.Path.Combine("facturx", "2.5.2_1.09.2"),
+        "facturx-2.6" => System.IO.Path.Combine("facturx", "2.6_1.10.0"),
+        _ => System.IO.Path.Combine("be", id),
+    };
+
+    private static string FacturX(string version) => $$"""
+        Published by FeRD (https://www.ferd-net.de) in the ZUGFeRD {{version}} package. The files
+        carry no licence that allows others to pass them on.
+        From that package put, for each profile (minimum, basicwl, basic, en16931, extended),
+          the schema files into            {0}/xsd/<profile>/
+          the .sch and _codedb.xml files into  {0}/schematron/
+        """;
 }

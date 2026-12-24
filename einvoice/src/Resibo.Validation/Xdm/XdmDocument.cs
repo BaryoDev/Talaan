@@ -216,6 +216,7 @@ internal sealed class XdmDocument
     private static void Append(XdmNode parent, XdmNode child)
     {
         child.Parent = parent;
+        parent.ChildCount++;
         if (parent.LastChild is null)
         {
             parent.FirstChild = child;
@@ -231,21 +232,21 @@ internal sealed class XdmDocument
     /// <summary>All elements with this name, in document order.</summary>
     public XdmNode[] ElementsNamed(XName name)
     {
-        Dictionary<XName, XdmNode[]> index = _byName ?? BuildIndex();
+        Dictionary<XName, XdmNode[]> index = _byName ??= GroupByName(Elements);
         return index.TryGetValue(name, out XdmNode[]? nodes) ? nodes : None;
     }
 
-    private Dictionary<XName, XdmNode[]> BuildIndex()
+    internal static Dictionary<XName, XdmNode[]> GroupByName(IEnumerable<XdmNode> elements)
     {
         var lists = new Dictionary<XName, List<XdmNode>>();
-        foreach (XdmNode e in Elements)
+        foreach (XdmNode e in elements)
         {
             if (!lists.TryGetValue(e.Name, out List<XdmNode>? list)) lists.Add(e.Name, list = new List<XdmNode>());
             list.Add(e);
         }
         var index = new Dictionary<XName, XdmNode[]>(lists.Count);
         foreach (KeyValuePair<XName, List<XdmNode>> pair in lists) index.Add(pair.Key, pair.Value.ToArray());
-        return _byName = index;
+        return index;
     }
 
     /// <summary>The part of an ordered node array that lies strictly below <paramref name="top"/>.</summary>
@@ -261,7 +262,8 @@ internal sealed class XdmDocument
         end = LowerBound(ordered, top.LastDescendantOrder + 1);
     }
 
-    private static int LowerBound(XdmNode[] ordered, int order)
+    /// <summary>The first index in the ordered array whose node has at least this order number.</summary>
+    public static int LowerBound(XdmNode[] ordered, int order)
     {
         int lo = 0, hi = ordered.Length;
         while (lo < hi)

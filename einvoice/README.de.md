@@ -1,0 +1,128 @@
+# Resibo
+
+[English](README.md)
+
+Eine freie .NET-Bibliothek, die elektronische Rechnungen liest, schreibt und prüft: XRechnung, ZUGFeRD,
+Factur-X und andere Rechnungen nach der europäischen Norm EN 16931.
+
+Sie hat zwei Aufgaben, die sich auch einzeln nutzen lassen.
+
+- **Lesen und Schreiben.** Resibo führt die quelloffenen Pakete ZUGFeRD-csharp und ZUGFeRD.PDF-csharp
+  fort, deren Unterstützung am 30. November 2026 endete. Vorhandener Code bleibt unverändert.
+- **Prüfen.** Resibo führt die amtlichen Regeldateien unverändert in .NET aus. Dafür sind weder Java
+  noch eine Netzverbindung nötig. Gemeldet werden die amtlichen Regelnummern und Texte.
+
+Resibo ist eine frühe Vorschau. Die Pakete liegen noch nicht auf nuget.org. Bis dahin lassen sie sich
+mit `dotnet pack` bauen; der Ordner `artifacts/packages` dient dann als Paketquelle.
+
+## Umstieg mit einer Zeile
+
+```xml
+<!-- vorher -->
+<PackageReference Include="ZUGFeRD-csharp" Version="18.0.1" />
+<!-- nachher -->
+<PackageReference Include="Resibo" Version="0.1.0-preview.1" />
+```
+
+Für PDF-Dateien wird aus `ZUGFeRD.PDF-csharp` das Paket `Resibo.Pdf`. Die Namensräume heißen weiterhin
+`s2industries.ZUGFeRD` und `s2industries.ZUGFeRD.PDF`. Einige Ausgaben unterscheiden sich mit Absicht,
+und zwar dort, wo Version 18.0.1 Dateien schrieb, die die amtlichen Regeln ablehnen. Die
+[Anleitung zum Umstieg](docs/de/switch-from-zugferd-csharp.md) behandelt das und die weniger einfachen
+Fälle.
+
+## Eine Rechnung prüfen
+
+Im Code, mit den Paketen `Resibo.Validation` und `Resibo.Rules.Germany`:
+
+<!-- snippet: check -->
+```csharp
+.
+```
+
+Auf der Kommandozeile, mit dem Werkzeug `Resibo.Cli`. Mit `--german` ist der Bericht deutsch:
+
+<!-- snippet: cli/validate-german -->
+```console
+.
+```
+
+Das Ergebnis trennt zwei Dinge. Ein Formatfehler bedeutet, dass das XML selbst falsch aufgebaut ist. Ein
+Regelfehler bedeutet, dass das XML in Ordnung ist, der Inhalt aber eine Geschäftsregel verletzt. Mehr
+dazu unter [Rechnungen prüfen](docs/de/checking-invoices.md).
+
+## Lesen und Schreiben
+
+<!-- snippet: load -->
+```csharp
+.
+```
+
+<!-- snippet: save -->
+```csharp
+.
+```
+
+Wie die Rechnung aufgebaut wird, steht unter [Erste Schritte](docs/de/getting-started.md). ZUGFeRD und
+Factur-X als PDF behandelt die Seite [PDF-Rechnungen](docs/de/pdf-invoices.md).
+
+## Länder
+
+| Land | Was geprüft wird | Regeldateien | Stand |
+| --- | --- | --- | --- |
+| Deutschland | XRechnung 3.0.2 und reine EN 16931, in UBL und CII | enthalten | Gleiches Ergebnis, gleiche Regelnummern und gleiche Fundstellen wie der amtliche Java-Validator bei allen 339 offenen Testdateien, die uns vorliegen. |
+| Polen | KSeF FA(3): amtliches Schema und die dokumentierten Dateiprüfungen | enthalten | Die Schemaprüfung stimmt mit einer Java-Referenz überein, bis auf 4 von 40.048 Dateien; dort liegt der Fehler vermutlich in der Referenz. Die Dateiprüfungen wurden nie mit KSeF verglichen. |
+| Frankreich | Regeln der FNFE-MPE zur Reform, Profile von Factur-X | selbst abzulegen | Gleiches Ergebnis bei den offenen Dateien, die uns vorliegen. Bei veränderten Kopien weichen einige Ergebnisse ab. |
+| Belgien | Peppol BIS Billing 3 und das ältere UBL.BE | Peppol: per Abruf. UBL.BE: selbst abzulegen | UBL.BE: gleiches Ergebnis bei den offenen Dateien, die uns vorliegen. Der Vergleich für Peppol läuft noch. |
+
+Ein Test mit einer getrennt verwahrten, verdeckten Dateisammlung steht noch aus. Für kein Land wurde mit
+dem laufenden System einer Finanzverwaltung verglichen. Einzelheiten stehen unter
+[Länder und Regeln](docs/de/countries-and-rules.md).
+
+## Pakete
+
+| Paket | Inhalt | Lizenz |
+| --- | --- | --- |
+| `Resibo` | Rechnungen als XML lesen und schreiben | Apache-2.0 |
+| `Resibo.Pdf` | Rechnungen in PDF-Dateien lesen und schreiben | Apache-2.0 |
+| `Resibo.Validation` | Die Prüfung, ohne Regeln | Apache-2.0 |
+| `Resibo.Rules.EN16931` | Amtliche europäische Regeln, Versionen 1.3.16 und 1.3.17 | EUPL-1.2 |
+| `Resibo.Rules.Germany` | Amtliche Regeln der XRechnung, Ausgabe vom 31. August 2026 | Apache-2.0 |
+| `Resibo.Rules.Poland` | Format und Prüfungen für FA(3) | Apache-2.0, Schemata MIT |
+| `Resibo.Rules.France` | Unterstützung für die französischen Regeln, ohne die Dateien | Apache-2.0 |
+| `Resibo.Rules.Belgium` | Unterstützung für Peppol und UBL.BE, ohne die Dateien | Apache-2.0 |
+| `Resibo.Cli` | Der Befehl `resibo` | Apache-2.0, enthaltene Regeln wie oben |
+
+Einige Regeldateien sind nicht enthalten, weil ihre Herausgeber die Weitergabe durch Dritte nicht
+eindeutig erlauben. Das betrifft Peppol, Frankreich und UBL.BE. Für Peppol lädt `resibo rules fetch` die
+Dateien vom Herausgeber auf den eigenen Rechner und vergleicht sie mit einer bekannten Prüfsumme. Sie
+sind dann für den eigenen Gebrauch bestimmt.
+
+## Grenzen
+
+- Eine bestandene Prüfung bedeutet, dass die genannten Regeln ausgeführt wurden und keine verletzt ist.
+  Sie bedeutet nicht, dass eine Rechnung steuerlich oder rechtlich richtig ist, und ist keine Beratung.
+- Was nicht in der Datei steht, kann die Prüfung nicht wissen, zum Beispiel ob eine Steuernummer
+  existiert oder ob eine Plattform die Rechnung annimmt.
+- Resibo versendet und empfängt keine Rechnungen.
+- Die ZUGFeRD-Profile Minimum, Basic WL, Basic und Extended brauchen die Factur-X-Regeln, die nicht
+  enthalten sind. Die deutschen Regeln allein liefern dafür kein Ergebnis.
+- Resibo prüft das XML in einer PDF-Datei. Ob die Datei gültiges PDF/A ist, wird nicht geprüft.
+
+## Anleitungen
+
+- [Erste Schritte](docs/de/getting-started.md)
+- [Umstieg von ZUGFeRD-csharp](docs/de/switch-from-zugferd-csharp.md)
+- [Rechnungen prüfen](docs/de/checking-invoices.md)
+- [PDF-Rechnungen](docs/de/pdf-invoices.md)
+- [Länder und Regeln](docs/de/countries-and-rules.md)
+- [Regeln aktualisieren](docs/de/updating-rules.md)
+- [Dateien von Fremden](docs/de/hostile-files.md)
+- [Fragen und Antworten](docs/de/faq.md)
+- [Eine Sicherheitslücke melden](SECURITY.md) (englisch)
+
+## Herkunft
+
+`Resibo` und `Resibo.Pdf` enthalten Code von Stephan Stapel und den Mitwirkenden von ZUGFeRD-csharp,
+genutzt unter der Apache License 2.0. Resibo ist eine unabhängige Fortführung. Es besteht keine
+Verbindung zum ursprünglichen Autor, und Resibo wird von ihm weder empfohlen noch unterstützt.
+Einzelheiten stehen in [NOTICE](NOTICE).

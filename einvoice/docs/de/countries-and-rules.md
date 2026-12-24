@@ -1,0 +1,91 @@
+# Länder und Regeln
+
+[English](../en/countries-and-rules.md) | [Alle Anleitungen](../../README.de.md#anleitungen)
+
+Wie gut jedes Land getestet ist, steht mit Zahlen unter [Countries](../countries.md) (englisch).
+
+## Ab wann ist die E-Rechnung Pflicht?
+
+Die Tabelle nennt die wichtigsten Termine für Rechnungen zwischen Unternehmen im selben Land. In jedem Land gibt es
+Ausnahmen. Bitte den eigenen Fall mit der Steuerberatung klären.
+
+| Land | Wichtigste Termine | Quelle |
+| --- | --- | --- |
+| Deutschland | Empfang: seit 1. Januar 2025. Ausstellung: ab 1. Januar 2027 bei einem Gesamtumsatz von mehr als 800.000 Euro im Vorjahr, für alle anderen ab 1. Januar 2028. | [§ 27 Abs. 38 UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html) |
+| Belgien | Seit 1. Januar 2026, in der Regel über Peppol. | [einvoice.belgium.be](https://einvoice.belgium.be/en/article/when-e-invoicing-mandatory) |
+| Frankreich | Empfang: alle seit 1. September 2026. Ausstellung: große und mittelgroße Unternehmen seit 1. September 2026, kleine ab 1. September 2027. | [economie.gouv.fr](https://www.economie.gouv.fr/tout-savoir-sur-la-facturation-electronique-pour-les-entreprises) |
+| Polen | Ausstellung über KSeF: seit 1. Februar 2026 bei mehr als 200 Millionen PLN Umsatz im Jahr 2024, für andere seit 1. April 2026, für sehr kleine Verkäufer (bis 10.000 PLN im Monat) ab 1. Januar 2027. | [ksef.podatki.gov.pl](https://ksef.podatki.gov.pl/informacje-ogolne-ksef-20/zakres-obowiazkowego-ksef/), [gov.pl](https://www.gov.pl/web/kis/ostatni-etap-wdrozenia-ksef---zmiany-od-1-stycznia-2027-r) |
+
+Zuletzt nachgesehen am 24. Dezember 2026.
+
+## Welche Regeln es gibt
+
+| Regeln | Version | In einem Paket | Name für `--ruleset` |
+| --- | --- | --- | --- |
+| EN 16931 (CEN/TC 434) | 1.3.16, 1.3.17 | ja, EUPL-1.2 | `cen-1.3.16`, `cen-1.3.17` |
+| XRechnung (KoSIT) | 3.0.2, Ausgabe 2026-08-31, Schematron 2.6.0 | ja, Apache-2.0 | `xrechnung` |
+| KSeF FA(3) (polnisches Finanzministerium) | 1-0E | ja, MIT | `ksef-fa3` |
+| Peppol BIS Billing 3 (OpenPeppol) | 3.0.22, 3.1.0 | nein, abrufen | `peppol-3.0.22`, `peppol-3.1.0` |
+| Factur-X / ZUGFeRD (FNFE-MPE, FeRD) | 1.09.2 / 2.5.2, 1.10.0 / 2.6 | nein, selbst ablegen | `facturx-2.5.2`, `facturx-2.6` |
+| Reform in Frankreich (FNFE-MPE) | 1.4.0.04 | nein, selbst ablegen | `fr-ctc-1.4.0.04` |
+| UBL.BE (Softwarehersteller, nicht amtlich) | 1.31 | nein, selbst ablegen | `ubl.be-1.31` |
+
+`resibo rules list` zeigt diese Liste mit dem Stand auf dem eigenen Rechner.
+
+## Deutschland
+
+`GermanRules.Current` enthält die Szenarien des Validators, den die KoSIT veröffentlicht: XRechnung mit ihrer
+Extension und reine Rechnungen nach EN 16931, jeweils in UBL und CII. Verwendet werden die europäischen Regeln in
+Version 1.3.16, weil die deutsche Ausgabe diese Version nennt, auch wenn 1.3.17 schon erschienen ist.
+
+Peppol-Rechnungen und die ZUGFeRD-Profile Minimum, Basic WL, Basic und Extended gehören nicht dazu. Für sie gibt es kein
+Ergebnis, solange die passenden Regeln nicht hinzugefügt werden.
+
+## Regeln, die abgerufen werden müssen
+
+Die Herausgeber dieser Dateien erlauben die Weitergabe durch Dritte nicht eindeutig. Deshalb stecken sie in keinem
+Paket. Für Peppol lädt das Werkzeug sie vom Herausgeber, zeigt die Bedingungen und fragt vorher:
+
+```bash
+resibo rules fetch peppol-3.0.22
+```
+
+Gespeichert werden die Dateien nur, wenn ihre Prüfsummen bekannt sind. Sie liegen dann im Ordner `resibo/rules` der
+lokalen Anwendungsdaten oder in dem Ordner, den die Variable `RESIBO_RULES` nennt. In eigene Pakete oder Repositorys
+gehören sie nicht, solange der Herausgeber das nicht erlaubt.
+
+Im Code wird der Ordner angegeben:
+
+<!-- snippet: fetched-rules -->
+```csharp
+.
+```
+
+Die übrigen Dateien werden beim Herausgeber heruntergeladen und ohne Änderung ihrer Struktur in denselben Ordner
+entpackt:
+
+| Regeln | Ordner unterhalb des Regelordners | Im Code |
+| --- | --- | --- |
+| Reform in Frankreich | `fr/UBL`, `fr/CII`, `fr/Factur-X` | `FrenchRules.Load(folder)` |
+| Factur-X | `facturx/2.5.2_1.09.2` oder `facturx/2.6_1.10.0`, jeweils mit `xsd` und `schematron` | `FrenchRules.LoadFacturX(folder, "2.5.2")` |
+| UBL.BE | `be/ubl.be-1.31/GLOBALUBL.BE.sch` | `BelgianRules.LoadUblBe(folder)` |
+
+## Belgien
+
+Belgien hat keine eigene nationale Regeldatei. Rechnungen zwischen Unternehmen folgen in der Regel Peppol BIS Billing 3,
+dessen Regeln auch belgische Unternehmensnummern prüfen. Version 3.0.22 gilt bis 21. Februar 2027, Version 3.1.0 ab
+22. Februar 2027.
+
+## Polen
+
+Polen verwendet ein eigenes Format, FA(3), und jede Rechnung läuft über das staatliche System KSeF. Das Paket
+`Resibo.Rules.Poland` liest, schreibt und prüft FA(3)-Dateien und wandelt sie in das Rechnungsmodell dieser Bibliothek
+um und zurück.
+
+<!-- snippet: poland -->
+```csharp
+.
+```
+
+Das Paket sendet nichts an KSeF. KSeF führt eigene Prüfungen durch, die sich ohne Verbindung nicht nachbilden lassen, zum
+Beispiel auf doppelte Rechnungen und auf Berechtigungen.

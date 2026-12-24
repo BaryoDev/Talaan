@@ -68,7 +68,7 @@ public class RuleComparison
     private static void Compare(string name, RuleSet rules, IEnumerable<Reference> references, Func<string, bool>? only = null)
     {
         var differences = new List<string>();
-        var totals = (Files: 0, Verdict: 0, Findings: 0, Messages: 0, Valid: 0);
+        var totals = (Files: 0, Verdict: 0, Findings: 0, Messages: 0, Valid: 0, Aborted: 0);
         var samples = Samples(only);
         foreach (var reference in references)
         {
@@ -82,7 +82,7 @@ public class RuleComparison
             Lab.Saxon(string.Join(",", reference.Xslts.Select(x => Path.Combine(Lab.Rules, x))), list, Path.Combine(work, "saxon.jsonl"));
 
             var schema = File.ReadLines(Path.Combine(work, "xerces.txt")).Select(l => l.Split('\t')).ToDictionary(p => p[1], p => p[0] == "valid" ? null : p[2]);
-            var count = (Files: 0, Verdict: 0, Findings: 0, Messages: 0, Valid: 0);
+            var count = (Files: 0, Verdict: 0, Findings: 0, Messages: 0, Valid: 0, Aborted: 0);
             var gate = new object();
             Parallel.ForEach(File.ReadLines(Path.Combine(work, "saxon.jsonl")), new ParallelOptions { MaxDegreeOfParallelism = 3 }, line =>
             {
@@ -100,22 +100,28 @@ public class RuleComparison
                 var texts = Differences(expected.Select(f => f.Id + " " + f.Text), ours.Select(f => f.Id + " " + f.Text));
                 var sameSchema = schema[file] is null == result.SchemaValid;
                 var sameError = error is null == result.Error is null;
+                // Saxon may stop a whole rule file at a value it cannot convert, for example a date
+                // that is not one, where our engine reports the failed rule and goes on. That is
+                // accepted when both reject the file and nothing Saxon found is missing here.
+                var aborted = error is not null && !result.IsValid && sameSchema && (ids.Length > 0 || !sameError) && !texts.StartsWith('-') && !texts.Contains(", -");
                 lock (gate)
                 {
                     count.Files++;
+                    if (aborted) count.Aborted++;
                     if (valid) count.Valid++;
                     if (valid == result.IsValid) count.Verdict++;
                     if (ids.Length == 0 && sameSchema && sameError) count.Findings++;
                     if (texts.Length == 0) count.Messages++;
+                    if (aborted) return;
                     if (valid == result.IsValid && ids.Length == 0 && sameSchema && sameError && texts.Length == 0) return;
                     differences.Add($"{(valid == result.IsValid ? "" : "VERDICT ")}{file} [{changes[file]}]{(sameSchema ? "" : " schema: " + (schema[file] ?? "valid") + " | ours " + result.FormatErrors.FirstOrDefault()?.Message)}"
                         + $"{(sameError ? "" : $" error: {error} | ours {result.Error}")} {(ids.Length > 0 ? ids : texts)}");
                 }
             });
-            Console.WriteLine($"{reference.Scenario}: {count.Files} files, {count.Valid} valid, {count.Verdict} same verdict, {count.Findings} same findings, {count.Messages} same messages");
-            totals = (totals.Files + count.Files, totals.Verdict + count.Verdict, totals.Findings + count.Findings, totals.Messages + count.Messages, totals.Valid + count.Valid);
+            Console.WriteLine($"{reference.Scenario}: {count.Files} files, {count.Valid} valid, {count.Verdict} same verdict, {count.Findings} same findings, {count.Messages} same messages, {count.Aborted} where only the reference stopped early");
+            totals = (totals.Files + count.Files, totals.Verdict + count.Verdict, totals.Findings + count.Findings, totals.Messages + count.Messages, totals.Valid + count.Valid, totals.Aborted + count.Aborted);
         }
-        Console.WriteLine($"{name}: {totals.Files} files, {totals.Valid} valid, {totals.Verdict} same verdict, {totals.Findings} same findings, {totals.Messages} same messages");
+        Console.WriteLine($"{name}: {totals.Files} files, {totals.Valid} valid, {totals.Verdict} same verdict, {totals.Findings} same findings, {totals.Messages} same messages, {totals.Aborted} where only the reference stopped early");
         File.WriteAllLines(Path.Combine(Path.GetDirectoryName(Lab.WorkFolder(Path.Combine(name, "x")))!, "differences.txt"), differences);
         Assert.IsEmpty(differences, string.Join("\n", differences.Take(15)));
     }
@@ -148,7 +154,27 @@ public class RuleComparison
             }
             catch (Exception e) when (e is InvalidDataException or UnreadableDocumentException) { Console.WriteLine(file + ": " + e.Message); }
         }
+        // There are few open credit notes, so each UBL invoice is also turned into one.
+        foreach (var (file, bytes, document) in found.Where(f => f.Item3.RootName == "Invoice" && f.Item3.RootNamespace == En16931Files.UblInvoiceNamespace).ToList())
+        {
+            var credit = Encoding.UTF8.GetBytes(CreditNote(XDocument.Load(new MemoryStream(bytes))));
+            found.Add((file + " as credit note", credit, InvoiceDocument.FromBytes(credit)));
+        }
         return found;
+    }
+
+    private static string CreditNote(XDocument invoice)
+    {
+        XNamespace from = En16931Files.UblInvoiceNamespace, to = En16931Files.UblCreditNoteNamespace;
+        invoice.Root!.Attributes().Where(a => a.IsNamespaceDeclaration && a.Value == from.NamespaceName).ToList().ForEach(a => a.Value = to.NamespaceName);
+        invoice.Root.Elements().Where(e => e.Name.LocalName is "DueDate" or "ProjectReference").Remove();
+        foreach (var e in invoice.Descendants().ToList())
+            e.Name = (e.Name.Namespace == from ? to : e.Name.Namespace) + (e.Name.LocalName switch
+            {
+                "Invoice" => "CreditNote", "InvoiceTypeCode" => "CreditNoteTypeCode", "InvoiceLine" => "CreditNoteLine",
+                "InvoicedQuantity" => "CreditedQuantity", var other => other,
+            });
+        return invoice.ToString(SaveOptions.DisableFormatting);
     }
 
     private static Dictionary<string, string> Write(string work, List<(string File, byte[] Bytes, InvoiceDocument Document)> samples)

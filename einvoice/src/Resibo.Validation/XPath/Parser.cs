@@ -17,6 +17,8 @@ internal sealed class Parser
     private int _depth;
     // Whether position() or last() occurred in the predicate being read.
     private bool _usesPosition;
+    /// <summary>Whether the expression read a local variable or current() since this was last cleared.</summary>
+    private bool _usesLocals;
     // At the start of a match pattern, where a relative path may match at any depth.
     private bool _patternStart;
 
@@ -475,7 +477,18 @@ internal sealed class Parser
 
     private Expr ParsePath()
     {
-        bool pattern = _patternStart;
+        bool pattern = _patternStart, absolute = !pattern && Peek.Kind == TokenKind.Symbol && Peek.Text is "/" or "//";
+        if (!absolute) return ParseSteps(pattern);
+        bool outer = _usesLocals;
+        _usesLocals = false;
+        Expr path = ParseSteps(false);
+        if (!_usesLocals && path is PathExpr) path = new AbsolutePathExpr(path);
+        _usesLocals |= outer;
+        return path;
+    }
+
+    private Expr ParseSteps(bool pattern)
+    {
         _patternStart = false;
         Expr left;
         if (Accept("/"))
@@ -681,7 +694,9 @@ internal sealed class Parser
                 return new Literal(new DoubleItem(NumberFormat.ParseDouble(t.Text)));
             case TokenKind.Variable:
                 _i++;
-                return _context.Variable(VariableKey(t));
+                Expr variable = _context.Variable(VariableKey(t));
+                _usesLocals |= variable is LocalVariable;
+                return variable;
             case TokenKind.Symbol when t.Text == ".":
                 _i++;
                 return new ContextItemExpr();
@@ -718,6 +733,7 @@ internal sealed class Parser
         if (t.Prefix == "*" || t.Text == "*") throw Error("Bad function name");
         string ns = t.Uri ?? (t.Prefix is null ? Namespaces.Functions : _context.ResolvePrefix(t.Prefix));
         if (ns == Namespaces.Functions && t.Text is "position" or "last") _usesPosition = true;
+        if (ns == Namespaces.Functions && t.Text == "current") _usesLocals = true;
         return _context.Call(new XName(ns, t.Text), args);
     }
 

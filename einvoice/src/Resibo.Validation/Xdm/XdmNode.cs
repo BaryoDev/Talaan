@@ -26,6 +26,12 @@ internal sealed class XdmNode : Item
     public int Order;
     public int LastDescendantOrder;
     public int Line;
+    public int ChildCount;
+
+    /// <summary>Above this number of children, looking one up by name goes through an index.</summary>
+    private const int Wide = 32;
+
+    private Dictionary<XName, XdmNode[]>? _childrenByName;
 
     // Own value of text-like nodes; for elements the value of their only text node once asked for.
     private string? _value;
@@ -40,6 +46,19 @@ internal sealed class XdmNode : Item
     }
 
     public override string StringValue => _value ?? ComputeValue();
+
+    public bool IsWide => ChildCount > Wide;
+
+    /// <summary>The child elements with this name. Keeps an index, so only for wide parents: an invoice with
+    /// thousands of lines is otherwise walked once per line.</summary>
+    public XdmNode[] ChildrenNamed(XName name) =>
+        (_childrenByName ??= XdmDocument.GroupByName(ChildElements())).TryGetValue(name, out XdmNode[]? nodes) ? nodes : NoNodes;
+
+    private IEnumerable<XdmNode> ChildElements()
+    {
+        for (XdmNode? n = FirstChild; n is not null; n = n.NextSibling)
+            if (n.Kind == NodeKind.Element) yield return n;
+    }
 
     public string QualifiedName => Prefix.Length == 0 ? Name.Local : Prefix + ":" + Name.Local;
 

@@ -1,0 +1,10 @@
+<Project>
+  <!-- Every package shows a readme on nuget.org. Projects without their own get the shared one. -->
+  <PropertyGroup Condition="'$(IsPackable)' != 'false' And '$(PackageReadmeFile)' == ''">
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <UseSharedReadme>true</UseSharedReadme>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UseSharedReadme)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)eng/package-readme.md" Pack="true" PackagePath="README.md" Visible="false" />
+  </ItemGroup>
+</Project>

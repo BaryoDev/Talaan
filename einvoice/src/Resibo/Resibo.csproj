@@ -8,7 +8,7 @@
     <RootNamespace>s2industries.ZUGFeRD</RootNamespace>
     <AssemblyName>Resibo</AssemblyName>
     <PackageId>Resibo</PackageId>
-    <Description>Reads and writes ZUGFeRD, Factur-X and XRechnung invoices. Drop-in replacement for ZUGFeRD-csharp 18.0.1: same namespace, same types, same output. This is an independent continuation and is not affiliated with the original author.</Description>
+    <Description>Reads and writes ZUGFeRD, Factur-X and XRechnung invoices. Drop-in replacement for ZUGFeRD-csharp 18.0.1: same namespace, same types, same signatures. This is an independent continuation and is not affiliated with the original author.</Description>
     <PackageTags>zugferd factur-x xrechnung en16931 ubl cii xml invoice</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <SignAssembly>true</SignAssembly>

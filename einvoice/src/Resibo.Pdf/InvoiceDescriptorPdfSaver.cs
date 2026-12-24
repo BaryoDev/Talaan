@@ -422,7 +422,6 @@ namespace s2industries.ZUGFeRD.PDF
                         continue;
                     }
 
-                    // PostScript names have no blanks and can carry the style: TimesNewRomanPS-BoldMT
                     InstalledFont match = _FindInstalledFont(installedFonts, baseFont, fontFamily)
                         ?? _FindMetricCompatibleFont(installedFonts, baseFont);
                     if (match == null || !File.Exists(match.FilePath))

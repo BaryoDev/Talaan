@@ -23,7 +23,13 @@ internal static class SchematronComparison
         return XdmDocument.Load(r);
     }
 
-    private static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) ? v.GetString() : null;
+    private static string? Text(JsonElement e, string name)
+    {
+        if (!e.TryGetProperty(name, out JsonElement v)) return null;
+        // Saxon shortens the values it quotes in error messages, sometimes in the middle of a surrogate pair.
+        try { return v.GetString(); }
+        catch (InvalidOperationException) { return v.GetRawText(); }
+    }
 
     /// <summary>Compares ordered lists of (kind, id, flag, role, location, test, message). Returns 1 on any difference.</summary>
     public static int Run(string sch, string oracle, int show)

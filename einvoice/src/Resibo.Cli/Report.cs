@@ -1,3 +1,4 @@
+using Resibo.Rules;
 using Resibo.Validation;
 
 namespace Resibo.Cli;
@@ -26,6 +27,8 @@ internal static class Report
             : T("FAILED the rules listed below", "NICHT BESTANDEN nach den unten genannten Regeln")));
         if (result.Scenario is not null) Console.WriteLine("  " + T("Kind of document: ", "Art des Dokuments: ") + result.Scenario);
         if (result.Error is not null) Console.WriteLine("  " + result.Error);
+        if (result.Scenario is null && RuleSetFor(result.ProfileId) is { } better)
+            Console.WriteLine("  " + T($"Rules for this profile: --ruleset {better} (see resibo rules list)", $"Regeln für dieses Profil: --ruleset {better} (siehe resibo rules list)"));
 
         Section(T("Format errors (the file does not follow its XML format)", "Formatfehler (die Datei folgt nicht ihrem XML-Format)"), formatErrors);
         if (!result.SchemaValid && result.Scenario is not null && !result.RuleFindings.Any())
@@ -57,6 +60,13 @@ internal static class Report
             }
         }
     }
+
+    private static string? RuleSetFor(string? profile) =>
+        profile is null ? null
+        : profile.Contains("urn:factur-x.eu:1p0:", StringComparison.Ordinal) ? DateTime.Today < new DateTime(2027, 1, 4) ? "facturx-2.5.2" : "facturx-2.6"
+        : profile == PeppolRules.BillingProfile ? "peppol-3.0.22"
+        : profile.Contains("urn.cpro.gouv.fr:1p0:extended-ctc-fr", StringComparison.Ordinal) ? "fr-ctc-1.4.0.04"
+        : null;
 
     private static string Tidy(string message) =>
         string.Join(' ', message.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

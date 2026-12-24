@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Resibo.Rules;
 using Resibo.Validation;
 using Resibo.Validation.Pipeline;
@@ -46,12 +47,32 @@ internal static class RuleSets
 
     public static InvoiceChecker Create(string? ruleSet, string? rulesFolder)
     {
-        if (ruleSet is null && rulesFolder is not null) return new InvoiceChecker(RuleSet.FromDirectory(rulesFolder));
+        if (ruleSet is null && rulesFolder is not null)
+            return new InvoiceChecker(IsBundledConfiguration(rulesFolder) ? GermanRules.XRechnung_2026_08_31 : RuleSet.FromDirectory(rulesFolder));
         if (ruleSet is null or "auto") return Auto(rulesFolder);
         var known = All.FirstOrDefault(k => k.Id == ruleSet)
             ?? throw new CommandException($"Unknown rule set '{ruleSet}'. Known: auto, {string.Join(", ", All.Select(k => k.Id))}.");
         return new InvoiceChecker(known.Load(rulesFolder ?? CacheFolder));
     }
+
+    // The official KoSIT configuration holds only compiled rule files (.xsl), which this library
+    // cannot run. When they are exactly those of the bundled release, their bundled sources are used.
+    private static readonly Dictionary<string, string> BundledConfiguration = new()
+    {
+        ["scenarios.xml"] = "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0",
+        ["resources/cii/16b/xsl/EN16931-CII-validation.xsl"] = "0911e927f13f9ae2cdc7f973643f27bf0ad3c5da02483c04a5b8a47eb4822199",
+        ["resources/ubl/2.1/xsl/EN16931-UBL-validation.xsl"] = "759f2d2e830c7fd1d5a6e8b4f61e5dbafc7a7805862c4ae1c749eeac6adde698",
+        ["resources/xrechnung/3.0.2/xsl/XRechnung-CII-validation.xsl"] = "ec54f662803a87f527ec606d1320bc404f1657a848af6a76f37f32905e4aac40",
+        ["resources/xrechnung/3.0.2/xsl/XRechnung-UBL-validation.xsl"] = "e32d831668facbbd5136cc0119bf1dd6f92ac20738aa3b3f021586f5a305c738",
+    };
+
+    private static bool IsBundledConfiguration(string folder) => BundledConfiguration.All(f =>
+    {
+        var path = Path.Combine(folder, f.Key);
+        if (!File.Exists(path)) return false;
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream)).Equals(f.Value, StringComparison.OrdinalIgnoreCase);
+    });
 
     private static RuleSet Cen(string version) => Unconditional(En16931Rules.All.Single(r => r.Info.Version == version));
 

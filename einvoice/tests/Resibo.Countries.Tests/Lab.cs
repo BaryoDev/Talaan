@@ -57,9 +57,13 @@ internal static class Lab
         using (process)
         {
             var output = process.StandardOutput.ReadToEndAsync();
-            var errors = process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            Assert.AreEqual(0, process.ExitCode, output.Result + errors);
+            var errors = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(TimeSpan.FromMinutes(20)))
+            {
+                process.Kill(entireProcessTree: true);
+                Assert.Fail(program + " did not finish within 20 minutes. " + errors.Result);
+            }
+            Assert.AreEqual(0, process.ExitCode, output.Result + errors.Result);
         }
     }
 

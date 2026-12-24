@@ -178,8 +178,17 @@ internal sealed class StepExpr : Expr
         return Axis >= Axis.Parent && result.Count > 1 ? Reverse(result) : result;
     }
 
+    // The children to look at when an index knows them, otherwise null.
+    private XdmNode[]? Indexed(XdmNode n) =>
+        n.IsWide && NodeTest.Name is not null && NodeTest.Kind == NodeTestKind.Element ? n.ChildrenNamed(NodeTest.Name) : null;
+
     private XdmValue ChildAt(XdmNode n, int index, Context c)
     {
+        if (Indexed(n) is { } named)
+        {
+            c.Env.Spend(1);
+            return index <= named.Length ? named[index - 1] : XdmValue.Empty;
+        }
         for (XdmNode? k = n.FirstChild; k is not null; k = k.NextSibling)
         {
             c.Env.Spend(1);
@@ -205,6 +214,16 @@ internal sealed class StepExpr : Expr
         switch (Axis)
         {
             case Axis.Child:
+                if (Indexed(n) is { } named)
+                {
+                    c.Env.Spend(1);
+                    foreach (XdmNode k in named)
+                    {
+                        c.Env.Spend(1);
+                        if (Passes(k, c)) return true;
+                    }
+                    return false;
+                }
                 for (XdmNode? k = n.FirstChild; k is not null; k = k.NextSibling)
                 {
                     c.Env.Spend(1);
@@ -255,7 +274,13 @@ internal sealed class StepExpr : Expr
         {
             XdmNode n = ContextNode(c);
             XdmNode? found = null;
-            if (Axis == Axis.Child)
+            if (Axis == Axis.Child && Indexed(n) is { } named)
+            {
+                c.Env.Spend(1);
+                if (named.Length > 1) throw TooMany();
+                if (named.Length == 1) found = named[0];
+            }
+            else if (Axis == Axis.Child)
             {
                 for (XdmNode? k = n.FirstChild; k is not null; k = k.NextSibling)
                 {
@@ -286,6 +311,12 @@ internal sealed class StepExpr : Expr
         switch (Axis)
         {
             case Axis.Child:
+                if (Indexed(n) is { } named)
+                {
+                    env.Spend(named.Length + 1);
+                    foreach (XdmNode k in named) found.Add(k);
+                    break;
+                }
                 for (XdmNode? k = n.FirstChild; k is not null; k = k.NextSibling)
                 {
                     env.Spend(1);
@@ -495,6 +526,41 @@ internal sealed class PathExpr : Expr
         c.Position = position;
         c.Size = size;
         return found;
+    }
+}
+
+/// <summary>A path from the document node that reads no local variable and no current(): its value is the same
+/// wherever it stands, so it is remembered from its second use on. Rules that repeat such a path for every line would
+/// otherwise take quadratic time.</summary>
+internal sealed class AbsolutePathExpr : Expr
+{
+    internal sealed class Memory
+    {
+        public XdmValue? Value;
+        public bool? Exists;
+    }
+
+    private readonly Expr _path;
+
+    public AbsolutePathExpr(Expr path) => _path = path;
+
+    public override ValueKind Kind => _path.Kind;
+    public override StaticNumber Number => _path.Number;
+
+    public override XdmValue Eval(Context c)
+    {
+        Memory? m = c.Env.Remember(this, c.Item);
+        if (m is null) return _path.Eval(c);
+        return m.Value ??= _path.Eval(c);
+    }
+
+    public override bool Test(Context c) => Kind == ValueKind.Nodes ? Exists(c) : base.Test(c);
+
+    public override bool Exists(Context c)
+    {
+        Memory? m = c.Env.Remember(this, c.Item);
+        if (m is null) return _path.Exists(c);
+        return m.Exists ??= m.Value is null ? _path.Exists(c) : m.Value.Count != 0;
     }
 }
 

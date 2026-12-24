@@ -112,6 +112,8 @@ internal sealed class SchemaStep
                     case XmlNodeType.EndElement:
                         EndElement();
                         break;
+                    case XmlNodeType.CDATA when reader.Value.Length == 0:
+                        break; // no characters, so allowed even in an element that must be empty
                     case XmlNodeType.Text or XmlNodeType.CDATA:
                         var element = _open.Peek();
                         if (element.OwnCheck is not null)

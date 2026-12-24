@@ -33,6 +33,8 @@ internal static class RulesCommand
         foreach (var known in RuleSets.All)
         {
             var state = known.Bundled ? "bundled"
+                : RuleCatalog.ByHand.ContainsKey(known.Id) ? Directory.Exists(Path.Combine(RuleSets.CacheFolder, RuleCatalog.FolderOf(known.Id))) ? "added by hand"
+                    : $"not here, how to add it: resibo rules fetch {known.Id}"
                 : RuleCatalog.All.FirstOrDefault(c => c.Id == known.Id) is { } entry && entry.IsPresent(RuleSets.CacheFolder) ? "fetched"
                 : $"not here yet, run: resibo rules fetch {known.Id}";
             Console.WriteLine($"  {known.Id,-15} {known.Description} ({state})");
@@ -43,8 +45,14 @@ internal static class RulesCommand
 
     private static int Fetch(string id, bool yes)
     {
+        if (RuleCatalog.ByHand.TryGetValue(id, out var how))
+        {
+            Console.WriteLine($"resibo cannot download {id} by itself.");
+            Console.WriteLine(string.Format(how, Path.Combine(RuleSets.CacheFolder, RuleCatalog.FolderOf(id))));
+            return 2;
+        }
         var entry = RuleCatalog.All.FirstOrDefault(c => c.Id == id)
-            ?? throw new CommandException($"'{id}' cannot be fetched. Available: {string.Join(", ", RuleCatalog.All.Select(c => c.Id))}.");
+            ?? throw new CommandException($"'{id}' cannot be fetched. Available: {string.Join(", ", RuleCatalog.All.Select(c => c.Id).Concat(RuleCatalog.ByHand.Keys))}.");
         Console.WriteLine($"{entry.Title}");
         Console.WriteLine($"Publisher: {entry.Publisher}");
         Console.WriteLine($"Terms: {entry.Terms}");

@@ -1,0 +1,9 @@
+$ resibo validate bad-format.xml
+bad-format.xml
+  FAILED the format check
+  Kind of document: EN16931 XRechnung (UBL Invoice)
+  Format errors (the file does not follow its XML format): 1
+    cvc-complex-type.2.4.a  Element 'IssuedOn' is not allowed at this place in 'Invoice'. Expected here: CopyIndicator, UUID, IssueDate.
+      at line 6 /Invoice/IssuedOn
+  The business rules were not run because of the format errors.
+  Rules run: XML Schema UBL Invoice 2.1

@@ -28,18 +28,19 @@ internal static class Comparison
         _ => op,
     };
 
-    /// <summary>One pair of a general comparison. Nodes stand for their untyped value without being atomized.</summary>
-    public static bool General(Item a, Item b, CompareOp op, Env env)
+    /// <summary>One pair of a general comparison. Nodes stand for their untyped value without being atomized.
+    /// manyA and manyB say whether the sides have several items.</summary>
+    public static bool General(Item a, Item b, CompareOp op, Env env, bool manyA, bool manyB)
     {
         bool untypedA = IsUntyped(a), untypedB = IsUntyped(b);
         if (untypedA && untypedB) return CompareStrings(a.StringValue, b.StringValue, op);
-        if (untypedA) return AgainstTyped(a.StringValue, Atom(b), Swap(op), env);
-        if (untypedB) return AgainstTyped(b.StringValue, Atom(a), op, env);
+        if (untypedA) return AgainstTyped(a.StringValue, Atom(b), Swap(op), env, manyB);
+        if (untypedB) return AgainstTyped(b.StringValue, Atom(a), op, env, manyA);
         return Value(Atom(a), Atom(b), op, env);
     }
 
     // typed op untyped
-    private static bool AgainstTyped(string untyped, AtomicValue typed, CompareOp op, Env env)
+    private static bool AgainstTyped(string untyped, AtomicValue typed, CompareOp op, Env env, bool many)
     {
         switch (typed.Primitive)
         {
@@ -53,7 +54,7 @@ internal static class Comparison
                 if (double.IsNaN(((NumericItem)typed).ToDouble())) return op == CompareOp.Ne;
                 if (!NumberFormat.TryParseXPathDouble(Casting.Trim(untyped), out double d))
                     throw new XPathException("FORG0001", "Cannot convert the string \"" + Casting.Shorten(untyped) + "\" to xs:double.");
-                return AgainstUntyped((NumericItem)typed, untyped, d, op);
+                return AgainstUntyped((NumericItem)typed, untyped, d, op, many);
             default:
                 AtomicType target = typed.Primitive is Primitive.DayTimeDuration or Primitive.YearMonthDuration ? typed.Type : PrimitiveOf(typed.Type);
                 return Value(typed, Casting.Cast(StringItem.Untyped(untyped), target), op, env);
@@ -131,11 +132,11 @@ internal static class Comparison
         a < b ? -1 : a > b ? 1 : a == b ? 0 : Unordered;
 
     // Follows Saxon, whose verdicts are the reference, and not the letter of XPath: with untyped text on one side -0 is
-    // below 0 and the text "NaN" above every number. Only short whole numbers against an xs:integer compare as integers.
-    private static bool AgainstUntyped(NumericItem typed, string text, double value, CompareOp op)
+    // below 0 and the text "NaN" above any single number (but not above one of several: Saxon then compares extremes). Only short whole numbers against an xs:integer compare as integers.
+    private static bool AgainstUntyped(NumericItem typed, string text, double value, CompareOp op, bool many)
     {
         double number = typed.ToDouble();
-        if (double.IsNaN(value)) return Holds(-1, op);
+        if (double.IsNaN(value)) return many ? op == CompareOp.Ne : Holds(-1, op);
         int order = CompareDoubles(number, value);
         if (order == 0 && number == 0 && !(typed is IntegerItem && IsShortInteger(Casting.Trim(text)))) order = (1 / number).CompareTo(1 / value);
         return Holds(order, op);

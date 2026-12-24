@@ -18,6 +18,9 @@ Change the package reference. The code stays as it is: the namespaces are still
 <PackageReference Include="Resibo" Version="0.1.0-preview.1" />
 ```
 
+The output is the same, except where 18.0.1 wrote files that the official schemas or rules reject.
+Each of these changes is listed in `docs/differences-from-zugferd-csharp.md` in the repository.
+
 `ZUGFeRD.PDF-csharp` becomes `Resibo.Pdf` in the same way. Do not reference the old and the new
 package in one project: both contain the same type names.
 

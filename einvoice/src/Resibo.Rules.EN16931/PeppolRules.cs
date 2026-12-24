@@ -9,7 +9,7 @@ namespace Resibo.Rules;
 /// </summary>
 public static class PeppolRules
 {
-    private const string BillingProfile = "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
+    internal const string BillingProfile = "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
 
     /// <summary>
     /// Loads the rules from a folder that holds peppol/&lt;version&gt;/sch/*.sch. As Peppol

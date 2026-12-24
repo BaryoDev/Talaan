@@ -19,6 +19,7 @@ internal sealed class Env
     public readonly int ImplicitTimezone = 0;
     public Func<string, XdmDocument>? LoadDocument;
 
+    private readonly Dictionary<AbsolutePathExpr, AbsolutePathExpr.Memory?> _paths = new();
     private long _budget;
     public int CallDepth;
 
@@ -34,6 +35,18 @@ internal sealed class Env
     public void Spend(int steps)
     {
         if ((_budget -= steps) < 0) OutOfBudget();
+    }
+
+    /// <summary>Where the value of an absolute path is kept; null on its first use and in another document.</summary>
+    public AbsolutePathExpr.Memory? Remember(AbsolutePathExpr path, Item? item)
+    {
+        if (item is not XdmNode n || Root is null || !ReferenceEquals(n.Document, Root.Document)) return null;
+        if (!_paths.TryGetValue(path, out AbsolutePathExpr.Memory? m))
+        {
+            _paths.Add(path, null);
+            return null;
+        }
+        return m ?? (_paths[path] = new AbsolutePathExpr.Memory());
     }
 
     /// <summary>Charge for an error that an expression hides: raising one costs as much time as thousands of steps.</summary>
@@ -133,15 +146,14 @@ internal sealed class LazyValue : XdmValue
         if (_value is not null) return _value;
         if (_running) throw new XPathException("XTDE0640", "A variable depends on itself.");
         _running = true;
-        var state = new Context.State(_context!);
         try
         {
-            _value = _expr!.Eval(_context!);
+            // On a copy: other values share this context, and one of them may be read while this one has moved the focus.
+            _value = _expr!.Eval(_context!.Snapshot());
         }
         catch (XPathException)
         {
-            // Another expression may hide the error and ask again, or share the context.
-            _context!.Restore(state);
+            // Another expression may hide the error and ask again.
             _running = false;
             throw;
         }

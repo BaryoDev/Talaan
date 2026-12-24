@@ -42,7 +42,9 @@ public class Oracle {
 
         long start = System.currentTimeMillis();
         ExecutorService pool = Executors.newFixedThreadPool(threads);
-        try (BufferedWriter out = Files.newBufferedWriter(Paths.get(args[3]), StandardCharsets.UTF_8)) {
+        // An OutputStreamWriter replaces half of a surrogate pair, which Saxon can leave when it cuts a
+        // long value in an error text. Files.newBufferedWriter would throw.
+        try (BufferedWriter out = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(args[3]), StandardCharsets.UTF_8))) {
             ArrayDeque<Future<String>> pending = new ArrayDeque<>();
             for (String f : files) {
                 pending.add(pool.submit(() -> {
@@ -55,8 +57,9 @@ public class Oracle {
                 if (pending.size() > threads * 8) { out.write(pending.poll().get()); out.write("\n"); }
             }
             while (!pending.isEmpty()) { out.write(pending.poll().get()); out.write("\n"); }
+        } finally {
+            pool.shutdownNow();
         }
-        pool.shutdown();
         System.err.println(files.size() + " files, " + (System.currentTimeMillis() - start) + " ms");
     }
 

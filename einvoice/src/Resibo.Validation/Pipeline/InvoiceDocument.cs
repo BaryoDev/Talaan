@@ -110,18 +110,26 @@ internal sealed class InvoiceDocument
         {
             using var reader = document.OpenReader();
             string? parent = null;
-            var wanted = false;
+            StringBuilder? profile = null;
             while (reader.Read())
             {
-                if (reader.NodeType == XmlNodeType.Text && wanted)
+                // Comments may split the text, and only XML white space is trimmed: a no-break space
+                // makes a different profile id for the official rules too.
+                if (profile is not null)
                 {
-                    document.ProfileId = reader.Value.Trim();
-                    wanted = false;
+                    if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace)
+                        profile.Append(reader.Value);
+                    else if (reader.NodeType is XmlNodeType.EndElement or XmlNodeType.Element)
+                    {
+                        document.ProfileId = profile.ToString().Trim(' ', '\t', '\r', '\n');
+                        profile = null;
+                    }
                 }
                 if (reader.NodeType != XmlNodeType.Element) continue;
-                wanted = document.ProfileId is null && reader.Depth is 1 or 3
+                if (document.ProfileId is null && !reader.IsEmptyElement
                     && (reader is { Depth: 1, LocalName: "CustomizationID" }
-                        || (reader is { Depth: 3, LocalName: "ID" } && parent == "GuidelineSpecifiedDocumentContextParameter"));
+                        || (reader is { Depth: 3, LocalName: "ID" } && parent == "GuidelineSpecifiedDocumentContextParameter")))
+                    profile = new StringBuilder();
                 if (reader.Depth == 2) parent = reader.LocalName;
                 if (reader.Depth == 0)
                 {

@@ -58,7 +58,7 @@ public class HostileInputTests
     public void EndlessWorkIsStopped()
     {
         var document = ExpressionTests.Load("<r>" + Repeat("<a/>", 5_000) + "</r>");
-        StringAssert.StartsWith(ExpressionTests.Evaluate(document, "count(//a[count(//a[count(//a[. = '']) > 0]) > 0])", budget: 10_000_000), "ERR RESIBO0002");
+        StringAssert.StartsWith(ExpressionTests.Evaluate(document, "every $x in //a, $y in //a, $z in //a satisfies $x = $y and $y = $z", budget: 10_000_000), "ERR RESIBO0002");
         StringAssert.StartsWith(ExpressionTests.Evaluate(document, "count(1 to 100000000000)"), "ERR XPDY0130");
     }
 

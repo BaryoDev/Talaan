@@ -23,6 +23,8 @@ def place(path):
 
 
 def rules(r):
+    # A rule without an id is called UNSPECIFIC by KoSIT and by resibo.
+    for f in r['findings']: f['id'] = f['id'] or 'UNSPECIFIC'
     return [f for f in r['findings'] if not (f['id'] or '').startswith(('cvc-', 'generic-error'))]
 
 

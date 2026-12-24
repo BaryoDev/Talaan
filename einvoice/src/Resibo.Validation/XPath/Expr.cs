@@ -15,6 +15,9 @@ internal abstract class Expr
     public virtual ValueKind Kind => ValueKind.Unknown;
     public virtual StaticNumber Number => StaticNumber.Unknown;
 
+    /// <summary>Whether this is arithmetic on literals only.</summary>
+    public virtual bool IsConstant => false;
+
     protected static StaticNumber Either(StaticNumber a, StaticNumber b) =>
         a == StaticNumber.Unknown || b == StaticNumber.Unknown ? StaticNumber.Unknown : a > b ? a : b;
 
@@ -104,6 +107,8 @@ internal sealed class Literal : Expr
     public readonly XdmValue Value;
 
     public Literal(XdmValue value) => Value = value;
+
+    public override bool IsConstant => true;
 
     public override ValueKind Kind => Value switch
     {
@@ -329,7 +334,7 @@ internal sealed class GeneralComparison : Expr
             Item a = left[i];
             if (i != 0) c.Env.Spend(m);
             for (int j = 0; j < m; j++)
-                if (Comparison.General(a, right[j], _op, c.Env)) return true;
+                if (Comparison.General(a, right[j], _op, c.Env, n > 1, m > 1)) return true;
         }
         return false;
     }
@@ -403,10 +408,13 @@ internal sealed class ArithmeticExpr : Expr
         Number = Either(left.Number, right.Number);
         _decimal = op == ArithmeticOp.Divide && Number == StaticNumber.Decimal;
         if (op == ArithmeticOp.IntegerDivide) Number = StaticNumber.Integer;
-        else if (op == ArithmeticOp.Divide && Number == StaticNumber.Integer) Number = StaticNumber.Unknown;
+        else if (op == ArithmeticOp.Divide && Number == StaticNumber.Integer)
+            // The quotient of constants is computed first and then has the type of its value.
+            Number = left.IsConstant && right.IsConstant ? StaticNumber.Unknown : StaticNumber.Decimal;
     }
 
     public override StaticNumber Number { get; }
+    public override bool IsConstant => _left.IsConstant && _right.IsConstant;
 
     public override ValueKind Kind => _left.Kind == ValueKind.Numeric && _right.Kind == ValueKind.Numeric ? ValueKind.Numeric : ValueKind.Unknown;
 
@@ -432,6 +440,7 @@ internal sealed class UnaryExpr : Expr
 
     public override ValueKind Kind => ValueKind.Numeric;
     public override StaticNumber Number => _operand.Number;
+    public override bool IsConstant => _operand.IsConstant;
 
     public override XdmValue Eval(Context c)
     {

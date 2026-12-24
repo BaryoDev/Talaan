@@ -50,7 +50,8 @@ internal static class Program
                     throw new CommandException($"Unknown command '{other}'. Run resibo --help.");
             }
         }
-        catch (Exception e) when (e is CommandException or IOException or UnauthorizedAccessException or HttpRequestException)
+        catch (Exception e) when (e is CommandException or IOException or InvalidDataException or UnauthorizedAccessException or HttpRequestException
+            or TaskCanceledException or System.Xml.XmlException)
         {
             Console.Error.WriteLine("resibo: " + e.Message);
             return 2;

@@ -48,7 +48,14 @@ public class SchematronTests
     public void MessagesTakeValuesAndNames()
     {
         SchematronSchema s = Schema("<pattern><rule context='a'><let name='v' value='@x'/><assert id='1' test='$v = 1'>In <name/>: <value-of select='$v'/>, <emph>all</emph> <value-of select='../a/@x'/>.</assert></rule></pattern>");
-        Assert.AreEqual("1@/Q{}r[1]/Q{}a[2]=In a: 2, all 1 2.", Run(s, "<r><a x='1'/><a x='2'/></r>"));
+        Assert.AreEqual("1@/Q{}r[1]/Q{}a[2]=In a: 2, all1 2.", Run(s, "<r><a x='1'/><a x='2'/></r>"));
+    }
+
+    [TestMethod]
+    public void WhiteSpaceAloneBetweenTagsIsNotPartOfAMessage()
+    {
+        SchematronSchema s = Schema("<pattern><rule context='r'><assert id='1' test='false()'> A <value-of select='1'/> <value-of select='2'/><!-- c --> \n<emph>b </emph>\n</assert></rule></pattern>");
+        Assert.AreEqual("1@/Q{}r[1]= A 12b ", Run(s, "<r/>"));
     }
 
     [TestMethod]
@@ -118,6 +125,22 @@ public class SchematronTests
     }
 
     [TestMethod]
+    public void AVariableFirstReadInsideAnotherKeepsTheContextOfTheRule()
+    {
+        SchematronSchema s = Schema("""
+            <pattern><rule context='tax'>
+              <let name='rate' value='@rate'/>
+              <let name='s' value='sum(//line[@rate = $rate]/xs:decimal(@net))'/>
+              <let name='rate2' value='@rate'/>
+              <let name='n' value='count(//line[@net[. &gt; 10][$rate2 = ../@rate]])'/>
+              <report id='1' test='true()'><value-of select='$s'/>, <value-of select='$rate'/>, <value-of select='$n'/>, <value-of select='$rate2'/></report>
+            </rule></pattern>
+            <ns prefix='xs' uri='http://www.w3.org/2001/XMLSchema'/>
+            """);
+        Assert.AreEqual("1@/Q{}r[1]/Q{}tax[1]=35, 20, 1, 20", Run(s, "<r><line rate='20' net='30'/><line rate='7' net='11'/><line rate='20' net='5'/><tax rate='20'/></r>"));
+    }
+
+    [TestMethod]
     public void ADynamicErrorEndsTheCheckAndKeepsWhatWasFound()
     {
         SchematronSchema s = Schema("<pattern><rule context='a'><assert id='1' test=\". = 'x'\"/><assert id='2' test='. &gt; 5'/></rule></pattern><pattern><rule context='r'><assert id='3' test='false()'/></rule></pattern>");
@@ -142,6 +165,22 @@ public class SchematronTests
     {
         SchematronSchema s = Schema("<pattern><rule context='a'><assert id='1' test='false()'/></rule></pattern>");
         Assert.AreEqual(3, s.Validate(ExpressionTests.Load("<r>\n\n<a/></r>")).Findings[0].Line);
+    }
+
+    [TestMethod]
+    public void WideDocumentsGiveTheSameAnswersAsNarrowOnes()
+    {
+        SchematronSchema s = Schema("""
+            <pattern><rule context='line'>
+              <assert id='1' test='xs:decimal(../period) = 7 and exists(../period) and ../line[2]/@n = 2 and count(../line) = count(//line) - 1'/>
+              <assert id='2' test='@n != 99'/>
+              <assert id='3' test='/r/line[@n = 100] and /r/line/@n = current()/@n and not(/r/none)'/>
+              <report id='4' test='@n = 98 and (/r/line[@n = 98]/@n, /r/line[@n = current()/@n]/@n, /r/line[1]/../line[3]/@n) != 98'/>
+            </rule></pattern>
+            <ns prefix='xs' uri='http://www.w3.org/2001/XMLSchema'/>
+            """);
+        string xml = "<r><wrap><line n='0'/></wrap>" + string.Concat(Enumerable.Range(1, 100).Select(i => $"<line n='{i}'/>")) + "<period>7</period></r>";
+        Assert.AreEqual("1@/Q{}r[1]/Q{}wrap[1]/Q{}line[1]; 3@/Q{}r[1]/Q{}wrap[1]/Q{}line[1]; 4@/Q{}r[1]/Q{}line[98]; 2@/Q{}r[1]/Q{}line[99]", Run(s, xml));
     }
 
     [TestMethod]

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Every code sample of the documentation, as tests. The part between "#region name" and
+    "#endregion" is what the guides show; DocumentationTests compares the two.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="4.0.2" />
+    <PackageReference Include="MSTest.TestFramework" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Resibo/Resibo.csproj" />
+    <ProjectReference Include="../../src/Resibo.Pdf/Resibo.Pdf.csproj" />
+    <ProjectReference Include="../../src/Resibo.Rules.Germany/Resibo.Rules.Germany.csproj" />
+    <ProjectReference Include="../../src/Resibo.Rules.Belgium/Resibo.Rules.Belgium.csproj" />
+    <ProjectReference Include="../../src/Resibo.Rules.France/Resibo.Rules.France.csproj" />
+    <ProjectReference Include="../../src/Resibo.Rules.Poland/Resibo.Rules.Poland.csproj" />
+    <!-- Run as a program by CommandLineTests. -->
+    <ProjectReference Include="../../src/Resibo.Cli/Resibo.Cli.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+</Project>

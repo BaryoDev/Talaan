@@ -40,7 +40,9 @@ internal static class LocationPath
                 break;
         }
         int position = 1;
-        for (XdmNode? s = n.PreviousSibling; s is not null; s = s.PreviousSibling)
+        if (n.Kind == NodeKind.Element && n.Parent is { IsWide: true } parent)
+            position += XdmDocument.LowerBound(parent.ChildrenNamed(n.Name), n.Order);
+        else for (XdmNode? s = n.PreviousSibling; s is not null; s = s.PreviousSibling)
             if (s.Kind == n.Kind && s.Name.Matches(n.Name)) position++;
         sb.Append('[').Append(position.ToString(CultureInfo.InvariantCulture)).Append(']');
     }

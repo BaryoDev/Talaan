@@ -1,0 +1,5 @@
+$ resibo validate invoice.xml
+invoice.xml
+  PASSED the rules listed below
+  Kind of document: EN16931 XRechnung (UBL Invoice)
+  Rules run: XML Schema UBL Invoice 2.1; EN 16931 rules (UBL) 1.3.16; XRechnung rules (UBL) 2.6.0

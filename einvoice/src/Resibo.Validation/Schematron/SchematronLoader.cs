@@ -399,7 +399,7 @@ internal sealed class SchematronLoader
         var parts = new List<object>();
         var text = new StringBuilder();
         AddMessage(n, pattern, scope, parts, text);
-        if (text.Length != 0 || parts.Count == 0) parts.Add(text.ToString());
+        if (parts.Count == 0) parts.Add("");
         return new Message(parts.ToArray());
     }
 
@@ -409,6 +409,7 @@ internal sealed class SchematronLoader
         {
             if (n.Kind == NodeKind.Text) { text.Append(n.StringValue); continue; }
             if (n.Kind != NodeKind.Element) continue;
+            AddText(parts, text);
             Expr? value = null;
             if (n.Name.Local == "value-of") value = Parser.Parse(Substitute(Attribute(n, "select") ?? "()", pattern), scope);
             else if (Is(n, "name")) value = Parser.Parse(Attribute(n, "path") is { } path ? Substitute(path, pattern) : "name()", scope);
@@ -417,8 +418,20 @@ internal sealed class SchematronLoader
                 AddMessage(n, pattern, scope, parts, text);
                 continue;
             }
-            if (text.Length != 0) { parts.Add(text.ToString()); text.Clear(); }
             parts.Add(value);
         }
+        AddText(parts, text);
+    }
+
+    // The official files pass through XSLT, which drops text of white space only between two tags.
+    private static void AddText(List<object> parts, StringBuilder text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] is ' ' or '\t' or '\r' or '\n') continue;
+            parts.Add(text.ToString());
+            break;
+        }
+        text.Clear();
     }
 }

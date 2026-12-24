@@ -1,0 +1,9 @@
+$ resibo validate no-reference.xml
+no-reference.xml
+  FAILED the rules listed below
+  Kind of document: EN16931 XRechnung (UBL Invoice)
+  Rule errors: 1
+    BR-DE-15  [BR-DE-15] Das Element "Buyer reference" (BT-10) muss übermittelt werden.
+      What to do: Add the buyer reference (BT-10). Public buyers in Germany give you a Leitweg-ID for this; for other buyers any reference they named will do.
+      at line 2 /Invoice
+  Rules run: XML Schema UBL Invoice 2.1; EN 16931 rules (UBL) 1.3.16; XRechnung rules (UBL) 2.6.0
