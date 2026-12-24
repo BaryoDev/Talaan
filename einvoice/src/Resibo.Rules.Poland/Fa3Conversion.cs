@@ -95,18 +95,38 @@ public sealed class FromFa3Result
 /// </summary>
 public static class Fa3Converter
 {
+    private const string TooLarge = "The amounts of this invoice are too large to calculate with. FA(3) allows 18 digits.";
+
     /// <summary>Makes an FA(3) invoice.</summary>
+    /// <exception cref="ArgumentException">The amounts are too large to be added up. FA(3) could not hold them.</exception>
     public static ToFa3Result ToFa3(InvoiceDescriptor invoice, Fa3Options? options = null)
     {
         if (invoice is null) throw new ArgumentNullException(nameof(invoice));
-        return new ToFa3Conversion(invoice, options ?? new Fa3Options()).Run();
+        try
+        {
+            return new ToFa3Conversion(invoice, options ?? new Fa3Options()).Run();
+        }
+        catch (OverflowException e)
+        {
+            throw new ArgumentException(TooLarge, nameof(invoice), e);
+        }
     }
 
     /// <summary>Makes an EN 16931 invoice.</summary>
+    /// <exception cref="ArgumentException">
+    /// The amounts are too large to be added up. A file that passes PolishRules.Fa3 never has such amounts.
+    /// </exception>
     public static FromFa3Result FromFa3(Fa3Invoice invoice)
     {
         if (invoice is null) throw new ArgumentNullException(nameof(invoice));
-        return new FromFa3Conversion(invoice).Run();
+        try
+        {
+            return new FromFa3Conversion(invoice).Run();
+        }
+        catch (OverflowException e)
+        {
+            throw new ArgumentException(TooLarge, nameof(invoice), e);
+        }
     }
 }
 

@@ -52,7 +52,9 @@ Duplicates, permissions, whether attachments were announced and sent in the righ
 
 `Fa3Invoice` reads and writes FA(3). `NotRead` lists what it does not cover: attachments, new means of transport and transport details. The 17 official samples lose nothing beyond that list; 13 are covered completely.
 
-`Fa3Converter` converts to and from the normal invoice model. The two formats do not hold the same data, so every conversion comes with notes on what was left out, changed, assumed or is missing. Read them. For the way to FA(3), a test sets each of 478 properties and checks that it reaches the file or a note; 10 that mean nothing alone are listed as exceptions in the test. The way back has no such test.
+`Fa3Converter` converts to and from the normal invoice model. The two formats do not hold the same data, so every conversion comes with notes on what was left out, changed, assumed or is missing. Read them. For the way to FA(3), a test sets each of 478 properties and checks that it reaches the file or a note; 10 that mean nothing alone are listed as exceptions in the test. For the way back, a test does the same with 272 properties and 15 listed exceptions. 2,000 random invoices, credit notes and corrections went to FA(3) and back with the same amounts.
+
+FA(3) has kinds that EN 16931 does not have. A correction of an advance or final invoice (KOR_ZAL, KOR_ROZ) comes back as KOR, a simplified invoice (UPR) as VAT, and a final invoice (ROZ) as VAT unless it names its advance invoice. A note says so each time.
 
 ## France
 

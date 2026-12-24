@@ -157,10 +157,10 @@ internal sealed class ToFa3Conversion
     {
         _out.Seller = Party(new Fa3Party(), "Seller", _in.Seller, _in.SellerContact, null);
         var numbers = Registrations(_in.SellerTaxRegistration);
-        _out.Seller.Nip = numbers.Select(Nip.Normalize).FirstOrDefault(n => n is not null);
+        _out.Seller.Nip = FindNip(numbers, _in.Seller);
         if (_out.Seller.Nip is null) Note(Missing, "Podmiot1/NIP", "The seller has no Polish tax number (NIP, ten digits). Only a seller with a NIP can issue in KSeF.");
-        foreach (var other in numbers.Where(n => Nip.Normalize(n) != _out.Seller.Nip || _out.Seller.Nip is null))
-            Unmapped("SellerTaxRegistration", other, "FA(3) takes one tax number of the seller, the NIP.");
+        foreach (var other in numbers.Where(n => _out.Seller.Nip is null || Nip.Normalize(n) != _out.Seller.Nip))
+            Unmapped("SellerTaxRegistration", other, "FA(3) takes one tax number of the seller, the NIP. A number is a NIP when it starts with PL or the address is in Poland.");
         if (_out.Seller.Name is null) Note(Missing, "Podmiot1/Nazwa", "The seller has no name.");
         if (_out.Seller.Address is null) Note(Missing, "Podmiot1/Adres", "The seller has no address.");
         Unmapped("SellerElectronicAddress", Address(_in.SellerElectronicAddress), "KSeF does not deliver to electronic addresses.");
@@ -175,9 +175,9 @@ internal sealed class ToFa3Conversion
         {
             var party = Party(new Fa3AuthorisedParty { Role = 3 }, "SellerTaxRepresentative", representative, null, null);
             var regs = Registrations(_in.SellerTaxRepresentativeTaxRegistration);
-            party.Nip = regs.Select(Nip.Normalize).FirstOrDefault(n => n is not null);
+            party.Nip = FindNip(regs, representative);
             if (party.Nip is null) Note(Missing, "PodmiotUpowazniony/NIP", "The tax representative has no NIP.");
-            foreach (var other in regs.Where(n => Nip.Normalize(n) is null)) Unmapped("SellerTaxRepresentativeTaxRegistration", other);
+            foreach (var other in regs.Where(n => party.Nip is null || Nip.Normalize(n) != party.Nip)) Unmapped("SellerTaxRepresentativeTaxRegistration", other);
             Unmapped("SellerTaxRepresentative.ID", representative.ID?.ID);
             _out.AuthorisedParty = party;
         }
@@ -193,6 +193,13 @@ internal sealed class ToFa3Conversion
         if (_in.Payee is not null)
             Note(Assumed, "Payee", "The payee was written as factor (role 1) and its bank account as the account of the factor.");
     }
+
+    // Tax numbers of other countries can have ten digits too, even with a matching check digit. So a
+    // number without PL counts only when the party is in Poland.
+    private static string? FindNip(List<string> numbers, Party? party) =>
+        numbers.Where(n => n.StartsWith("PL", StringComparison.OrdinalIgnoreCase)).Select(Nip.Normalize)
+            .Concat(party?.Country == CountryCodes.PL ? numbers.Select(Nip.Normalize) : Array.Empty<string>())
+            .FirstOrDefault(n => n is not null);
 
     private static string? Address(ElectronicAddress? address) => address is null || !Has(address.Address) ? null : address.ElectronicAddressSchemeID + " " + address.Address;
 
@@ -717,10 +724,10 @@ internal sealed class ToFa3Conversion
 
     private void ChargeLine(string field, string name, decimal amount, Tax? tax)
     {
-        var line = new Fa3Line { Number = _out.Lines.Count + 1, Quantity = 1 };
+        var line = new Fa3Line { Number = _out.Lines.Count + 1, Quantity = _sign };
         line.Name = Fit(field, name, 512, line.Number);
         line.NetAmount = Amount(field, amount);
-        line.NetPrice = line.NetAmount;
+        line.NetPrice = _sign * line.NetAmount;
         if (tax is null) Note(Missing, field, $"The VAT rate of '{Shorten(name)}' is not given.");
         else (_, line.VatRate, line.OneStopShopRate) = Classify(tax.CategoryCode, tax.Percent, tax.ExemptionReasonCode);
         _out.Lines.Add(line);

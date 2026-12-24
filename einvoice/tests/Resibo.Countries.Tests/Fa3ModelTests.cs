@@ -121,7 +121,7 @@ public class Fa3ModelTests
         .Select(e => string.Join("/", e.AncestorsAndSelf().Reverse().Select(a => a.Name.LocalName)) + " = " + e.Value.Trim()).ToList();
 
     // All settable places of the model as a path and an action that puts a value there.
-    private static IEnumerable<(string Path, Action<Fa3Invoice> Set)> Properties(Type type, string prefix, Func<object, object> get)
+    internal static IEnumerable<(string Path, Action<Fa3Invoice> Set)> Properties(Type type, string prefix, Func<object, object> get)
     {
         foreach (var property in type.GetProperties().Where(p => p.Name != "NotRead"))
         {

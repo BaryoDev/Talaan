@@ -91,7 +91,10 @@ internal sealed class FromFa3Conversion
         else _out.Type = _in.Kind == Fa3Kind.ZAL ? (_in.SelfBilling ? InvoiceType.SelfPrepaymentInvoice : InvoiceType.PrepaymentInvoice)
             : _in.SelfBilling ? InvoiceType.SelfBilledInvoice : InvoiceType.Invoice;
         if (_in.Kind is Fa3Kind.ROZ or Fa3Kind.UPR or Fa3Kind.KOR_ROZ or Fa3Kind.KOR_ZAL)
-            Note(Changed, "RodzajFaktury", $"EN 16931 has no type for {_in.Kind}. It became {_out.Type}.");
+        {
+            var after = isCorrection ? Fa3Kind.KOR : _in.AdvanceInvoices.Count > 0 ? Fa3Kind.ROZ : Fa3Kind.VAT;
+            Note(Changed, "RodzajFaktury", $"EN 16931 has no type for {_in.Kind}. It became {_out.Type}, and converted back to FA(3) it is {after}.");
+        }
         if (isCorrection && _in.SelfBilling && _sign > 0) Unmapped("P_17", "samofakturowanie", "The invoice type for corrections does not say it.");
         if (_in.BuyerIsLocalAuthorityUnit) Unmapped("JST", "1");
         if (_in.BuyerIsVatGroupMember) Unmapped("GV", "1");
@@ -110,7 +113,6 @@ internal sealed class FromFa3Conversion
         {
             var isVat = _in.Buyer.OtherId is null || _in.Buyer.Nip is not null || _in.Buyer.EuVatNumber is not null;
             _out.AddBuyerTaxRegistration(number, isVat ? TaxRegistrationSchemeID.VA : TaxRegistrationSchemeID.FC);
-            if (!isVat) Unmapped("Podmiot2/KodKraju", _in.Buyer.OtherIdCountry, "It is the country of the tax number.");
         }
         _out.BuyerContact = Contact("Podmiot2", _in.Buyer);
         if (Has(_in.Buyer.CustomerNumber)) _out.Buyer.ID = new GlobalID(null, _in.Buyer.CustomerNumber);
@@ -133,9 +135,8 @@ internal sealed class FromFa3Conversion
             }
             else
             {
-                Unmapped(name + "/NrEORI", party.Eori);
-                Text(name, name, Join(", ", party.Name, TaxNumber(party), party.Address?.Line1, party.Address?.Line2, party.Address?.Country));
-                AddressRest(name, party);
+                Text(name, name, Whole(party));
+                Rest(name, party);
                 ContactText(name, party);
             }
             if (party.Share is { } share) Unmapped(name + "/Udzial", Plain(share));
@@ -147,19 +148,24 @@ internal sealed class FromFa3Conversion
             _out.SellerTaxRepresentative = Party("PodmiotUpowazniony", authorised);
             if (authorised.Nip is { } id) _out.AddSellerTaxRepresentativeTaxRegistration("PL" + id, TaxRegistrationSchemeID.VA);
         }
-        else Text("PodmiotUpowazniony", authorised.Role == 2 ? "Komornik sądowy" : "Organ egzekucyjny",
-            Join(", ", authorised.Name, authorised.Nip, authorised.Address?.Line1, authorised.Address?.Line2));
+        else
+        {
+            Text("PodmiotUpowazniony", authorised.Role switch { 1 => "Organ egzekucyjny", 2 => "Komornik sądowy", _ => "Podmiot upoważniony" }, Whole(authorised));
+            Rest("PodmiotUpowazniony", authorised);
+        }
         ContactText("PodmiotUpowazniony", authorised);
     }
 
     private static string? TaxNumber(Fa3Party p) => p.Nip is not null ? "PL" + p.Nip
         : p.InternalId ?? (p.EuVatNumber is not null ? p.EuVatPrefix + p.EuVatNumber : p.OtherId);
 
+    /// <summary>A whole party in one text, for places where EN 16931 has no party.</summary>
+    private static string Whole(Fa3Party p) =>
+        Join(", ", p.Name, TaxNumber(p), p.Address?.Line1, p.Address?.Line2, p.Address?.Country, Labelled("GLN", p.Address?.Gln));
+
     private Party Party(string element, Fa3Party from)
     {
         var to = new Party { Name = from.Name };
-        Unmapped(element + "/NrEORI", from.Eori);
-        Unmapped(element + "/IDNabywcy", from.BuyerKey);
         if (from.Address is { } address)
         {
             to.Country = Country(element, address.Country);
@@ -177,12 +183,16 @@ internal sealed class FromFa3Conversion
             else Note(Missing, element + "/AdresL2", "The address has one line, so the city is not known.");
             if (Has(address.Gln)) to.GlobalID = new GlobalID(GlobalIDSchemeIdentifiers.GLN, address.Gln);
         }
-        AddressRest(element, from);
+        Rest(element, from);
         return to;
     }
 
-    private void AddressRest(string element, Fa3Party from)
+    // What neither a party of EN 16931 nor the text about a party holds.
+    private void Rest(string element, Fa3Party from)
     {
+        Unmapped(element + "/NrEORI", from.Eori);
+        Unmapped(element + "/IDNabywcy", from.BuyerKey);
+        if (from.OtherId is not null) Unmapped(element + "/KodKraju", from.OtherIdCountry, "It is the country of the tax number.");
         if (from.PostalAddress is { } postal)
             Text(element + "/AdresKoresp", "Adres korespondencyjny", Join(", ", from.Name, postal.Line1, postal.Line2, postal.Country, Labelled("GLN", postal.Gln)));
     }
@@ -347,9 +357,9 @@ internal sealed class FromFa3Conversion
         foreach (var (element, label, value) in new[]
         {
             ("UU_ID", "UU_ID", line.UniqueId), ("PKWiU", "PKWiU", line.Pkwiu), ("PKOB", "PKOB", line.Pkob), ("GTU", "GTU", line.Gtu),
-            ("Procedura", "Procedura", line.Procedure), ("KwotaAkcyzy", "Kwota akcyzy", line.ExciseAmount is { } x ? Plain(x) : null),
+            ("Procedura", "Procedura", line.Procedure), ("KwotaAkcyzy", "Kwota akcyzy", line.ExciseAmount is { } x ? Plain(sign * x) : null),
             ("P_12_Zal_15", "Załącznik nr 15", line.IsAnnex15 ? "tak" : null), ("KursWaluty", "Kurs waluty", line.ExchangeRate is { } k ? Plain(k) : null),
-            ("P_11Vat", "Kwota podatku", line.TaxAmount is { } v ? Plain(v) : null),
+            ("P_11Vat", "Kwota podatku", line.TaxAmount is { } v ? Plain(sign * v) : null),
         })
         {
             if (!Has(value)) continue;
@@ -384,18 +394,18 @@ internal sealed class FromFa3Conversion
                 foreach (var part in p.PartialPayments)
                 {
                     paid += _sign * (part.Amount ?? 0);
-                    Text("ZaplataCzesciowa", "Zapłacono", Join(" ", part.Date is { } day ? Day(day) : null, Plain(part.Amount ?? 0), MethodText(part.Method, part.OtherMethod)));
+                    Text("ZaplataCzesciowa", "Zapłacono", Join(" ", part.Date is { } day ? Day(day) : null, Plain(_sign * (part.Amount ?? 0)), MethodText(part.Method, part.OtherMethod)));
                 }
         }
         if (_in.Settlement is { } s)
         {
             foreach (var d in s.Deductions)
             {
-                if (d.Reason == "Zaokrąglenie") rounding -= d.Amount ?? 0;
+                if (d.Reason == "Zaokrąglenie") rounding -= _sign * (d.Amount ?? 0);
                 else
                 {
                     paid += _sign * (d.Amount ?? 0);
-                    Text("Odliczenia", "Odliczenie", Join(" ", d.Amount is { } a ? Plain(a) : null, d.Reason));
+                    Text("Odliczenia", "Odliczenie", Join(" ", d.Amount is { } a ? Plain(_sign * a) : null, d.Reason));
                     Note(Assumed, "Odliczenia", "The deduction was counted as amount already paid.");
                 }
             }
@@ -403,14 +413,24 @@ internal sealed class FromFa3Conversion
             {
                 rounding += _sign * (c.Amount ?? 0);
                 if (c.Reason == "Zaokrąglenie") continue;
-                Text("Obciazenia", "Obciążenie", Join(" ", c.Amount is { } a ? Plain(a) : null, c.Reason));
+                Text("Obciazenia", "Obciążenie", Join(" ", c.Amount is { } a ? Plain(_sign * a) : null, c.Reason));
                 Note(Assumed, "Obciazenia", "The addition was counted as rounding amount, the only field after the total in EN 16931.");
             }
-            if (s.Overpaid is { } over) Text("DoRozliczenia", "Do rozliczenia", Plain(over));
+            if (s.Overpaid is { } over) Text("DoRozliczenia", "Do rozliczenia", Plain(_sign * over));
+            Sum("SumaObciazen", s.ChargeTotal, s.Charges);
+            Sum("SumaOdliczen", s.DeductionTotal, s.Deductions);
         }
+        if (_in.Payment is { PartialPaymentsCoverAll: true, PaidOn: null } && paid != total)
+            Unmapped("ZnacznikZaplatyCzesciowej", "1", $"It says that everything is paid, but the payments add up to {Plain(paid)} of {Plain(total)}.");
         _out.SetTotals(lines, 0, 0, net, tax, total, paid, total - paid + rounding, rounding == 0 ? null : rounding);
         if (_in.Settlement?.AmountDue is { } due && _sign * due != total - paid + rounding)
             Unmapped("DoZaplaty", Plain(due), $"The amount due was calculated: {Plain(total - paid + rounding)}.");
+    }
+
+    private void Sum(string element, decimal? stated, List<Fa3SettlementItem> items)
+    {
+        var sum = items.Sum(i => i.Amount ?? 0);
+        if (stated is { } value && value != sum) Unmapped(element, Plain(value), $"It is not the sum of the single amounts, which is {Plain(sum)}.");
     }
 
     private static string MethodText(int? method, string? other) => method switch
@@ -475,20 +495,30 @@ internal sealed class FromFa3Conversion
             Text("NrFaKorygowany", "Poprawny numer faktury korygowanej", c.RightNumber);
             if (c.Effect is { } effect) Unmapped("TypKorekty", effect.ToString(CultureInfo.InvariantCulture));
             foreach (var party in c.BuyersBefore.Prepend(c.SellerBefore!).Where(p => p is not null))
-                Text(party == c.SellerBefore ? "Podmiot1K" : "Podmiot2K", "Dane przed korektą", Join(", ", party.Name, TaxNumber(party), party.Address?.Line1, party.Address?.Line2, party.Address?.Country));
+            {
+                var element = party == c.SellerBefore ? "Podmiot1K" : "Podmiot2K";
+                Text(element, "Dane przed korektą", Whole(party));
+                Rest(element, party);
+            }
             if (c.TotalBefore is { } before) Text("P_15ZK", "Kwota przed korektą", Plain(before));
             if (c.ExchangeRateBefore is { } rate) Text("KursWalutyZK", "Kurs waluty przed korektą", Plain(rate));
         }
         foreach (var a in _in.AdvanceInvoices)
             _out.AddInvoiceReferencedDocument(a.KsefNumber ?? a.Number, null, InvoiceType.PrepaymentInvoice);
         foreach (var part in _in.PartialAdvances)
-            Text("ZaliczkaCzesciowa", "Zaliczka", Join(" ", part.Date is { } d ? Day(d) : null, part.Amount is { } a ? Plain(a) : null, part.ExchangeRate is { } r ? "kurs " + Plain(r) : null));
+            Text("ZaliczkaCzesciowa", "Zaliczka", Join(" ", part.Date is { } d ? Day(d) : null, part.Amount is { } a ? Plain(_sign * a) : null, part.ExchangeRate is { } r ? "kurs " + Plain(r) : null));
         if (_in.Order is { } order)
         {
-            Text("Zamowienie", "Wartość zamówienia", order.Value is { } value ? Plain(value) : null);
+            Text("Zamowienie", "Wartość zamówienia", order.Value is { } value ? Plain(_sign * value) : null);
             foreach (var l in order.Lines)
-                Text("ZamowienieWiersz " + l.Number, "Pozycja zamówienia " + l.Number, Join(", ", l.Name, Join(" ", l.Quantity is { } q ? Plain(q) : null, l.Unit),
-                    Labelled("cena", l.NetPrice is { } np ? Plain(np) : null), Labelled("netto", l.NetAmount is { } na ? Plain(na) : null), Labelled("VAT", l.VatRate)));
+            {
+                var sign = l.IsBeforeCorrection ? -_sign : _sign;
+                Text("ZamowienieWiersz " + l.Number, "Pozycja zamówienia " + l.Number, Join(", ", l.Name, Join(" ", l.Quantity is { } q ? Plain(sign * q) : null, l.Unit),
+                    Labelled("cena", l.NetPrice is { } np ? Plain(np) : null), Labelled("netto", l.NetAmount is { } na ? Plain(sign * na) : null), Labelled("VAT", l.VatRate ?? (l.OneStopShopRate is { } foreign ? Plain(foreign) : null)),
+                    Labelled("kwota VAT", l.TaxAmount is { } ta ? Plain(sign * ta) : null), Labelled("UU_ID", l.UniqueId), Labelled("indeks", l.SellerCode), Labelled("GTIN", l.Gtin),
+                    Labelled("PKWiU", l.Pkwiu), Labelled("CN", l.Cn), Labelled("PKOB", l.Pkob), l.Gtu, l.Procedure, Labelled("akcyza", l.ExciseAmount is { } ea ? Plain(sign * ea) : null),
+                    l.IsAnnex15 ? "załącznik nr 15" : null, l.IsBeforeCorrection ? "stan przed korektą" : null));
+            }
         }
         if (_in.Terms is not { } t) return;
         for (var i = 0; i < t.Orders.Count; i++)

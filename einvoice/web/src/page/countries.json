@@ -11,6 +11,8 @@
     "zugferd": [
      "This column runs the official ZUGFeRD / Factur-X files, unchanged: the schemas with libxml2 and the rules with SaxonJS. Neither shares code with our library.",
      "Both columns use the version in force today: 2.5.2 until 3 January 2027, and 2.6 from 4 January 2027.",
+     "We compared this column with the Java version of Saxon on 315 invoices, for both versions. Verdict and rule ids were the same on all of them (24 December 2026).",
+     "In the EXTENDED rules we wrote a few divisions as 100 instead of xs:decimal(100). That means the same, but SaxonJS breaks off on the first form.",
      "There is no official checking program for these profiles, only the files. The rules also run when the format has errors, so you see every problem at once.",
      "Invoices with the ZUGFeRD profile EN 16931 or XRECHNUNG are checked with the German XRechnung files instead."
     ]
