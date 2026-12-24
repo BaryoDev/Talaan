@@ -12,10 +12,14 @@ internal sealed class PdfBudget
 
     public PdfBudget(long units) => _left = units;
 
+    /// <summary>What was charged so far.</summary>
+    public long Used { get; private set; }
+
     /// <param name="units">About one per byte looked at or produced.</param>
     public void Charge(long units)
     {
         _left -= units;
+        Used += units;
         if (_left < 0) throw new PdfLimitException("Reading this PDF takes far more work than its size explains, so it was stopped at the limit.");
     }
 }

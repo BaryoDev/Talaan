@@ -12,6 +12,9 @@ internal sealed class PdfLexer
     private const int ObjectCost = 16;
     private const int DictCost = 64;
 
+    // Names of files, ids and keys are short. The rest of a longer string is read but not kept.
+    private const int MaxString = 64 * 1024;
+
     private readonly PdfBudget _budget;
     private readonly byte[] _data;
     private readonly int _end;
@@ -218,10 +221,10 @@ internal sealed class PdfLexer
             var h = Hex(b);
             if (h < 0) continue;
             if (high < 0) { high = h; continue; }
-            bytes.Add((byte)(high * 16 + h));
+            Add(bytes, (byte)(high * 16 + h));
             high = -1;
         }
-        if (high >= 0) bytes.Add((byte)(high * 16));
+        if (high >= 0) Add(bytes, (byte)(high * 16));
         return new PdfString(bytes.ToArray());
     }
 
@@ -238,7 +241,7 @@ internal sealed class PdfLexer
             else if (b == '\r')
             {
                 if (Position < _end && _data[Position] == '\n') Position++;
-                bytes.Add((byte)'\n');
+                Add(bytes, (byte)'\n');
                 continue;
             }
             else if (b == '\\')
@@ -247,11 +250,11 @@ internal sealed class PdfLexer
                 b = _data[Position++];
                 switch (b)
                 {
-                    case (byte)'n': bytes.Add(10); break;
-                    case (byte)'r': bytes.Add(13); break;
-                    case (byte)'t': bytes.Add(9); break;
-                    case (byte)'b': bytes.Add(8); break;
-                    case (byte)'f': bytes.Add(12); break;
+                    case (byte)'n': Add(bytes, 10); break;
+                    case (byte)'r': Add(bytes, 13); break;
+                    case (byte)'t': Add(bytes, 9); break;
+                    case (byte)'b': Add(bytes, 8); break;
+                    case (byte)'f': Add(bytes, 12); break;
                     case (byte)'\n': break;
                     case (byte)'\r':
                         if (Position < _end && _data[Position] == '\n') Position++;
@@ -260,14 +263,19 @@ internal sealed class PdfLexer
                         var code = b - '0';
                         for (var i = 0; i < 2 && Position < _end && _data[Position] is >= (byte)'0' and <= (byte)'7'; i++)
                             code = code * 8 + (_data[Position++] - '0');
-                        bytes.Add((byte)code);
+                        Add(bytes, (byte)code);
                         break;
-                    default: bytes.Add(b); break;
+                    default: Add(bytes, b); break;
                 }
                 continue;
             }
-            bytes.Add(b);
+            Add(bytes, b);
         }
         return new PdfString(bytes.ToArray());
+    }
+
+    private static void Add(List<byte> bytes, byte b)
+    {
+        if (bytes.Count < MaxString) bytes.Add(b);
     }
 }

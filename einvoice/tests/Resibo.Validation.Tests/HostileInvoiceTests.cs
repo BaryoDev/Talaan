@@ -239,6 +239,45 @@ public class PdfTests
         Refused(Join(Latin("%PDF-1.7\n"), Stream(2, $"/Type/ObjStm/N 20000/First {head.Length}/Filter/FlateDecode", data), Latin("trailer <</Root 10 0 R>>")));
     }
 
+    // A tagged PDF of many pages: a quarter of a million small objects, compressed or not. It is
+    // honest, so it has to work, also when its cross-reference is damaged and everything is searched.
+    [TestMethod]
+    [DataRow(200, true)]
+    [DataRow(200, false)]
+    [DataRow(100_000, true)]
+    [DataRow(100_000, false)]
+    [DataRow(0, true)]
+    [DataRow(0, false)]
+    public void LargeHonestFilesAreRead(int perStream, bool withInvoice)
+    {
+        const int tags = 250_000;
+        var xml = File.ReadAllBytes(TestFiles.PathOf("pdf/embedded.xml"));
+        using var pdf = new MemoryStream();
+        pdf.Write(Latin("%PDF-1.7\n"));
+        pdf.Write(Stream(1, "/Type/EmbeddedFile/Filter/FlateDecode", Deflate(xml)));
+        var objects = new List<(int Number, string Text)>
+        {
+            (2, "<</Type/Catalog/StructTreeRoot 10 0 R" + (withInvoice ? "/AF[3 0 R]" : "") + ">>"),
+            (3, withInvoice ? "<</Type/Filespec/F(factur-x.xml)/EF<</F 1 0 R>>>>" : "null"),
+        };
+        for (var i = 10; i < 10 + tags; i++)
+            objects.Add((i, $"<</Type/StructElem/S/TD/P {i / 8 + 9} 0 R/Pg 5 0 R/K[{i % 90}]/A<</O/Layout/BBox[{i % 600}.5 {i % 700} {i % 500} {i % 800}.25]/Placement/Block>>>>"));
+        if (perStream == 0) foreach (var (number, text) in objects) pdf.Write(Latin($"{number} 0 obj {text} endobj\n"));
+        else
+        {
+            var next = 1_000_000;
+            foreach (var part in objects.Chunk(perStream))
+            {
+                var (head, body) = (new StringBuilder(), new StringBuilder());
+                foreach (var (number, text) in part) { head.Append($"{number} {body.Length} "); body.Append(text).Append('\n'); }
+                pdf.Write(Stream(next++, $"/Type/ObjStm/N {part.Length}/First {head.Length}/Filter/FlateDecode", Deflate(Latin(head.ToString() + body))));
+            }
+        }
+        pdf.Write(Latin("trailer <</Root 2 0 R>>\nstartxref\n7\n%%EOF"));
+        if (withInvoice) CollectionAssert.AreEqual(xml, EmbeddedInvoice.Extract(pdf.ToArray()).Xml);
+        else StringAssert.Contains(Assert.ThrowsExactly<InvalidDataException>(() => EmbeddedInvoice.Extract(pdf.ToArray())).Message, "no embedded files");
+    }
+
     [TestMethod]
     public void ADoubleCompressionBomb()
     {
