@@ -68,15 +68,15 @@
   "Replace ZUGFeRD-csharp by changing one line."
  ],
  "notProven": [
-  "Known mistake, found on 24 December: if a comment stands inside the profile id of the invoice, at one certain place, our library can say \"valid\" where the official checker rejects. Real invoices will rarely look like this. We are fixing it.",
+  "The library inside this page is older than the newest code. It can still say \"valid\" in a rare case where the official checker rejects: a comment at one certain place inside the profile id. In the code this is fixed.",
   "France has only 13 hidden official files, Belgium 12 and Poland 17. The broken examples there are mostly made by our grader. So the result for these countries is weaker than for Germany.",
   "Poland's file checks follow the ministry's documents, but nobody has compared them with KSeF itself.",
   "Use on Windows and on the old .NET Framework."
  ],
  "next": [
-  "Fix the mistake with the profile id, and repeat the one million comparison with that build.",
-  "Fix how the replacement handles unknown codes, and help projects that come from older versions.",
-  "Run the hidden test again on the new build, and put that library into this page."
+  "Finish the replacement part: unknown codes, and projects that come from older versions.",
+  "Give the code its new name and its own repository.",
+  "Repeat the one million comparison and the hidden test with that build, and put it into this page."
  ],
  "officialColumn": {
   "files": 555,

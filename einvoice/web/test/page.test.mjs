@@ -137,6 +137,9 @@ test("answers are saved, read back and can be changed", { timeout: 60000 }, asyn
       onSnapshot: (watch) => { watchers[path] = watch; setTimeout(() => tell(path)); return () => {}; },
     }) } };
   });
+  // The page itself may have no open question at the moment.
+  await page.route("**/questions.json", (route) => route.fulfill({ json: { questions: [{ id: "home", title: "Where should the code live?", why: "A sample question.",
+    choices: [{ id: "own-repository", label: "Its own repository", recommended: true }, { id: "stay", label: "Stay" }] }] } }));
   await page.goto("http://127.0.0.1:8150/");
   const home = page.locator("fieldset", { has: page.locator("#note-home") });
   await home.locator('[data-choice="stay"][aria-pressed="true"]').waitFor();
@@ -147,6 +150,16 @@ test("answers are saved, read back and can be changed", { timeout: 60000 }, asyn
   assert.equal(await page.evaluate(() => window.savedAnswers["answers/home"].choice), "own-repository");
   await home.getByText("Saved. You can change it any time.").waitFor();
   await page.close(); server.close();
+});
+
+test("without open questions the page shows the next steps and decisions", { timeout: 60000 }, async () => {
+  const { frame, problems, close } = await open(8153, {}, false);
+  const { questions, later, decided } = read("questions.json");
+  await frame.locator("#questions-body li").first().waitFor();
+  assert.equal(await frame.locator("#questions-body fieldset").count(), questions.length);
+  assert.deepEqual(await frame.locator("#questions-body li").allTextContents(), [...later, ...decided]);
+  assert.deepEqual(problems, []);
+  await close();
 });
 
 test("files that are not proper XML get a clear answer from both", { timeout: 60000 }, async () => {

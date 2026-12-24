@@ -1,62 +1,14 @@
-[
- {
-  "id": "home",
-  "title": "Where should the code live?",
-  "why": "It is in its own folder on a branch of the Talaan repository now. Nothing in it depends on Talaan, so it can move in one step.",
-  "choices": [
-   {
-    "id": "own-repository",
-    "label": "Its own repository",
-    "detail": "Talaan keeps its one promise, and people find the invoice library more easily.",
-    "recommended": true
-   },
-   {
-    "id": "stay",
-    "label": "Stay in Talaan"
-   }
-  ]
- },
- {
-  "id": "nuget",
-  "title": "Who puts it on nuget.org?",
-  "why": "Only you can release, because it needs your nuget.org account. Nothing gets released until you do this.",
-  "choices": [
-   {
-    "id": "automatic",
-    "label": "GitHub does it when I make a release",
-    "detail": "Same trusted publishing setup that Talaan already uses.",
-    "recommended": true
-   },
-   {
-    "id": "by-hand",
-    "label": "I upload the packages myself"
-   },
-   {
-    "id": "later",
-    "label": "Not yet"
-   }
-  ]
- },
- {
-  "id": "yearly-updates",
-  "title": "Are you okay with looking after rule updates?",
-  "why": "The official rules change about twice a year. Old rules would slowly give wrong answers. The rules are data files here, so an update is mostly a file swap and a test run.",
-  "choices": [
-   {
-    "id": "pull-request",
-    "label": "Yes, with help",
-    "detail": "A scheduled check opens a pull request. You read the test result and merge.",
-    "recommended": true
-   },
-   {
-    "id": "on-request",
-    "label": "Yes, but only when I ask for it"
-   },
-   {
-    "id": "no",
-    "label": "No",
-    "detail": "Then the README will say which date the rules stop at."
-   }
-  ]
- }
-]
+{
+ "questions": [],
+ "later": [
+  "Create the new repository on GitHub. Claude shows you a form for it in the chat.",
+  "Set up nuget.org once, so that GitHub may release there. A short guide comes with the new repository.",
+  "Make the first release on GitHub, when the last checks are done. Nothing gets to nuget.org before that."
+ ],
+ "decided": [
+  "The name is {{NAME}}.",
+  "The code gets its own repository.",
+  "GitHub sends the packages to nuget.org when you make a release.",
+  "A scheduled check opens a pull request when official rules change. You read the test result and merge."
+ ]
+}

@@ -1,4 +1,4 @@
-// Draws questions.json and saves each answer with the page, at answers/<question id>.
+// Draws questions.json: open questions, steps for the owner and decisions. Saves each answer with the page, at answers/<question id>.
 {
   const box = document.getElementById("questions-body");
   const status = el("p", { className: "quiet", "aria-live": "polite" }, "Checking if answers can be saved with this page.");
@@ -79,8 +79,11 @@
   self.savedDrafts = (data) => { self.formDraft?.restore(data?.form); resolveDrafts(data?.notes ?? {}); };
 
   loadJson("questions.json").then(async (loaded) => {
-    questions = loaded;
-    box.replaceChildren(status, ...questions.map(draw), copy);
+    questions = loaded.questions;
+    const list = (title, items) => items?.length ? [el("h3", {}, title), el("ul", {}, items.map((item) => el("li", {}, item)))] : [];
+    box.replaceChildren(...(questions.length ? [status, ...questions.map(draw), copy] : [el("p", {}, "No open questions right now.")]),
+      ...list("Only you can do this, later", loaded.later), ...list("You decided", loaded.decided));
+    if (!questions.length) return;
     connect();
     for (const [id, text] of Object.entries(await drafts)) if (parts[id]) { parts[id].note.value = text; parts[id].note.dataset.changed = "1"; }
   }).catch(() => box.replaceChildren(el("p", {}, "The questions could not be loaded. Reloading the page may help.")));
