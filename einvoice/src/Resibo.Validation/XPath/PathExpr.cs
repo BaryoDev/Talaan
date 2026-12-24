@@ -112,6 +112,7 @@ internal sealed class FilterExpr : Expr
 
     public override ValueKind Kind => Base.Kind;
     public override StaticNumber Number => Base.Number;
+    public override bool AtMostOne => Predicate.Index != 0 || Base.AtMostOne;
     public override XdmValue Eval(Context c) => Predicate.Filter(Base.Eval(c), c);
     public override bool Test(Context c) => Kind == ValueKind.Nodes ? Exists(c) : base.Test(c);
 
@@ -157,6 +158,9 @@ internal sealed class StepExpr : Expr
 
     public bool HasOnlyPlainPredicates => _plain;
 
+    public override bool AtMostOne => Axis is Axis.Self or Axis.Parent || (Axis == Axis.Attribute && NodeTest.Name is not null)
+        || Array.Exists(Predicates, p => p.Index != 0);
+
     public override ValueKind Kind => ValueKind.Nodes;
 
     private static XdmNode ContextNode(Context c) =>
@@ -181,6 +185,16 @@ internal sealed class StepExpr : Expr
     // The children to look at when an index knows them, otherwise null.
     private XdmNode[]? Indexed(XdmNode n) =>
         n.IsWide && NodeTest.Name is not null && NodeTest.Kind == NodeTestKind.Element ? n.ChildrenNamed(NodeTest.Name) : null;
+
+    public override void Collect(Context c, List<Item> into)
+    {
+        if (!_plain || Predicates.Length == 0 || Axis >= Axis.Parent) { base.Collect(c, into); return; }
+        var found = new SequenceBuilder();
+        Collect(ContextNode(c), ref found, c);
+        XdmValue nodes = found.ToValue();
+        for (int i = 0; i < nodes.Count; i++)
+            if (Passes((XdmNode)nodes[i], c)) into.Add(nodes[i]);
+    }
 
     private XdmValue ChildAt(XdmNode n, int index, Context c)
     {
@@ -486,6 +500,27 @@ internal sealed class PathExpr : Expr
         return result;
     }
 
+    public override bool AtMostOne => Left.AtMostOne && Right.AtMostOne;
+
+    public override void Collect(Context c, List<Item> into)
+    {
+        // Nodes are not sorted here; callers ask only whether some item will do.
+        XdmValue left = Left.Eval(c);
+        Item? outer = c.Item;
+        int position = c.Position, size = c.Size;
+        c.Size = left.Count;
+        for (int i = 0; i < left.Count; i++)
+        {
+            c.Env.Spend(1);
+            c.Item = Node(left[i]);
+            c.Position = i + 1;
+            Right.Collect(c, into);
+        }
+        c.Item = outer;
+        c.Position = position;
+        c.Size = size;
+    }
+
     private static XdmValue Finish(XdmValue v)
     {
         var all = new SequenceBuilder();
@@ -508,9 +543,24 @@ internal sealed class PathExpr : Expr
 
     public override bool Exists(Context c)
     {
-        XdmValue left = Left.Eval(c);
+        XdmValue left;
+        XPathException? error = null;
+        var state = new Context.State(c);
+        try
+        {
+            left = Left.Eval(c);
+        }
+        catch (XPathException e) when (!e.IsLimit)
+        {
+            // As in Saxon a node found before the error is enough.
+            c.Restore(state);
+            c.Env.SpendOnError();
+            var before = new SequenceBuilder();
+            foreach (Item i in UpToError(Left, c, out error)) before.Add(i);
+            left = before.ToValue();
+        }
         int n = left.Count;
-        if (n == 0) return false;
+        if (n == 0) return error is null ? false : throw error;
         Item? outer = c.Item;
         int position = c.Position, size = c.Size;
         c.Size = n;
@@ -525,7 +575,7 @@ internal sealed class PathExpr : Expr
         c.Item = outer;
         c.Position = position;
         c.Size = size;
-        return found;
+        return found || error is null ? found : throw error;
     }
 }
 
@@ -546,6 +596,8 @@ internal sealed class AbsolutePathExpr : Expr
 
     public override ValueKind Kind => _path.Kind;
     public override StaticNumber Number => _path.Number;
+    public override bool AtMostOne => _path.AtMostOne;
+    public override void Collect(Context c, List<Item> into) => _path.Collect(c, into);
 
     public override XdmValue Eval(Context c)
     {

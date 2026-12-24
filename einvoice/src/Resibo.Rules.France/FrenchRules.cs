@@ -5,9 +5,9 @@ namespace Resibo.Rules;
 
 /// <summary>
 /// Rules for French invoices. The publishers' licence statements contradict each other or are
-/// missing, so the rule files are not in this package: fetch them first with
-/// "resibo rules fetch". This checks one invoice file. What a platform or the tax administration
-/// checks later, such as the directory entry of the buyer, cannot be known offline.
+/// missing, so the rule files are not in this package and must be on the computer already. This
+/// checks one invoice file. What a platform or the tax administration checks later, such as the
+/// directory entry of the buyer, cannot be known offline.
 /// </summary>
 public static class FrenchRules
 {
@@ -20,7 +20,7 @@ public static class FrenchRules
     /// each invoice the schema, the rules of its profile and the BR-FR rules.
     /// </summary>
     /// <param name="rulesRoot">Folder that holds fr/UBL, fr/CII and fr/Factur-X as published.</param>
-    /// <exception cref="DirectoryNotFoundException">The rules have not been fetched.</exception>
+    /// <exception cref="DirectoryNotFoundException">The rule files are not there.</exception>
     public static RuleSet Load(string rulesRoot)
     {
         const string version = "1.4.0.04";
@@ -68,7 +68,7 @@ public static class FrenchRules
     /// </summary>
     /// <param name="rulesRoot">Folder that holds facturx/2.5.2_1.09.2 or facturx/2.6_1.10.0.</param>
     /// <param name="version">ZUGFeRD version: 2.5.2 or 2.6.</param>
-    /// <exception cref="DirectoryNotFoundException">The rules have not been fetched.</exception>
+    /// <exception cref="DirectoryNotFoundException">The rule files are not there.</exception>
     public static RuleSet LoadFacturX(string rulesRoot, string version)
     {
         var (french, from) = version switch
@@ -108,7 +108,7 @@ public static class FrenchRules
         if (root is null) throw new ArgumentNullException(nameof(root));
         var path = Path.Combine(root, folder.Replace('/', Path.DirectorySeparatorChar));
         return Directory.Exists(path) ? new DirectoryRuleFiles(path)
-            : throw new DirectoryNotFoundException($"The rules {id} were not found in {path}. Fetch them with: resibo rules fetch {id}");
+            : throw new DirectoryNotFoundException($"The rules {id} were not found in {path}. They are not part of this package. This command says where to get them: resibo rules fetch {id}");
     }
 
     private static Lazy<SchemaStep> Schema(RuleFiles files, string path) => new(() => new SchemaStep(files, path));

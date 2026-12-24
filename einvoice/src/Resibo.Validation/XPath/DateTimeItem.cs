@@ -246,7 +246,8 @@ internal sealed class DateTimeItem : AtomicValue
             {
                 if (c != '+' && c != '-') return null;
                 if (!TwoDigits(s, ref i, out int h) || !Literal(s, ref i, ':') || !TwoDigits(s, ref i, out int m)) return null;
-                if (m > 59 || h > 14 || (h == 14 && m != 0)) return null;
+                // XML Schema ends at 14:00; Saxon enforces that for xs:dateTime only.
+                if (m > 59 || h > 14 || (h == 14 && m != 0 && p == Primitive.DateTime)) return null;
                 offset = c == '-' ? -(h * 60 + m) : h * 60 + m;
             }
             if (i != s.Length) return null;

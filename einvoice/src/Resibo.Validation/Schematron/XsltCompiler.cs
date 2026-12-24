@@ -31,7 +31,7 @@ internal static class XsltCompiler
                 {
                     Expr value = VariableValue(n, context);
                     int mark = context.LocalMark;
-                    int slot = context.DeclareLocal(VariableKey(n, context), value.Number);
+                    int slot = context.DeclareLocal(VariableKey(n, context), value.Number, value.AtMostOne);
                     parts.Add(new LetExpr(slot, value, Constructor(n.NextSibling, context)));
                     context.ReleaseLocals(mark);
                     return Join(parts);
@@ -168,6 +168,8 @@ internal sealed class TextTreeExpr : Expr
     private readonly Expr _body;
 
     public TextTreeExpr(Expr body) => _body = body;
+
+    public override bool AtMostOne => true;
 
     public override XdmValue Eval(Context c)
     {

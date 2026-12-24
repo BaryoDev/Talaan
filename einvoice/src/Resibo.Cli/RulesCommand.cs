@@ -22,14 +22,16 @@ internal static class RulesCommand
 
     private static void List()
     {
-        Console.WriteLine("auto (default)  chosen by the profile the invoice declares:");
-        foreach (var set in GermanRules.All)
+        Console.WriteLine("by-profile (default for single files)  chosen by the profile the invoice declares:");
+        foreach (var set in GermanRules.All.Concat(FacturXRules.All.Reverse()))
         {
             Console.WriteLine($"  {set.Info}, valid from {set.Info.ValidFrom:yyyy-MM-dd}, {set.Info.Licence}");
             foreach (var name in set.ScenarioNames) Console.WriteLine("    " + name);
         }
         Console.WriteLine();
         Console.WriteLine("For --ruleset:");
+        Console.WriteLine("  by-profile      as above");
+        Console.WriteLine("  auto            the German rules alone, as the official KoSIT checker decides (default of --batch)");
         foreach (var known in RuleSets.All)
         {
             var state = known.Bundled ? "bundled"
@@ -45,6 +47,11 @@ internal static class RulesCommand
 
     private static int Fetch(string id, bool yes)
     {
+        if (RuleSets.All.Any(k => k.Id == id && k.Bundled))
+        {
+            Console.WriteLine($"{id} is part of resibo, there is nothing to fetch.");
+            return 0;
+        }
         if (RuleCatalog.ByHand.TryGetValue(id, out var how))
         {
             Console.WriteLine($"resibo cannot download {id} by itself.");

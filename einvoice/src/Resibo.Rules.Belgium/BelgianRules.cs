@@ -28,7 +28,7 @@ public static class BelgianRules
         if (rulesRoot is null) throw new ArgumentNullException(nameof(rulesRoot));
         var folder = Path.Combine(rulesRoot, "be", "ubl.be-1.31");
         if (!Directory.Exists(folder))
-            throw new DirectoryNotFoundException($"The UBL.BE rules were not found in {folder}. Fetch them with: resibo rules fetch ubl.be-1.31");
+            throw new DirectoryNotFoundException($"The UBL.BE rules were not found in {folder}. They are not part of this package. This command says where to get them: resibo rules fetch ubl.be-1.31");
         var info = new RuleSetInfo("UBL.BE rules (third party, not official)", "1.31");
         var rules = new[] { new SchematronStep(new DirectoryRuleFiles(folder), "GLOBALUBL.BE.sch", info) };
         return new RuleSet("ubl.be-1.31", info, new[]

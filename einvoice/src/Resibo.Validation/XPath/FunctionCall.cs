@@ -13,8 +13,9 @@ internal sealed class BuiltInCall : Expr
     private readonly Expr[] _args;
     private readonly ValueKind _kind;
 
-    public BuiltInCall(ItemFunction function, Expr[] args, ValueKind kind, StaticNumber number = StaticNumber.Unknown)
+    public BuiltInCall(ItemFunction function, Expr[] args, ValueKind kind, StaticNumber number, bool atMostOne)
     {
+        AtMostOne = atMostOne;
         Number = number;
         _function = function;
         _args = args;
@@ -22,6 +23,7 @@ internal sealed class BuiltInCall : Expr
     }
 
     public override ValueKind Kind => _kind;
+    public override bool AtMostOne { get; }
     public override StaticNumber Number { get; }
     public override XdmValue Eval(Context c) => _function(c, _args);
 }
@@ -39,6 +41,7 @@ internal sealed class BuiltInStringCall : Expr
     }
 
     public override ValueKind Kind => ValueKind.OtherAtomic;
+    public override bool AtMostOne => true;
 
     public override XdmValue Eval(Context c)
     {
@@ -98,6 +101,7 @@ internal sealed class ConvertExpr : Expr
     }
 
     public override StaticNumber Number => _type.Atomic?.StaticNumber ?? StaticNumber.Unknown;
+    public override bool AtMostOne => !_type.AllowsMany;
     public override XdmValue Eval(Context c) => _type.Convert(_operand.Eval(c), _role);
 }
 
@@ -122,6 +126,7 @@ internal sealed class UserFunctionCall : Expr
         : ValueKind.Unknown;
 
     public override StaticNumber Number => _function.ResultType.Atomic?.StaticNumber ?? StaticNumber.Unknown;
+    public override bool AtMostOne => !_function.ResultType.AllowsMany;
 
     public override XdmValue Eval(Context c)
     {

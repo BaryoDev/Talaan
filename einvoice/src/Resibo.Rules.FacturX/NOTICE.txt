@@ -1,0 +1,21 @@
+This product is an application of EN 16931-1 and CEN/TS 16931-2. Content is reproduced
+with the permission of CEN and DIN as copyright holders.
+
+FeRD asks for this statement in its terms of use:
+https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte
+
+---
+This package redistributes these files without changes, under the Apache License 2.0 (LICENSE.txt):
+
+rules/2.5.2_1.09.2
+  XML Schema and Schematron of ZUGFeRD 2.5.2 / Factur-X 1.09.2, valid from 1 September 2026
+rules/2.6_1.10.0
+  XML Schema and Schematron of ZUGFeRD 2.6 / Factur-X 1.10.0, valid from 4 January 2027
+
+Publishers: Forum elektronische Rechnung Deutschland (FeRD) at AWV e.V., https://www.ferd-net.de,
+and Forum National de la Facture Electronique (FNFE-MPE), https://fnfe-mpe.org.
+The files were taken from https://github.com/phax/phive-rules, which copies them from the package
+of the publishers.
+
+The ZUGFeRD specification itself is not part of this package. ZUGFeRD is a registered trademark of
+AWV e.V. and is used only to name the invoice format. The publishers do not endorse this package.

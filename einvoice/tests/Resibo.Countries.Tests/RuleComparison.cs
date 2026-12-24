@@ -107,7 +107,8 @@ public class RuleComparison
                 // Saxon may stop a whole rule file at a value it cannot convert, for example a date
                 // that is not one, where our engine reports the failed rule and goes on. That is
                 // accepted when both reject the file and nothing Saxon found is missing here.
-                var aborted = error is not null && !result.IsValid && sameSchema && (ids.Length > 0 || !sameError) && !texts.StartsWith('-') && !texts.Contains(", -");
+                var aborted = error is not null && !result.IsValid && sameSchema && (ids.Length > 0 || !sameError) 
+                    && !Balance(expected.Select(f => f.Id + " " + f.Severity + " " + f.Text), ours.Select(f => f.Id + " " + f.Severity + " " + f.Text)).Any(b => b.Value < 0);
                 lock (gate)
                 {
                     count.Files++;
@@ -132,12 +133,16 @@ public class RuleComparison
 
     private static string Squeeze(string text) => string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    private static string Differences(IEnumerable<string> expected, IEnumerable<string> ours)
+    private static string Differences(IEnumerable<string> expected, IEnumerable<string> ours) =>
+        string.Join(", ", Balance(expected, ours).Select(b => $"{b.Value:+0;-0} {b.Key}"));
+
+    // What only one side has: below zero for the reference, above zero for us.
+    private static IEnumerable<KeyValuePair<string, int>> Balance(IEnumerable<string> expected, IEnumerable<string> ours)
     {
         var balance = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var e in expected) balance[e] = balance.GetValueOrDefault(e) - 1;
         foreach (var o in ours) balance[o] = balance.GetValueOrDefault(o) + 1;
-        return string.Join(", ", balance.Where(b => b.Value != 0).Select(b => $"{b.Value:+0;-0} {b.Key}"));
+        return balance.Where(b => b.Value != 0);
     }
 
     // Open invoices, each distinct content once. PDFs count with the XML inside them.

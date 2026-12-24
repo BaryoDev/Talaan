@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -9,24 +10,21 @@ namespace Resibo.Validation.XPath;
 /// references) into .NET ones, and refuses what the XPath syntax does not allow.</summary>
 internal sealed class RegexTranslator
 {
-    /// <summary>Longest time one match may take. A backtracking engine can need exponential time on hostile text.</summary>
-    private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(2);
-
     private const int MaxCached = 500;
-    private static readonly ConcurrentDictionary<string, Regex> s_cache = new();
+    private static readonly ConcurrentDictionary<string, GuardedRegex> s_cache = new();
 
-    public static Regex Get(string pattern, string flags)
+    public static GuardedRegex Get(string pattern, string flags)
     {
         string key = flags + "/" + pattern;
-        if (s_cache.TryGetValue(key, out Regex? known)) return known;
-        Regex regex = Create(pattern, flags);
+        if (s_cache.TryGetValue(key, out GuardedRegex? known)) return known;
+        GuardedRegex regex = Create(pattern, flags);
         // Patterns can be built from document text, so the cache must not grow without end.
         if (s_cache.Count >= MaxCached) s_cache.Clear();
         s_cache[key] = regex;
         return regex;
     }
 
-    private static Regex Create(string pattern, string flags)
+    private static GuardedRegex Create(string pattern, string flags)
     {
         bool dotAll = false, multiline = false, ignoreCase = false, extended = false, literal = false;
         foreach (char f in flags)
@@ -48,7 +46,7 @@ internal sealed class RegexTranslator
         if (ignoreCase) options |= RegexOptions.IgnoreCase;
         try
         {
-            return new Regex(translated, options, MatchTimeout);
+            return new GuardedRegex(translated, options);
         }
         catch (ArgumentException e)
         {
@@ -557,5 +555,60 @@ internal sealed class RegexTranslator
             }
             return sb.ToString();
         });
+    }
+}
+
+/// <summary>A regular expression that hostile text cannot keep busy. A backtracking engine can need exponential time,
+/// but a time limit runs by the clock: on a busy machine an honest document can hit it. So a match that takes too long
+/// is done again in a way that does not depend on luck: in linear time where .NET can, otherwise with much more time.</summary>
+internal sealed class GuardedRegex
+{
+    private static readonly TimeSpan FirstLimit = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan SecondLimit = TimeSpan.FromSeconds(30);
+
+    private readonly string _pattern;
+    private readonly RegexOptions _options;
+    private readonly Regex _first;
+    /// <summary>Set after the first timeout and used from then on, so that the first limit is waited for only once.</summary>
+    private Regex? _second;
+
+    public GuardedRegex(string pattern, RegexOptions options)
+    {
+        _pattern = pattern;
+        _options = options;
+        _first = new Regex(pattern, options, FirstLimit);
+    }
+
+    public T Run<T>(Func<Regex, T> use, Env env)
+    {
+        Regex? second = _second;
+        if (second is null)
+        {
+            try { return use(_first); }
+            catch (RegexMatchTimeoutException) { _second = second = CreateSecond(); }
+        }
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            T result = use(second);
+            env.SpendOnRegex(watch.Elapsed);
+            return result;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            throw TooSlow();
+        }
+    }
+
+    public static XPathException TooSlow() =>
+        new("RESIBO0004", "A regular expression took too long on the text of this document.");
+
+    private Regex CreateSecond()
+    {
+#if NET8_0_OR_GREATER
+        try { return new Regex(_pattern, _options | RegexOptions.NonBacktracking, SecondLimit); }
+        catch (NotSupportedException) { } // back references, or too large
+#endif
+        return new Regex(_pattern, _options, SecondLimit);
     }
 }

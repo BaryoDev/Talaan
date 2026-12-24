@@ -15,6 +15,36 @@ internal abstract class Expr
     public virtual ValueKind Kind => ValueKind.Unknown;
     public virtual StaticNumber Number => StaticNumber.Unknown;
 
+    /// <summary>Whether it is known before evaluation that the value has at most one item.</summary>
+    public virtual bool AtMostOne => Kind == ValueKind.Boolean;
+
+    /// <summary>Adds the items to the list one by one, so that those before an error are there when it is raised.</summary>
+    public virtual void Collect(Context c, List<Item> into) => AddTo(into, Eval(c));
+
+    protected static void AddTo(List<Item> into, XdmValue v)
+    {
+        for (int i = 0, n = v.Count; i < n; i++) into.Add(v[i]);
+    }
+
+    /// <summary>The items before the first error, and that error if there is one.</summary>
+    protected static List<Item> UpToError(Expr e, Context c, out XPathException? error)
+    {
+        var items = new List<Item>();
+        var state = new Context.State(c);
+        error = null;
+        try
+        {
+            e.Collect(c, items);
+        }
+        catch (XPathException x) when (!x.IsLimit)
+        {
+            c.Restore(state);
+            c.Env.SpendOnError();
+            error = x;
+        }
+        return items;
+    }
+
     /// <summary>Whether this is arithmetic on literals only.</summary>
     public virtual bool IsConstant => false;
 
@@ -109,6 +139,7 @@ internal sealed class Literal : Expr
     public Literal(XdmValue value) => Value = value;
 
     public override bool IsConstant => true;
+    public override bool AtMostOne => Value.Count <= 1;
 
     public override ValueKind Kind => Value switch
     {
@@ -131,6 +162,7 @@ internal sealed class Literal : Expr
 
 internal sealed class ContextItemExpr : Expr
 {
+    public override bool AtMostOne => true;
     public override XdmValue Eval(Context c) => c.Item ?? throw NoFocus();
 
     public override string? EvalString(Context c) => ToStringArgument(c.Item ?? throw NoFocus());
@@ -141,6 +173,7 @@ internal sealed class ContextItemExpr : Expr
 /// <summary>The leading "/": the root of the tree that holds the context node.</summary>
 internal sealed class RootExpr : Expr
 {
+    public override bool AtMostOne => true;
     public override ValueKind Kind => ValueKind.Nodes;
 
     public override XdmValue Eval(Context c)
@@ -156,13 +189,15 @@ internal sealed class LocalVariable : Expr
 {
     private readonly int _slot;
 
-    public LocalVariable(int slot, StaticNumber number)
+    public LocalVariable(int slot, StaticNumber number, bool atMostOne)
     {
+        AtMostOne = atMostOne;
         _slot = slot;
         Number = number;
     }
 
     public override StaticNumber Number { get; }
+    public override bool AtMostOne { get; }
 
     public override XdmValue Eval(Context c)
     {
@@ -193,6 +228,7 @@ internal sealed class GlobalVariable : Expr
     public GlobalVariable(GlobalDeclaration declaration) => _declaration = declaration;
 
     public override StaticNumber Number => _declaration.Value?.Number ?? StaticNumber.Unknown;
+    public override bool AtMostOne => _declaration.Value?.AtMostOne ?? false;
 
     public override XdmValue Eval(Context c)
     {
@@ -229,6 +265,11 @@ internal sealed class SequenceExpr : Expr
         var result = new SequenceBuilder();
         foreach (Expr e in _items) result.AddRange(e.Eval(c));
         return result.ToValue();
+    }
+
+    public override void Collect(Context c, List<Item> into)
+    {
+        foreach (Expr e in _items) e.Collect(c, into);
     }
 
     public override bool Exists(Context c)
@@ -301,6 +342,7 @@ internal sealed class IfExpr : Expr
 
     public override ValueKind Kind => _then.Kind == _else.Kind ? _then.Kind : ValueKind.Unknown;
     public override StaticNumber Number => Either(_then.Number, _else.Number);
+    public override bool AtMostOne => _then.AtMostOne && _else.AtMostOne;
     public override XdmValue Eval(Context c) => (_condition.Test(c) ? _then : _else).Eval(c);
     public override bool Test(Context c) => (_condition.Test(c) ? _then : _else).Test(c);
     public override bool Exists(Context c) => (_condition.Test(c) ? _then : _else).Exists(c);
@@ -310,9 +352,13 @@ internal sealed class GeneralComparison : Expr
 {
     private readonly Expr _left, _right;
     private readonly CompareOp _op;
+    private readonly bool _rightFirst, _stopsAtMatch;
 
     public GeneralComparison(Expr left, Expr right, CompareOp op)
     {
+        _rightFirst = right.AtMostOne && !left.AtMostOne;
+        // To put two lists in order Saxon compares their extremes, for which it reads both to the end.
+        _stopsAtMatch = op is CompareOp.Eq or CompareOp.Ne || left.AtMostOne || right.AtMostOne;
         _left = left;
         _right = right;
         _op = op;
@@ -323,11 +369,30 @@ internal sealed class GeneralComparison : Expr
 
     public override bool Test(Context c)
     {
-        XdmValue left = _left.Eval(c);
-        int n = left.Count;
-        if (n == 0) return false;
-        XdmValue right = _right.Eval(c);
-        int m = right.Count;
+        var state = new Context.State(c);
+        XdmValue left, right;
+        try
+        {
+            if (_rightFirst)
+            {
+                right = _right.Eval(c);
+                if (right.Count == 0) return false;
+                left = _left.Eval(c);
+            }
+            else
+            {
+                left = _left.Eval(c);
+                if (left.Count == 0) return false;
+                right = _right.Eval(c);
+            }
+        }
+        catch (XPathException e) when (!e.IsLimit && _stopsAtMatch)
+        {
+            c.Restore(state);
+            c.Env.SpendOnError();
+            return TestUpToError(c);
+        }
+        int n = left.Count, m = right.Count;
         if (n > 1 || m > 1) c.Env.Spend(n + m);
         for (int i = 0; i < n; i++)
         {
@@ -337,6 +402,34 @@ internal sealed class GeneralComparison : Expr
                 if (Comparison.General(a, right[j], _op, c.Env, n > 1, m > 1)) return true;
         }
         return false;
+    }
+
+    // Saxon reads both sides item by item, beginning with the side that has one item, and stops at the first match. So
+    // an error counts only when the comparison gets that far.
+    private bool TestUpToError(Context c)
+    {
+        XPathException? leftError, rightError;
+        List<Item> left, right;
+        if (_rightFirst)
+        {
+            right = UpToError(_right, c, out rightError);
+            if (right.Count == 0) return rightError is null ? false : throw rightError;
+            left = UpToError(_left, c, out leftError);
+        }
+        else
+        {
+            left = UpToError(_left, c, out leftError);
+            if (left.Count == 0) return leftError is null ? false : throw leftError;
+            right = UpToError(_right, c, out rightError);
+        }
+        foreach (Item a in left)
+        {
+            c.Env.Spend(right.Count);
+            foreach (Item b in right)
+                if (Comparison.General(a, b, _op, c.Env, left.Count > 1, right.Count > 1)) return true;
+            if (rightError is not null) throw rightError;
+        }
+        return leftError is null ? false : throw leftError;
     }
 }
 
@@ -415,6 +508,7 @@ internal sealed class ArithmeticExpr : Expr
 
     public override StaticNumber Number { get; }
     public override bool IsConstant => _left.IsConstant && _right.IsConstant;
+    public override bool AtMostOne => true;
 
     public override ValueKind Kind => _left.Kind == ValueKind.Numeric && _right.Kind == ValueKind.Numeric ? ValueKind.Numeric : ValueKind.Unknown;
 
@@ -441,6 +535,7 @@ internal sealed class UnaryExpr : Expr
     public override ValueKind Kind => ValueKind.Numeric;
     public override StaticNumber Number => _operand.Number;
     public override bool IsConstant => _operand.IsConstant;
+    public override bool AtMostOne => true;
 
     public override XdmValue Eval(Context c)
     {
@@ -730,6 +825,7 @@ internal sealed class CastExpr : Expr
 
     public override ValueKind Kind => _type.IsNumeric ? ValueKind.Numeric : _type.Primitive == Primitive.Boolean ? ValueKind.Boolean : ValueKind.OtherAtomic;
     public override StaticNumber Number => _type.StaticNumber;
+    public override bool AtMostOne => true;
 
     public override XdmValue Eval(Context c)
     {

@@ -26,7 +26,9 @@ internal static class ValidateCommand
         }
         if (files.Count == 0) throw new CommandException("Name at least one file to check.");
 
-        var checker = RuleSets.Create(ruleSet, rules);
+        // A person wants the rules for whatever file it is. A batch repeats the official checker, see
+        // ARCHITECTURE.md; --ruleset by-profile gives a batch the same rules as here.
+        var checker = RuleSets.Create(ruleSet ?? (rules is null ? "by-profile" : null), rules);
         var allValid = true;
         foreach (var file in files) allValid &= Report.Print(file, Check(checker, file), german);
         return allValid ? 0 : 1;

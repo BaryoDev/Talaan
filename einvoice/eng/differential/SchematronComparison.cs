@@ -124,9 +124,10 @@ internal static class SchematronComparison
     private static bool SameError(string expected, string? actual) =>
         actual is not null && (expected == "?" || actual.StartsWith(expected, StringComparison.Ordinal) || actual.StartsWith("XML", StringComparison.Ordinal));
 
-    // The ISO skeleton mangles the copy of the test it prints: line breaks go, and {4} in a regular expression becomes 4.
+    // The ISO skeleton mangles the copy of the test it prints: line breaks go, {4} in a regular expression becomes 4 and {11,16}
+    // becomes 11 16.
     private static string Line(bool report, string? id, string? flag, string? role, string location, string? test, string? text) =>
-        string.Join('\u0001', report ? "report" : "assert", id, flag, role, location, string.Join(' ', (test ?? "").Replace("{", "").Replace("}", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), text);
+        string.Join('\u0001', report ? "report" : "assert", id, flag, role, location, string.Join(' ', Regex.Replace(test ?? "", @"\{([^{}]*)\}", m => m.Groups[1].Value.Replace(',', ' ')).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), text);
 
     // /Q{ns}a[1] in the notation of the ISO skeleton: /*:a[namespace-uri()='ns'][1]
     private static string Skeleton(string s)

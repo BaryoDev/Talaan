@@ -20,10 +20,10 @@ Germany is described in the main documentation.
 | Poland | `ksef-fa3` | KSeF file checks | yes | unproven |
 | France | `fr-ctc-1.4.0.04` | FNFE-MPE rules 1.4.0.04, flow 2 | no | partly proven |
 | France, Germany | `facturx-2.5.2`, `facturx-2.6` | Factur-X / ZUGFeRD, all profiles | no | partly proven |
-| Belgium | `peppol-3.0.22`, `peppol-3.1.0` | Peppol BIS Billing 3 | no | comparison running |
+| Belgium | `peppol-3.0.22`, `peppol-3.1.0` | Peppol BIS Billing 3 | no | partly proven |
 | Belgium | `ubl.be-1.31` | GLOBALUBL.BE 1.31, third party | no | partly proven |
 
-"No" means the publisher's licence is missing or unclear, so the rule files are not in our packages. They must be on your computer first. Pass their folder with `--rules`.
+"No" means the publisher's licence is missing or unclear, so the rule files are not in our packages. They must be on your computer first. `resibo rules fetch peppol-3.0.22` downloads the Peppol files. For the French, Factur-X and UBL.BE sets the same command only says where the files come from and which folder they belong in.
 
 ## Poland
 
@@ -32,7 +32,9 @@ Germany is described in the main documentation.
 1. The official FA(3) schema 1-0E of the Ministry of Finance (MIT licence), unchanged and included.
 2. The checks on the file itself that the ministry lists on its page "Weryfikacja faktury" of 9 April 2026: UTF-8 without byte order mark, XML 1.0, no processing instructions, no discouraged characters, size (1,000,000 bytes, or 3,000,000 with an attachment section), the check digit of each NIP (production only) and an issue date in the future (a warning).
 
-That page names no check of the amounts, so Resibo has none. We could not open the ministry's website ksef.podatki.gov.pl from our build environment, so the KSeF handbook there has not been read.
+KSeF does not check the amounts. The ministry's handbook (part II, August 2026, page 19) says that KSeF does not verify calculations and does not reject an invoice because of them. So Resibo reports no wrong sums for FA(3), and a valid result says nothing about them. The size limits and the rule on the issue date are in the handbook too (pages 14, 18, 68 and 69). The check digit of the NIP is only in the integrator page.
+
+The issue date is a warning because it depends on the day you send the file: KSeF rejects a file that arrives before its issue date.
 
 **What it was compared with**
 
@@ -79,6 +81,22 @@ There is no official Belgian test set that we know of. OpenPeppol does not publi
 
 ## Comparison numbers
 
-"Same findings" means the same rules with the same severity, not only the same verdict.
+Each run took our open sample files plus 500 changed files for each kind of invoice, and ran the rules even when the schema had already failed. "Same findings" means the same rules, severities and messages, not only the same verdict.
 
-France, first run (76 sample files or fewer for each profile, the rest changed files): 2,216 files, 238 of them valid. All 2,216 verdicts are the same, and 2,126 files have the same findings. In the other 90 files both reject the invoice. The longer run for all rule sets is not finished, so there are no numbers of our own for Factur-X, Peppol and UBL.BE yet.
+| Rule set | Files | Valid | Same verdict | Same findings |
+|---|---|---|---|---|
+| `fr-ctc-1.4.0.04` | 4,135 | 318 | 4,135 | 4,007 |
+| `facturx-2.5.2` | 2,600 | 650 | 2,600 | 2,600 |
+| `facturx-2.6` | 2,600 | 660 | 2,600 | 2,600 |
+| `ubl.be-1.31` | 1,047 | 132 | 1,047 | 1,047 |
+| `peppol-3.0.22` (UBL) | 1,076 | 82 | 1,076 | 1,076 |
+| `peppol-3.1.0` (UBL) | 1,076 | 62 | 1,076 | 1,076 |
+
+In the other 128 French files both sides reject the invoice, but Saxon stops in the middle: the published rules turn part of a date into a number, and a broken date makes that fail. Resibo reports the broken date and goes on, so it lists more findings. An earlier French run with 4,135 other files also had the same verdict for every file.
+
+Why these sets are only partly proven:
+
+- We have few open credit notes. Most were made from invoices by our test, and for the French EXTENDED-CTC-FR credit note none of the files is valid, so only rejections were compared there.
+- Peppol invoices in CII were not part of these runs.
+- The Peppol reference was compiled by us, not published by OpenPeppol.
+- The changed files come from the samples we have. A rule that no sample comes near may never have fired.

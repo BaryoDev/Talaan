@@ -13,6 +13,7 @@ internal sealed class Env
     /// <summary>Invoices with ten thousand lines need about 30 steps per node, so this much more is allowed for each.</summary>
     public const int BudgetPerNode = 100;
 
+    private const int MaxSlowRegexSeconds = 60;
     private const int MaxCallDepth = 5_000;
 
     public readonly XdmValue?[] Globals;
@@ -24,6 +25,7 @@ internal sealed class Env
 
     private readonly Dictionary<AbsolutePathExpr, AbsolutePathExpr.Memory?> _paths = new();
     private long _budget;
+    private TimeSpan _slowRegex;
     public int CallDepth;
 
     public Env(XdmNode? root, int globalCount = 0, long budget = DefaultBudget, DateTimeOffset? now = null)
@@ -60,6 +62,12 @@ internal sealed class Env
 
     private static void OutOfBudget() =>
         throw new XPathException("RESIBO0002", "The check was stopped: this document needs more work than allowed.");
+
+    /// <summary>Adds up matches that took remarkably long; many of them together must not run for hours.</summary>
+    public void SpendOnRegex(TimeSpan time)
+    {
+        if (time.TotalSeconds >= 1 && (_slowRegex += time).TotalSeconds > MaxSlowRegexSeconds) throw GuardedRegex.TooSlow();
+    }
 
     public void EnterCall()
     {

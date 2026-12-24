@@ -37,4 +37,12 @@ public class ValueCheckTests
         Assert.IsTrue(count > 1000);
         Assert.AreEqual(0, wrong.Count, $"{wrong.Count} of {count}:\n" + string.Join("\n", wrong.OrderBy(w => w.StartsWith("anyURI")).Take(60)));
     }
+
+    [TestMethod]
+    public void ASlowPatternStillGivesTheRightAnswer()
+    {
+        var pattern = ValueCheck.ToRegex("(a+)+");
+        Assert.IsFalse(ValueCheck.Matches(pattern, new string('a', 60) + "!"));
+        Assert.IsTrue(ValueCheck.Matches(pattern, new string('a', 60)));
+    }
 }

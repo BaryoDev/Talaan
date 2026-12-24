@@ -45,7 +45,7 @@ public class OfficialResultTests
     {
         var expected = File.ReadLines(TestFiles.PathOf("rule-files.sha256")).Where(l => !l.StartsWith('#')).Order().ToList();
         var actual = new List<string>();
-        foreach (var (name, type) in new[] { ("EN16931", typeof(En16931Rules)), ("Germany", typeof(GermanRules)) })
+        foreach (var (name, type) in new[] { ("EN16931", typeof(En16931Rules)), ("Germany", typeof(GermanRules)), ("FacturX", typeof(FacturXRules)) })
         {
             using var zip = new ZipArchive(type.Assembly.GetManifestResourceStream("rules.zip")!);
             actual.AddRange(zip.Entries.Select(e => $"{Convert.ToHexString(SHA256.HashData(Read(e))).ToLowerInvariant()}  {name}/{e.FullName}"));

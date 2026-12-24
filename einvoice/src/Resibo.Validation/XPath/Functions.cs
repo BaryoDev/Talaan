@@ -47,11 +47,18 @@ internal static class Functions
         }
     }
 
+    private static bool AtMostOne(string name, Expr[] a) => name switch
+    {
+        "tokenize" or "string-to-codepoints" or "index-of" or "insert-before" or "in-scope-prefixes" or "id" => false,
+        "data" or "distinct-values" or "reverse" or "subsequence" or "remove" or "unordered" or "tail" or "one-or-more" or "trace" or "document" => a.Length == 0 || a[0].AtMostOne,
+        _ => true,
+    };
+
     private static Dictionary<string, Entry> Build()
     {
         var t = new Dictionary<string, Entry>();
         void Item(string name, int min, int max, ItemFunction f, ValueKind kind = ValueKind.Unknown, bool context = false) =>
-            t.Add(name, new Entry { Min = min, Max = max, DefaultsToContext = context, Create = (a, _) => new BuiltInCall(f, a, kind, NumberOf(name, a)) });
+            t.Add(name, new Entry { Min = min, Max = max, DefaultsToContext = context, Create = (a, _) => new BuiltInCall(f, a, kind, NumberOf(name, a), AtMostOne(name, a)) });
         void Text(string name, int min, int max, StringFunction f, bool context = false) =>
             t.Add(name, new Entry { Min = min, Max = max, DefaultsToContext = context, Create = (a, _) => new BuiltInStringCall(f, a) });
         void Bool(string name, int min, int max, BooleanFunction f, bool context = false) =>
@@ -123,7 +130,7 @@ internal static class Functions
         // Regular expressions
         Add(t, "matches", 2, 3, (a, _) => new BuiltInBooleanCall(new RegexUser(a, 1, 2).Matches, a));
         Add(t, "replace", 3, 4, (a, _) => new BuiltInStringCall(new RegexUser(a, 1, 3).Replace, a));
-        Add(t, "tokenize", 1, 3, (a, _) => new BuiltInCall(a.Length == 1 ? TokenizeSpace : new RegexUser(a, 1, 2).Tokenize, a, ValueKind.Unknown));
+        Add(t, "tokenize", 1, 3, (a, _) => new BuiltInCall(a.Length == 1 ? TokenizeSpace : new RegexUser(a, 1, 2).Tokenize, a, ValueKind.Unknown, StaticNumber.Unknown, false));
 
         // Numbers
         Item("number", 0, 1, Number, Numeric, context: true);
@@ -580,7 +587,7 @@ internal static class Functions
     private sealed class RegexUser
     {
         private readonly int _pattern, _flags;
-        private Regex? _fixed;
+        private GuardedRegex? _fixed;
 
         public RegexUser(Expr[] args, int pattern, int flags)
         {
@@ -591,46 +598,45 @@ internal static class Functions
 
         private bool IsFixed { get; }
 
-        private Regex Get(Context c, Expr[] a)
+        private GuardedRegex Get(Context c, Expr[] a)
         {
             if (_fixed is not null) return _fixed;
-            Regex r = RegexTranslator.Get(RequiredStr(c, a, _pattern), a.Length > _flags ? RequiredStr(c, a, _flags) : "");
+            GuardedRegex r = RegexTranslator.Get(RequiredStr(c, a, _pattern), a.Length > _flags ? RequiredStr(c, a, _flags) : "");
             if (IsFixed) _fixed = r;
             return r;
         }
 
-        private static XPathException Timeout() =>
-            new("RESIBO0004", "A regular expression took too long on the text of this document.");
+        private static void RefuseEmptyMatch(Regex r)
+        {
+            if (r.IsMatch("")) throw new XPathException("FORX0003", "The regular expression matches the empty string.");
+        }
 
         public bool Matches(Context c, Expr[] a)
         {
             string s = Str(c, a, 0);
-            Regex r = Get(c, a);
-            try { return r.IsMatch(s); }
-            catch (RegexMatchTimeoutException) { throw Timeout(); }
+            return Get(c, a).Run(r => r.IsMatch(s), c.Env);
         }
 
         public string Replace(Context c, Expr[] a)
         {
             string s = Str(c, a, 0);
-            Regex r = Get(c, a);
+            GuardedRegex regex = Get(c, a);
             string replacement = RequiredStr(c, a, 2);
-            try
+            bool literal = a.Length > 3 && RequiredStr(c, a, 3).IndexOf('q') >= 0;
+            return regex.Run(r =>
             {
-                if (r.IsMatch("")) throw new XPathException("FORX0003", "The regular expression matches the empty string.");
-                return RegexTranslator.Replace(r, s, replacement, a.Length > 3 && RequiredStr(c, a, 3).IndexOf('q') >= 0);
-            }
-            catch (RegexMatchTimeoutException) { throw Timeout(); }
+                RefuseEmptyMatch(r);
+                return RegexTranslator.Replace(r, s, replacement, literal);
+            }, c.Env);
         }
 
         public XdmValue Tokenize(Context c, Expr[] a)
         {
             string s = Str(c, a, 0);
             if (s.Length == 0) return XdmValue.Empty;
-            Regex r = Get(c, a);
-            try
+            return Get(c, a).Run(r =>
             {
-                if (r.IsMatch("")) throw new XPathException("FORX0003", "The regular expression matches the empty string.");
+                RefuseEmptyMatch(r);
                 var tokens = new SequenceBuilder();
                 int from = 0;
                 for (Match m = r.Match(s); m.Success; m = m.NextMatch())
@@ -640,8 +646,7 @@ internal static class Functions
                 }
                 tokens.Add(new StringItem(s.Substring(from)));
                 return tokens.ToValue();
-            }
-            catch (RegexMatchTimeoutException) { throw Timeout(); }
+            }, c.Env);
         }
     }
 

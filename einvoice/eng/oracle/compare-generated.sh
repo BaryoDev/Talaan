@@ -7,14 +7,19 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$1"; count="$2"; seed="$3"; shift 3
 part=10000; threads="${THREADS:-2}"
-mkdir -p "$work/different"
+mkdir -p "$work/different"; rm -f "$work/totals.json"
 for ((first = 0; first < count; first += part)); do
   n=$((count - first < part ? count - first : part))
   rm -rf "$work/files"
   python3 "$here/generate.py" --out "$work/files" --count "$n" --first "$first" --seed "$seed" "$@"
-  "$here/run-oracle.sh" kosit "$work/files/list.txt" "$work/official.jsonl" "$threads" 2>/dev/null
+  # Kept, so that a later version of resibo can be compared again without the slow official run.
+  official="$work/official-$first-$n.jsonl"
+  if [ ! -f "$official" ]; then
+    "$here/run-oracle.sh" kosit "$work/files/list.txt" "$official.part" "$threads" 2>/dev/null
+    mv "$official.part" "$official"
+  fi
   ${RESIBO:-resibo} validate --batch "$work/files/list.txt" --out "$work/ours.jsonl" --threads "$threads" || true
-  python3 "$here/compare.py" "$work/official.jsonl" "$work/ours.jsonl" --keep "$work/different" --totals "$work/totals.json" --show 1 > "$work/part.txt" \
+  python3 "$here/compare.py" "$official" "$work/ours.jsonl" --keep "$work/different" --totals "$work/totals.json" --show 1 > "$work/part.txt" \
     || { echo "seed $seed, part from $first:"; cat "$work/part.txt"; }
 done
 rm -rf "$work/files"

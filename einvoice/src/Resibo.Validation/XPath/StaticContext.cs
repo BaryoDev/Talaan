@@ -15,9 +15,11 @@ internal sealed class StaticContext
         public readonly string Name;
         public readonly int Slot;
         public readonly StaticNumber Number;
+        public readonly bool AtMostOne;
 
-        public Local(string name, int slot, StaticNumber number)
+        public Local(string name, int slot, StaticNumber number, bool atMostOne)
         {
+            AtMostOne = atMostOne;
             Name = name;
             Slot = slot;
             Number = number;
@@ -54,9 +56,9 @@ internal sealed class StaticContext
 
     public static string FunctionKey(XName name, int arity) => name + "#" + arity;
 
-    public int DeclareLocal(string name, StaticNumber number = StaticNumber.Unknown)
+    public int DeclareLocal(string name, StaticNumber number, bool atMostOne)
     {
-        _locals.Add(new(name, SlotCount, number));
+        _locals.Add(new(name, SlotCount, number, atMostOne));
         return SlotCount++;
     }
 
@@ -69,7 +71,7 @@ internal sealed class StaticContext
     {
         string key = name.ToString();
         for (int i = _locals.Count - 1; i >= 0; i--)
-            if (_locals[i].Name == key) return new LocalVariable(_locals[i].Slot, _locals[i].Number);
+            if (_locals[i].Name == key) return new LocalVariable(_locals[i].Slot, _locals[i].Number, _locals[i].AtMostOne);
         if (_globals.TryGetValue(key, out GlobalDeclaration? g)) return new GlobalVariable(g);
         throw new XPathException("XPST0008", "The variable $" + name + " is not declared.");
     }

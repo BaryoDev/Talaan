@@ -19,6 +19,7 @@
     <InternalsVisibleTo Include="Resibo.Differential" />
     <InternalsVisibleTo Include="Resibo.Rules.EN16931" />
     <InternalsVisibleTo Include="Resibo.Rules.Germany" />
+    <InternalsVisibleTo Include="Resibo.Rules.FacturX" />
     <InternalsVisibleTo Include="Resibo.Rules.Poland" />
     <InternalsVisibleTo Include="Resibo.Rules.France" />
     <InternalsVisibleTo Include="Resibo.Rules.Belgium" />

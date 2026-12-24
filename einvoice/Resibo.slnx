@@ -5,6 +5,7 @@
     <Project Path="src/Resibo.Validation/Resibo.Validation.csproj" />
     <Project Path="src/Resibo.Rules.EN16931/Resibo.Rules.EN16931.csproj" />
     <Project Path="src/Resibo.Rules.Germany/Resibo.Rules.Germany.csproj" />
+    <Project Path="src/Resibo.Rules.FacturX/Resibo.Rules.FacturX.csproj" />
     <Project Path="src/Resibo.Rules.France/Resibo.Rules.France.csproj" />
     <Project Path="src/Resibo.Rules.Belgium/Resibo.Rules.Belgium.csproj" />
     <Project Path="src/Resibo.Rules.Poland/Resibo.Rules.Poland.csproj" />

@@ -21,8 +21,8 @@ internal static class RuleSets
         new("xrechnung", "EN 16931 rules 1.3.16 and XRechnung rules 2.6.0, whatever profile the invoice declares", true, _ => XRechnung()),
         new("peppol-3.0.22", "Peppol BIS Billing 3, release 3.0.22", false, root => Unconditional(PeppolRules.Load(root, "3.0.22"))),
         new("peppol-3.1.0", "Peppol BIS Billing 3, release 3.1.0, mandatory from 22 February 2027", false, root => Unconditional(PeppolRules.Load(root, "3.1.0"))),
-        new("facturx-2.5.2", "ZUGFeRD 2.5.2 / Factur-X 1.09.2, all profiles, in force since 1 September 2026", false, root => FrenchRules.LoadFacturX(root, "2.5.2")),
-        new("facturx-2.6", "ZUGFeRD 2.6 / Factur-X 1.10.0, all profiles, in force from 4 January 2027", false, root => FrenchRules.LoadFacturX(root, "2.6")),
+        new("facturx-2.5.2", "ZUGFeRD 2.5.2 / Factur-X 1.09.2, all profiles, in force since 1 September 2026", true, root => FacturX(root, "2.5.2")),
+        new("facturx-2.6", "ZUGFeRD 2.6 / Factur-X 1.10.0, all profiles, in force from 4 January 2027", true, root => FacturX(root, "2.6")),
         new("fr-ctc-1.4.0.04", "French reform, FNFE-MPE rules 1.4.0.04 (not from the tax administration itself)", false, FrenchRules.Load),
         new("ubl.be-1.31", "UBL.BE 1.31, a vendor format; Belgian law asks for Peppol, not for this", false, BelgianRules.LoadUblBe),
         new("ksef-fa3", "Polish KSeF FA(3): schema and documented file checks", true, _ => PolishRules.Fa3),
@@ -34,15 +34,39 @@ internal static class RuleSets
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "resibo", "rules");
 
     /// <summary>
-    /// The default: the scenarios of the official German checker. Invoices with the Peppol
+    /// The default of a batch: the scenarios of the official German checker. Invoices with the Peppol
     /// profile are checked too when the Peppol rules have been fetched.
     /// </summary>
     public static InvoiceChecker Auto(string? rulesRoot)
     {
         var sets = new List<RuleSet> { GermanRules.Current };
-        var root = rulesRoot ?? CacheFolder;
-        if (Directory.Exists(Path.Combine(root, "peppol", "3.0.22", "sch"))) sets.Add(PeppolRules.Load(root, "3.0.22"));
+        if (Peppol(rulesRoot) is { } peppol) sets.Add(peppol);
         return new InvoiceChecker(sets.ToArray());
+    }
+
+    /// <summary>
+    /// For people: the same, and ZUGFeRD / Factur-X invoices are checked with the rules of their
+    /// profile that are in force on the given day.
+    /// </summary>
+    public static InvoiceChecker ByProfile(string? rulesRoot, DateTime day)
+    {
+        var sets = new List<RuleSet> { GermanRules.ForDate(day), FacturXRules.For(day) };
+        if (Peppol(rulesRoot) is { } peppol) sets.Add(peppol);
+        return new InvoiceChecker(sets.ToArray());
+    }
+
+    private static RuleSet? Peppol(string? rulesRoot)
+    {
+        var root = rulesRoot ?? CacheFolder;
+        return Directory.Exists(Path.Combine(root, "peppol", "3.0.22", "sch")) ? PeppolRules.Load(root, "3.0.22") : null;
+    }
+
+    // The files that come with resibo, unless the given folder has its own.
+    private static RuleSet FacturX(string root, string version)
+    {
+        var folder = Path.Combine(root, "facturx", version == "2.6" ? "2.6_1.10.0" : "2.5.2_1.09.2");
+        return Directory.Exists(folder) ? FacturXRules.Create(new DirectoryRuleFiles(folder), "", version)
+            : version == "2.6" ? FacturXRules.Version2_6 : FacturXRules.Version2_5_2;
     }
 
     public static InvoiceChecker Create(string? ruleSet, string? rulesFolder)
@@ -55,8 +79,9 @@ internal static class RuleSets
             return new InvoiceChecker(GermanRules.XRechnung_2026_08_31);
         }
         if (ruleSet is null or "auto") return Auto(rulesFolder);
+        if (ruleSet == "by-profile") return ByProfile(rulesFolder, DateTime.Today);
         var known = All.FirstOrDefault(k => k.Id == ruleSet)
-            ?? throw new CommandException($"Unknown rule set '{ruleSet}'. Known: auto, {string.Join(", ", All.Select(k => k.Id))}.");
+            ?? throw new CommandException($"Unknown rule set '{ruleSet}'. Known: auto, by-profile, {string.Join(", ", All.Select(k => k.Id))}.");
         return new InvoiceChecker(known.Load(rulesFolder ?? CacheFolder));
     }
 

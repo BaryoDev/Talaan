@@ -39,17 +39,18 @@ internal static class Lab
         return folder;
     }
 
-    public static void Java(params string[] arguments) => Run("java", new[] { "-Xmx3g", "-Xss16m" }.Concat(arguments));
+    public static void Java(params string[] arguments) => Run("java", new[] { "-Xmx2g", "-Xss16m" }.Concat(arguments));
 
     /// <summary>Runs compiled Schematron files with Saxon, see eng/oracle/run-oracle.sh.</summary>
     public static void Saxon(string xslts, string list, string output, [System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
-        Run("bash", new[] { Path.Combine(Path.GetDirectoryName(here)!, "../../eng/oracle/run-oracle.sh"), "xslt", xslts, list, output, "3" });
+        Run("bash", new[] { Path.Combine(Path.GetDirectoryName(here)!, "../../eng/oracle/run-oracle.sh"), "xslt", xslts, list, output, "2" });
 
     private static void Run(string program, IEnumerable<string> arguments)
     {
         var start = new ProcessStartInfo(program) { RedirectStandardError = true, RedirectStandardOutput = true };
         start.Environment["LC_ALL"] = "C.UTF-8";
         start.Environment["RESIBO_LAB"] = Root;
+        start.Environment.TryAdd("ORACLE_JAVA_OPTS", "-Xmx900m -Xss16m");
         foreach (var a in arguments) start.ArgumentList.Add(a);
         Process process;
         try { process = Process.Start(start)!; }

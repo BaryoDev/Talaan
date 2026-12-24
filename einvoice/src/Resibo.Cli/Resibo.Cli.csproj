@@ -14,13 +14,14 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <TieredPGO>true</TieredPGO>
     <!-- The code is Apache-2.0. The tool contains the EN 16931 rule files (EUPL-1.2), the XRechnung
-         rule files (Apache-2.0) and the Polish FA(3) schema files (MIT). -->
+         and ZUGFeRD / Factur-X rule files (Apache-2.0) and the Polish FA(3) schema files (MIT). -->
     <PackageLicenseExpression>Apache-2.0 AND EUPL-1.2 AND MIT</PackageLicenseExpression>
     <Description>Command line checker for electronic invoices (XRechnung, ZUGFeRD, Factur-X, EN 16931) that runs the official rule files.</Description>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Resibo.Rules.Germany\Resibo.Rules.Germany.csproj" />
+    <ProjectReference Include="..\Resibo.Rules.FacturX\Resibo.Rules.FacturX.csproj" />
     <ProjectReference Include="..\Resibo.Rules.Poland\Resibo.Rules.Poland.csproj" />
     <ProjectReference Include="..\Resibo.Rules.France\Resibo.Rules.France.csproj" />
     <ProjectReference Include="..\Resibo.Rules.Belgium\Resibo.Rules.Belgium.csproj" />
@@ -31,6 +32,7 @@
     <None Include="..\..\NOTICE" Pack="true" PackagePath="licenses/Resibo/" Visible="false" />
     <None Include="..\Resibo.Rules.EN16931\LICENSE.txt;..\Resibo.Rules.EN16931\NOTICE.txt" Pack="true" PackagePath="licenses/Resibo.Rules.EN16931/" Visible="false" />
     <None Include="..\Resibo.Rules.Germany\LICENSE.txt;..\Resibo.Rules.Germany\NOTICE.txt" Pack="true" PackagePath="licenses/Resibo.Rules.Germany/" Visible="false" />
+    <None Include="..\Resibo.Rules.FacturX\LICENSE.txt;..\Resibo.Rules.FacturX\NOTICE.txt" Pack="true" PackagePath="licenses/Resibo.Rules.FacturX/" Visible="false" />
     <None Include="..\Resibo.Rules.Poland\Schemas\LICENSE.txt" Pack="true" PackagePath="licenses/Resibo.Rules.Poland/FA3-schema-MIT.txt" Visible="false" />
   </ItemGroup>
 

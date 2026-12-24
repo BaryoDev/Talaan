@@ -71,16 +71,18 @@ public enum Severity { Information, Warning, Error, Fatal }
 one JSON object per input line:
 `{"file","valid","scenario","schemaValid","findings":[{"id","severity":"fatal|error|warning|information","location","message"}],"error"}`
 
-Without options the German rules run as the official KoSIT checker runs them. `--rules <dir>` alone
+Without options a batch runs the German rules as the official KoSIT checker runs them. `--rules <dir>` alone
 reads a folder with a `scenarios.xml` (KoSIT style) or a folder of `.sch` files. The second form has
 no format check and no scenarios: every rule file for the syntax of the document runs.
 
 `--ruleset <name>` chooses rules by name. `--rules <dir>` then names the folder of local rule files,
 laid out as `resibo rules fetch` lays them out (`peppol/3.0.22/sch`, `facturx/2.5.2_1.09.2`, `fr`, `be`).
+The Factur-X files come with resibo; a folder that has its own is used instead.
 
 | Name | Runs | `valid` means |
 |---|---|---|
-| `auto` (default) | German rules; plain Peppol invoices use Peppol 3.0.22 if it is there | as KoSIT decides |
+| `auto` (default of a batch) | German rules; plain Peppol invoices use Peppol 3.0.22 if it is there | as KoSIT decides |
+| `by-profile` (default for single files) | `auto`, and ZUGFeRD / Factur-X profiles use their rules in force today | as KoSIT decides; for ZUGFeRD / Factur-X as below |
 | `cen-1.3.16`, `cen-1.3.17`, `xrechnung` | those rules, chosen by the root element alone | format check passed, no fatal or error finding |
 | `peppol-3.0.22`, `peppol-3.1.0` | CEN and Peppol rules of that release | the same |
 | `facturx-2.5.2`, `facturx-2.6` | schema and rules of the declared profile | the same |

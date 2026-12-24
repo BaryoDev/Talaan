@@ -9,7 +9,7 @@
     <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <Description>Peppol BIS Billing 3 and UBL.BE rules for Belgian invoices, for Resibo.Validation. The rule files are fetched, not included.</Description>
+    <Description>Peppol BIS Billing 3 and UBL.BE rules for Belgian invoices, for Resibo.Validation. The rule files are not included.</Description>
     <PackageTags>einvoice;peppol;belgium;ubl.be;schematron;ubl</PackageTags>
   </PropertyGroup>
 

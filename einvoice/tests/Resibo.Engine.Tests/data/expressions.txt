@@ -301,3 +301,32 @@ deep-equal(//a[1], //a[1])  =>  boolean:true
 exactly-one((1, 2))  =>  ERR
 zero-or-one(())  =>  
 data(//a[1]/@x)  =>  untypedAtomic:1
+# time zones
+string(xs:date('2025-01-01+14:59'))  =>  string:2025-01-01+14:59
+xs:date('2025-01-01+15:00')  =>  ERR
+xs:dateTime('2025-01-01T00:00:00+14:30')  =>  ERR
+xs:date('2025-01-01-13:60')  =>  ERR
+string(xs:date('2025-01-01-00:00'))  =>  string:2025-01-01Z
+xs:date('2025-01-01+14:30') lt xs:date('2025-01-01+14:00')  =>  boolean:true
+# typed and untyped numbers
+//n >= 1  =>  boolean:true
+//n >= (1, 2)  =>  boolean:false
+//n != (1, 2)  =>  boolean:true
+xs:decimal(count(//a) div 3)  =>  integer:1
+(count(//a) div 3) div 1  =>  decimal:1
+xs:decimal(4 div 2)  =>  decimal:2
+(4 div 2) div 1  =>  integer:2
+# errors in what need not be read
+//a/xs:decimal(.) = 10  =>  boolean:true
+(//a[1], //t)/xs:decimal(.) = 10  =>  boolean:true
+(//t, //a[1])/xs:decimal(.) = 10  =>  ERR
+(//a[1], //t)/xs:decimal(.) >= (1, 2)  =>  ERR
+//t/xs:decimal(.) = min(//q)  =>  boolean:false
+//t/xs:decimal(.) = //q  =>  ERR
+xs:decimal(//t) = min(//q)  =>  ERR
+//t/xs:decimal(.) = (1 + xs:decimal(//q))  =>  boolean:false
+exists((//a[1], //t)/xs:decimal(.))  =>  boolean:true
+(//a/@x)[. > 0]  =>  ERR
+exists((//a)[@x > 0])  =>  boolean:true
+avg((//n, //t))  =>  double:NaN
+sum((//n, //t))  =>  ERR

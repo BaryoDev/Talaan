@@ -18,10 +18,11 @@ public class ResiboFixesTests
         return Compat.New.Scenarios.All().First(s => s.Key == name).Value();
     }
 
-    private static string Save(InvoiceDescriptor invoice, Profile profile, ZUGFeRDFormats format = ZUGFeRDFormats.CII, ZUGFeRDVersion version = ZUGFeRDVersion.Version23)
+    private static string Save(InvoiceDescriptor invoice, Profile profile, ZUGFeRDFormats format = ZUGFeRDFormats.CII, ZUGFeRDVersion version = ZUGFeRDVersion.Version23,
+        InvoiceFormatOptions? options = null)
     {
         MemoryStream stream = new MemoryStream();
-        invoice.Save(stream, version, profile, format);
+        invoice.Save(stream, version, profile, format, options);
         return Encoding.UTF8.GetString(stream.ToArray()).TrimStart('\uFEFF');
     }
 
@@ -228,5 +229,125 @@ public class ResiboFixesTests
     {
         string xml = Save(Scenario("references"), Profile.Extended, ZUGFeRDFormats.CII, ZUGFeRDVersion.Version1);
         Assert.IsTrue(xml.IndexOf("<ram:PaymentReference>", StringComparison.Ordinal) < xml.IndexOf("<ram:InvoiceCurrencyCode>", StringComparison.Ordinal));
+    }
+
+    /// <summary>All of this was dropped without a message when an invoice was saved as UBL.</summary>
+    [TestMethod]
+    [DataRow(InvoiceType.Invoice)]
+    [DataRow(InvoiceType.CreditNote)]
+    public void UblKeepsTheHeaderData(InvoiceType type)
+    {
+        InvoiceDescriptor invoice = Scenario("standard");
+        invoice.Type = type;
+        invoice.Payee = new Party { Name = "Factoring AG", GlobalID = new GlobalID(GlobalIDSchemeIdentifiers.GLN, "4000001123452") };
+        invoice.OrderNo = null;
+        invoice.SellerOrderReferencedDocument = new SellerOrderReferencedDocument { ID = "AB-77" };
+        invoice.AddInvoiceReferencedDocument("RE-1", new DateTime(2024, 1, 2));
+        invoice.AddInvoiceReferencedDocument("RE-2", new DateTime(2024, 1, 3));
+        invoice.AddAdditionalReferencedDocument("LOS-5", AdditionalReferencedDocumentTypeCode.PriceSalesCatalogueResponse);
+        invoice.AddAdditionalReferencedDocument("ANL-1", AdditionalReferencedDocumentTypeCode.ReferenceDocument, uriID: "https://example.com/anl-1");
+        invoice.Notes.Clear();
+        invoice.AddNote("Allgemeine Angaben # 1", SubjectCodes.AAI);
+
+        InvoiceDescriptor loaded = Load(Save(invoice, Profile.XRechnung, ZUGFeRDFormats.UBL));
+        Assert.AreEqual("Factoring AG", loaded.Payee.Name);
+        Assert.AreEqual("4000001123452", loaded.Payee.GlobalID.ID);
+        Assert.AreEqual("AB-77", loaded.SellerOrderReferencedDocument.ID);
+        CollectionAssert.AreEqual(new[] { "RE-1", "RE-2" }, loaded.GetInvoiceReferencedDocuments().Select(d => d.ID).ToArray());
+        CollectionAssert.IsSubsetOf(new[] { "LOS-5", "ANL-1" }, loaded.AdditionalReferencedDocuments.Select(d => d.ID).ToArray());
+        Assert.AreEqual("https://example.com/anl-1", loaded.AdditionalReferencedDocuments.Single(d => d.ID == "ANL-1").URIID);
+        Assert.AreEqual(SubjectCodes.AAI, loaded.Notes.Single().SubjectCode);
+        Assert.AreEqual("Allgemeine Angaben # 1", loaded.Notes.Single().Content);
+    }
+
+    [TestMethod]
+    public void UblKeepsCashDiscounts()
+    {
+        InvoiceDescriptor invoice = Scenario("standard");
+        invoice.ClearTradePaymentTerms();
+        invoice.AddTradePaymentTerms("Zahlbar ohne Abzug", new DateTime(2024, 3, 1));
+        invoice.AddTradePaymentTerms("", null, PaymentTermsType.Skonto, 14, 2.25m);
+
+        string xml = Save(invoice, Profile.XRechnung, ZUGFeRDFormats.UBL);
+        StringAssert.Contains(xml, "#SKONTO#TAGE=14#PROZENT=2.25#");
+        PaymentTerms skonto = Load(xml).GetTradePaymentTerms().Single(t => t.PaymentTermsType == PaymentTermsType.Skonto);
+        Assert.AreEqual(14, skonto.DueDays);
+        Assert.AreEqual(2.25m, skonto.Percentage);
+    }
+
+    [TestMethod]
+    public void UblKeepsTheLineData()
+    {
+        InvoiceDescriptor invoice = Scenario("standard");
+        TradeLineItem line = invoice.TradeLineItems[0];
+        line.GlobalID = new GlobalID(GlobalIDSchemeIdentifiers.EAN, "4012345001235");
+        line.OriginTradeCountry = CountryCodes.AT;
+        line.SetOrderReferencedDocument(null, null, "30");
+
+        line = Load(Save(invoice, Profile.XRechnung, ZUGFeRDFormats.UBL)).TradeLineItems[0];
+        Assert.AreEqual("4012345001235", line.GlobalID.ID);
+        Assert.AreEqual(GlobalIDSchemeIdentifiers.EAN, line.GlobalID.SchemeID);
+        Assert.AreEqual(CountryCodes.AT, line.OriginTradeCountry);
+        Assert.AreEqual("30", line.BuyerOrderReferencedDocument.LineID);
+    }
+
+    [TestMethod]
+    [DataRow(ZUGFeRDVersion.Version1, Profile.Comfort, ZUGFeRDFormats.CII)]
+    [DataRow(ZUGFeRDVersion.Version20, Profile.Comfort, ZUGFeRDFormats.CII)]
+    [DataRow(ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII)]
+    [DataRow(ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL)]
+    public void ExactUnitPricesAreAnOption(ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format)
+    {
+        InvoiceDescriptor invoice = Scenario("standard");
+        invoice.TradeLineItems[0].NetUnitPrice = 0.1234567m;
+        InvoiceFormatOptions exact = InvoiceOptionsBuilder.Create().UseExactUnitPrices().Build();
+        Assert.AreEqual(0.1235m, Load(Save(invoice, profile, format, version)).TradeLineItems[0].NetUnitPrice);
+        Assert.AreEqual(0.1234567m, Load(Save(invoice, profile, format, version, exact)).TradeLineItems[0].NetUnitPrice);
+    }
+
+    [TestMethod]
+    public void StrictProfilesAreAnOption()
+    {
+        InvoiceDescriptor invoice = Scenario("line-details");
+        invoice.SetSellerContact("Max Mustermann", "Buchhaltung", "max@example.com", "+49 30 123");
+        invoice.TradeLineItems[0].AddApplicableProductCharacteristic("Farbe", "rot");
+        InvoiceFormatOptions strict = InvoiceOptionsBuilder.Create().UseStrictProfiles().Build();
+
+        CollectionAssert.Contains(Values(Save(invoice, Profile.Extended), "DepartmentName"), "Buchhaltung");
+        CollectionAssert.DoesNotContain(Values(Save(invoice, Profile.Extended, options: strict), "DepartmentName"), "Buchhaltung");
+        Assert.AreNotEqual(0, Values(Save(invoice, Profile.Basic), "ApplicableProductCharacteristic").Length);
+        Assert.AreEqual(0, Values(Save(invoice, Profile.Basic, options: strict), "ApplicableProductCharacteristic").Length);
+    }
+
+    [TestMethod]
+    [DataRow(Profile.Minimum)]
+    [DataRow(Profile.BasicWL)]
+    [DataRow(Profile.Basic)]
+    public void TheTaxNumberOfTheSellerIsInEveryProfile(Profile profile)
+    {
+        InvoiceDescriptor invoice = Scenario("standard");
+        invoice.SellerTaxRegistration.Clear();
+        invoice.AddSellerTaxRegistration("201/113/40209", TaxRegistrationSchemeID.FC);
+        Assert.AreEqual("201/113/40209", Load(Save(invoice, profile)).SellerTaxRegistration.Single().No);
+    }
+
+    [TestMethod]
+    public void Zugferd20HasOnlyElementsOfItsProfile()
+    {
+        string xml = Save(Scenario("everything"), Profile.BasicWL, version: ZUGFeRDVersion.Version20);
+        Assert.AreEqual(0, Values(xml, "IncludedSupplyChainTradeLineItem").Length);
+        Assert.AreEqual(0, Values(xml, "DefinedTradeContact").Length);
+
+        xml = Save(Scenario("everything"), Profile.Comfort, version: ZUGFeRDVersion.Version20);
+        foreach (string name in new[] { "SpecifiedLogisticsServiceCharge", "InvoicerTradeParty", "ApplicableTradePaymentDiscountTerms", "GermanBankleitzahlID" })
+        {
+            Assert.AreEqual(0, Values(xml, name).Length, name);
+        }
+
+        // a comment line has all mandatory parts
+        XElement comment = XDocument.Parse(Save(Scenario("comment-line"), Profile.Comfort, version: ZUGFeRDVersion.Version20))
+            .Descendants().First(e => e.Name.LocalName == "Name" && e.Value == "TEXT").Parent!.Parent!;
+        CollectionAssert.AreEqual(new[] { "AssociatedDocumentLineDocument", "SpecifiedTradeProduct", "SpecifiedLineTradeAgreement", "SpecifiedLineTradeDelivery", "SpecifiedLineTradeSettlement" },
+            comment.Elements().Select(e => e.Name.LocalName).ToArray());
     }
 }

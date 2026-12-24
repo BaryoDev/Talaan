@@ -52,8 +52,6 @@ internal sealed record RuleCatalog(string Id, string Title, string Publisher, st
             Copy the folders UBL, CII and Factur-X, each with 1xsd and schematron, to
               {0}
             """,
-        ["facturx-2.5.2"] = FacturX("2.5.2"),
-        ["facturx-2.6"] = FacturX("2.6"),
         ["ubl.be-1.31"] = """
             The rules of the UBL.BE vendor format (GLOBALUBL.BE.sch, version 1.31) carry no licence. Belgian law
             asks for Peppol BIS Billing 3, not for this format: resibo rules fetch peppol-3.0.22.
@@ -66,16 +64,6 @@ internal sealed record RuleCatalog(string Id, string Title, string Publisher, st
     public static string FolderOf(string id) => id switch
     {
         "fr-ctc-1.4.0.04" => "fr",
-        "facturx-2.5.2" => System.IO.Path.Combine("facturx", "2.5.2_1.09.2"),
-        "facturx-2.6" => System.IO.Path.Combine("facturx", "2.6_1.10.0"),
         _ => System.IO.Path.Combine("be", id),
     };
-
-    private static string FacturX(string version) => $$"""
-        Published by FeRD (https://www.ferd-net.de) in the ZUGFeRD {{version}} package. The files
-        carry no licence that allows others to pass them on.
-        From that package put, for each profile (minimum, basicwl, basic, en16931, extended),
-          the schema files into            {0}/xsd/<profile>/
-          the .sch and _codedb.xml files into  {0}/schematron/
-        """;
 }

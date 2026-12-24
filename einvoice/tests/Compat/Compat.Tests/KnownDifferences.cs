@@ -50,6 +50,10 @@ internal static class KnownDifferences
             RemoveIfEmpty(left.Descendants(Ram1 + "ApplicableSupplyChainTradeAgreement").FirstOrDefault());
             RemoveIfEmpty(right.Descendants(Ram1 + "ApplicableSupplyChainTradeAgreement").FirstOrDefault());
         }
+        else if (version == "Version20")
+        {
+            Cii20(left.Root, right.Root, profile);
+        }
         else if (version == "Version23")
         {
             Cii23(left.Root, right.Root, profile);
@@ -89,6 +93,11 @@ internal static class KnownDifferences
         if (before.StartsWith("EXCEPTION System.NullReferenceException", StringComparison.Ordinal) && after.TrimStart('\uFEFF').StartsWith("<", StringComparison.Ordinal))
         {
             Use("U15 no exception for accounts without payment means and charges without tax");
+            return null;
+        }
+        if (before.StartsWith("EXCEPTION System.InvalidOperationException: Nullable object must have a value", StringComparison.Ordinal) && Regex.IsMatch(after[..Math.Min(4000, after.Length)], "urn:(zugferd.de:2p0|factur-x.eu:1p0):(minimum|basicwl)"))
+        {
+            Use("Z1 elements unknown to Minimum and BasicWL");
             return null;
         }
         if (!before.StartsWith(" : InvoiceDescriptor", StringComparison.Ordinal) || !after.StartsWith(" : InvoiceDescriptor", StringComparison.Ordinal))
@@ -325,6 +334,144 @@ internal static class KnownDifferences
         }
     }
 
+    private static void Cii20(XElement old, XElement ours, string profile)
+    {
+        bool extended = profile == "Extended", noLines = profile == "Minimum" || profile == "BasicWL";
+        XElement transaction = old.Elements().First(e => e.Name.LocalName == "SupplyChainTradeTransaction");
+        XElement ourTransaction = ours.Elements().First(e => e.Name.LocalName == "SupplyChainTradeTransaction");
+        XElement agreement = transaction.Element(Ram + "ApplicableHeaderTradeAgreement"), settlement = transaction.Element(Ram + "ApplicableHeaderTradeSettlement");
+        XElement ourSettlement = ourTransaction.Element(Ram + "ApplicableHeaderTradeSettlement");
+
+        if (noLines)
+        {
+            const string rule = "Z1 elements unknown to Minimum and BasicWL";
+            Remove(rule, transaction.Elements(Ram + "IncludedSupplyChainTradeLineItem"));
+            Remove(rule, old.Descendants(Ram + "DefinedTradeContact"));
+            Remove(rule, agreement?.Elements(Ram + "AdditionalReferencedDocument"));
+            foreach (XElement means in settlement.Elements(Ram + "SpecifiedTradeSettlementPaymentMeans"))
+            {
+                Remove(rule, means.Elements(Ram + "Information"));
+                Remove(rule, means.Elements(Ram + "PayeePartyCreditorFinancialAccount").Elements(Ram + "AccountName"));
+                Remove(rule, means.Elements(Ram + "PayeeSpecifiedCreditorFinancialInstitution"));
+            }
+        }
+
+        foreach (XElement[] pair in transaction.Elements(Ram + "IncludedSupplyChainTradeLineItem")
+                     .Zip(ourTransaction.Elements(Ram + "IncludedSupplyChainTradeLineItem"), (l, r) => new[] { l, r }).ToArray())
+        {
+            XElement line = pair[0], ourLine = pair[1];
+            if (line.Elements().Count() == 1 && line.Element(Ram + "AssociatedDocumentLineDocument") != null)
+            {
+                Remove("Z2 comment lines", ourLine.Elements().Where(e => e.Name != Ram + "AssociatedDocumentLineDocument"));
+                continue;
+            }
+            if (!extended)
+            {
+                Remove("Z3 documents of lines", line.Elements(Ram + "SpecifiedLineTradeAgreement").Elements(Ram + "AdditionalReferencedDocument"));
+                Remove("Z3 documents of lines", ourLine.Elements(Ram + "SpecifiedLineTradeSettlement").Elements(Ram + "AdditionalReferencedDocument"));
+            }
+        }
+        foreach (string name in new[] { "AdditionalReferencedDocument", "DeliveryNoteReferencedDocument", "SpecifiedLineTradeDelivery" })
+        {
+            foreach ((XElement a, XElement b) in old.Descendants(Ram + name).Zip(ours.Descendants(Ram + name)).ToArray())
+            {
+                if (extended && name != "SpecifiedLineTradeDelivery")
+                {
+                    foreach (XElement date in new[] { a, b }.Elements(Ram + "FormattedIssueDateTime"))
+                    {
+                        date.Value = date.Value.Replace("-", "").Trim()[..8];
+                    }
+                }
+                string before = string.Join(",", a.Elements().Select(e => e.Name.LocalName));
+                foreach (XElement e in new[] { a, b })
+                {
+                    e.ReplaceNodes(e.Elements().OrderBy(c => c.Name.LocalName, StringComparer.Ordinal).ToArray());
+                }
+                if (a.ToString() == b.ToString() && before != string.Join(",", a.Elements().Select(e => e.Name.LocalName)))
+                {
+                    Use("Z4 order of elements");
+                }
+            }
+        }
+        if (!extended)
+        {
+            const string rule = "Z5 elements only known to Extended";
+            foreach (string name in new[] { "LineStatusCode", "LineStatusReasonCode", "ContentCode", "IncludedReferencedProduct", "DeliveryNoteReferencedDocument", "InvoicerTradeParty" })
+            {
+                Remove(rule, old.Descendants(Ram + name));
+            }
+            Remove(rule, old.Descendants(Ram + "SpecifiedLineTradeDelivery").Elements(Ram + "ActualDeliverySupplyChainEvent"));
+            Remove(rule, old.Descendants(Ram + "AppliedTradeAllowanceCharge").Elements().Where(e => e.Name == Ram + "BasisAmount" || e.Name == Ram + "Reason"
+                || (e.Name == Ram + "ChargeIndicator" && e.Value == "false")));
+            Remove(rule, old.Descendants(Ram + "SpecifiedLineTradeAgreement").Elements(Ram + "BuyerOrderReferencedDocument").Elements()
+                .Where(e => e.Name != Ram + "LineID"));
+            foreach (XElement order in old.Descendants(Ram + "SpecifiedLineTradeAgreement").Elements(Ram + "BuyerOrderReferencedDocument").ToArray())
+            {
+                RemoveIfEmpty(order);
+            }
+            Remove(rule, agreement?.Elements().Where(e => e.Name == Ram + "BuyerOrderReferencedDocument" || e.Name == Ram + "AdditionalReferencedDocument")
+                .Elements(Ram + "FormattedIssueDateTime"));
+
+            XElement[] services = settlement.Elements(Ram + "SpecifiedLogisticsServiceCharge").ToArray();
+            XElement[] ourCharges = ourSettlement.Elements(Ram + "SpecifiedTradeAllowanceCharge").ToArray();
+            if (profile == "Minimum")
+            {
+                Remove(rule, services);
+            }
+            int added = ourCharges.Length - settlement.Elements(Ram + "SpecifiedTradeAllowanceCharge").Count();
+            if (added > 0 && (services.Length == 0 || services.Length == added))
+            {
+                Remove("Z6 service charges", services);
+                Remove("Z6 service charges", ourCharges.Skip(ourCharges.Length - added));
+            }
+
+            XElement terms = settlement.Element(Ram + "SpecifiedTradePaymentTerms"), ourTerms = ourSettlement.Element(Ram + "SpecifiedTradePaymentTerms");
+            if (terms?.ToString() != ourTerms?.ToString() && !profile.StartsWith("XRechnung", StringComparison.Ordinal))
+            {
+                Use("Z7 payment terms");
+                foreach ((string name, string value) in (terms?.Elements() ?? Array.Empty<XElement>()).Where(e => e.Name.LocalName is "DueDateDateTime" or "DirectDebitMandateID").Select(e => (e.Name.LocalName, e.Value)))
+                {
+                    if ((string)ourTerms?.Element(Ram + name) != value)
+                    {
+                        return; // the rest of the document stays different and is reported
+                    }
+                }
+                string text = (string)terms?.Element(Ram + "Description"), ourText = (string)ourTerms?.Element(Ram + "Description");
+                if (text != null && !noLines && ourText?.Contains(text, StringComparison.Ordinal) != true)
+                {
+                    return;
+                }
+                Remove(null, new[] { terms, ourTerms }.Where(t => t != null));
+            }
+            if (!settlement.Ancestors().Elements().Elements(Ram + "ApplicableHeaderTradeDelivery").Elements(Ram + "ShipToTradeParty").Any())
+            {
+                Remove("Z8 delivery address", ourTransaction.Elements(Ram + "ApplicableHeaderTradeDelivery").Elements(Ram + "ShipToTradeParty"));
+            }
+        }
+        if (noLines || profile == "Basic")
+        {
+            string currency = (string)settlement.Element(Ram + "InvoiceCurrencyCode");
+            Remove("Z9 second tax total", settlement.Elements(Ram + "TaxCurrencyCode"));
+            Remove("Z9 second tax total", settlement.Elements(Ram + "SpecifiedTradeSettlementHeaderMonetarySummation").Elements(Ram + "TaxTotalAmount")
+                .Where(t => (string)t.Attribute("currencyID") != currency));
+        }
+        Remove("Z10 no rate for category O", old.Descendants().Where(e => e.Name.LocalName is "CategoryTradeTax" or "AppliedTradeTax" or "ApplicableTradeTax"
+            && e.Parent != settlement && (string)e.Element(Ram + "CategoryCode") == "O").Elements(Ram + "RateApplicablePercent"));
+        Remove("Z11 accounts", old.Descendants(Ram + "GermanBankleitzahlID"));
+        Remove("Z11 accounts", old.Descendants(Ram + "PayerPartyDebtorFinancialAccount").Elements(Ram + "ProprietaryID"));
+        if (transaction.Element(Ram + "ApplicableHeaderTradeDelivery") == null)
+        {
+            Remove("Z12 empty delivery", ourTransaction.Elements(Ram + "ApplicableHeaderTradeDelivery").Where(e => !e.HasElements));
+        }
+        if (ourTransaction.Element(Ram + "ApplicableHeaderTradeDelivery") == null)
+        {
+            RemoveIfEmpty(transaction.Element(Ram + "ApplicableHeaderTradeDelivery"));
+        }
+        // xml comments keep their parent, also if nothing else is left in it
+        RemoveIfEmpty(ourTransaction.Element(Ram + "ApplicableHeaderTradeAgreement"));
+        RemoveIfEmpty(agreement);
+    }
+
     private static void Minimum(XElement transaction)
     {
         const string rule = "C2 elements unknown to Minimum";
@@ -391,6 +538,9 @@ internal static class KnownDifferences
 
     private static void Ubl(XElement old, XElement ours)
     {
+        XElement empty = ours.Descendants().FirstOrDefault(e => !e.HasElements && !e.HasAttributes && e.Value.Length == 0);
+        // payment means stay for now, because they are compared by position
+        RemoveEmpty("U14 no empty elements", old, e => !e.AncestorsAndSelf(Cac + "PaymentMeans").Any());
         foreach (XElement address in old.Descendants().Where(e => e.Name == Cac + "PostalAddress").ToArray())
         {
             XElement line = address.Element(Cac + "AddressLine");
@@ -464,8 +614,14 @@ internal static class KnownDifferences
             RoundTo(2, "U13 quantities and price parts", ourLine.Elements(Cac + "Price").Elements(Cbc + "BaseQuantity"));
             RoundTo(2, "U13 quantities and price parts", ourLine.Elements(Cac + "Price").Elements(Cac + "AllowanceCharge").Elements());
         }
-        RemoveEmpty("U14 no empty elements", old);
         Remove("U14 no empty elements", old.Descendants(Cac + "PartyTaxScheme").Where(s => s.Element(Cbc + "CompanyID") == null));
+        RemoveEmpty("U14 no empty elements", old, e => e.AncestorsAndSelf(Cac + "PaymentMeans").Any());
+        // what the rules above have emptied
+        RemoveEmpty(null, old);
+        if (empty == null)
+        {
+            RemoveEmpty(null, ours);
+        }
     }
 
     /// <summary>Values that the released package did not write.</summary>
@@ -653,11 +809,11 @@ internal static class KnownDifferences
         }
     }
 
-    private static void RemoveEmpty(string rule, XElement root)
+    private static void RemoveEmpty(string rule, XElement root, Func<XElement, bool> where = null)
     {
         foreach (XElement element in root.Descendants().Reverse().ToArray())
         {
-            if (!element.HasElements && element.Value.Length == 0 && !element.HasAttributes)
+            if (!element.HasElements && element.Value.Length == 0 && !element.HasAttributes && (where == null || where(element)))
             {
                 Use(rule);
                 element.Remove();

@@ -16,7 +16,9 @@ internal static class Program
 
         resibo validate <file.xml|file.pdf> [...]       check files and print a report
         resibo validate --batch <list> --out <file>     check every file named in <list>, one JSON line each
-          --ruleset <name>   use these rules instead of choosing by the invoice (see: resibo rules list)
+          --ruleset <name>   use these rules (see: resibo rules list). Without it, single files are
+                             checked by the profile they declare, and a batch exactly as the
+                             official German checker does it
           --rules <folder>   use rule files from a folder
           --german           explain in German
           --threads <n>      number of files checked at once in a batch

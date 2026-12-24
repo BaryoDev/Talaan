@@ -92,7 +92,7 @@ internal sealed class ValueCheck
     {
         var value = Normalize(text, _space);
         foreach (var step in _patterns)
-            if (!step.Any(p => p.IsMatch(value)))
+            if (!step.Any(p => Matches(p, value)))
                 return ("cvc-pattern-valid", "does not have the required form");
 
         var length = -1;
@@ -269,7 +269,31 @@ internal sealed class ValueCheck
             }
             sb.Append(c);
         }
-        // The time limit only stops patterns that backtrack without end.
-        return new Regex(sb.Append(")\\z").ToString(), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+        return new Regex(sb.Append(")\\z").ToString(), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
+    }
+
+    // The time limit is clock time, so a busy machine can reach it with a harmless pattern. The
+    // second try decides: in linear time where .NET offers that, otherwise with far more time.
+    internal static bool Matches(Regex pattern, string value)
+    {
+        try
+        {
+            return pattern.IsMatch(value);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+        }
+#if NET8_0_OR_GREATER
+        return new Regex(pattern.ToString(), pattern.Options | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout).IsMatch(value);
+#else
+        try
+        {
+            return new Regex(pattern.ToString(), pattern.Options, TimeSpan.FromSeconds(60)).IsMatch(value);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+#endif
     }
 }

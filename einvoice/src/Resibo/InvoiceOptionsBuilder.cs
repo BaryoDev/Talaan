@@ -114,7 +114,7 @@ namespace s2industries.ZUGFeRD
         /// <summary>
         /// Follows the profile where the default keeps the output of ZUGFeRD-csharp:
         /// a contact has either a name or a department in Extended, Basic has no product characteristics,
-        /// and UBL has the GlobalID of the seller next to its ID.
+        /// UBL has the GlobalID of the seller next to its ID, and ZUGFeRD 2.0 has exemption codes in lower case.
         /// </summary>
         public InvoiceOptionsBuilder UseStrictProfiles(bool enable = true)
         {

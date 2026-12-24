@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Resibo.Rules.Germany/Resibo.Rules.Germany.csproj" />
+    <ProjectReference Include="../../src/Resibo.Rules.FacturX/Resibo.Rules.FacturX.csproj" />
     <ProjectReference Include="../../src/Resibo.Cli/Resibo.Cli.csproj" />
     <None Include="data/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
