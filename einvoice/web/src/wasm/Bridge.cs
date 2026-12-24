@@ -20,9 +20,10 @@ public static partial class Bridge
     [JSExport]
     internal static string Extract(byte[] pdf) => Answer(writer =>
     {
-        var xml = Checker.Extract(pdf);
+        var (xml, note) = Checker.Extract(pdf);
         if (xml is null) writer.WriteString("error", "This PDF has no invoice XML inside.");
         else writer.WriteBase64String("xml", xml);
+        if (note is not null) writer.WriteString("note", note);
     });
 
     /// <summary>Builds an invoice from the small form, with the same code a ZUGFeRD-csharp user writes.</summary>

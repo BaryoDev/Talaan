@@ -54,10 +54,14 @@ internal static class Checker
         writer.WriteEndArray();
     }
 
-    public static byte[]? Extract(byte[] pdf) => EmbeddedInvoice.Extract(pdf).Xml;
+    public static (byte[]? Xml, string? Note) Extract(byte[] pdf)
+    {
+        var file = EmbeddedInvoice.Extract(pdf);
+        return (file.Xml, file.Note);
+    }
 #else
     public static void Write(Utf8JsonWriter writer, byte[] xml, string country, DateTime today) => writer.WriteBoolean("notBuilt", true);
 
-    public static byte[]? Extract(byte[] pdf) => throw new NotSupportedException("Reading PDF files is not in this build yet.");
+    public static (byte[]? Xml, string? Note) Extract(byte[] pdf) => throw new NotSupportedException("Reading PDF files is not in this build yet.");
 #endif
 }

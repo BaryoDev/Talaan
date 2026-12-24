@@ -5,7 +5,7 @@
   {
    "value": "3,943 of 3,943",
    "label": "hidden documents with the same rule numbers as the official tools. 2,089 are whole invoices and all have the same verdict.",
-   "note": "Graded once, by a separate agent, on the build before the fix below. 98 cases were left out: 11 where the official tool fails, 87 that also exist among our open files."
+   "note": "Graded once, by a separate agent, on an earlier build. The test on the final build is running now. 98 cases were left out: 11 where the official tool fails, 87 that also exist among our open files."
   },
   {
    "value": "9 of 11",
@@ -30,7 +30,7 @@
   {
    "value": "1,000,000 of 1,000,000",
    "label": "generated German invoices where the final answer, accept or reject, is the same as from the official checker.",
-   "note": "Correction: this page said before that the rule findings were also the same on 570,000 files. That was too broad. In the full run, findings could be compared on 991,768 files. The run also found a mistake in our library, see \"Not proven yet\" below."
+   "note": "Done with the final build, the same library as on this page. The rule findings are the same too on all 991,768 files where the official checker had any. For format errors only pass or fail is compared."
   },
   {
    "value": "15,000 of 15,000",
@@ -47,9 +47,9 @@
    "note": "In 63 French files the rule numbers differ, because the reference program stops there with an error. Both reject them."
   },
   {
-   "value": "406 of 406",
-   "label": "tests of the old ZUGFeRD-csharp package that pass with the replacement. For PDF it is 16 of 16.",
-   "note": "The old PDF package passes 14 of 16 on the same machine, which has no Arial font."
+   "value": "549 of 549",
+   "label": "tests of the replacement that pass: the 422 of the old ZUGFeRD-csharp packages, and our new ones.",
+   "note": "The old PDF package passes 14 of its 16 tests on the same machine, which has no Arial font."
   },
   {
    "value": "88 of 96",
@@ -68,15 +68,14 @@
   "Replace ZUGFeRD-csharp by changing one line."
  ],
  "notProven": [
-  "The library inside this page is older than the newest code. It can still say \"valid\" in a rare case where the official checker rejects: a comment at one certain place inside the profile id. In the code this is fixed.",
   "France has only 13 hidden official files, Belgium 12 and Poland 17. The broken examples there are mostly made by our grader. So the result for these countries is weaker than for Germany.",
   "Poland's file checks follow the ministry's documents, but nobody has compared them with KSeF itself.",
   "Use on Windows and on the old .NET Framework."
  ],
  "next": [
-  "Finish the replacement part: unknown codes, and projects that come from older versions.",
-  "Give the code its new name and its own repository.",
-  "Repeat the one million comparison and the hidden test with that build, and put it into this page."
+  "Run the hidden test again on this build. It is running now.",
+  "Move the code to its own repository.",
+  "Test on Windows with the old .NET Framework, on GitHub."
  ],
  "officialColumn": {
   "files": 555,

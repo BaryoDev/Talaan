@@ -175,6 +175,38 @@ test("files that are not proper XML get a clear answer from both", { timeout: 60
   await close();
 });
 
+// A small PDF with these files attached: { name: text }.
+function pdfWith(files) {
+  const parts = [], names = Object.keys(files);
+  const add = (body) => parts.push(Buffer.isBuffer(body) ? body : Buffer.from(body, "latin1"));
+  add(`<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [${names.map((name, i) => `(${name}) ${3 + 2 * i} 0 R`).join(" ")}] >> >> >>`);
+  add("<< /Type /Pages /Kids [] /Count 0 >>");
+  names.forEach((name, i) => {
+    const data = Buffer.from(files[name], "utf8");
+    add(`<< /Type /Filespec /F (${name}) /UF (${name}) /EF << /F ${4 + 2 * i} 0 R >> >>`);
+    add(Buffer.concat([Buffer.from(`<< /Type /EmbeddedFile /Length ${data.length} >>\nstream\n`), data, Buffer.from("\nendstream")]));
+  });
+  let out = Buffer.from("%PDF-1.7\n"); const offsets = [];
+  parts.forEach((body, i) => { offsets.push(out.length); out = Buffer.concat([out, Buffer.from(`${i + 1} 0 obj\n`), body, Buffer.from("\nendobj\n")]); });
+  const table = offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
+  return Buffer.concat([out, Buffer.from(`xref\n0 ${parts.length + 1}\n0000000000 65535 f \n${table}trailer\n<< /Size ${parts.length + 1} /Root 1 0 R >>\nstartxref\n${out.length}\n%%EOF\n`)]);
+}
+
+test("a PDF with one invoice in two files says which one was used, two different invoices are refused", { timeout: 60000 }, async () => {
+  const { page, frame, problems, close } = await open(8154, {}, false);
+  await answers(frame, samples[0].about);
+  const xml = await frame.inputValue("#xml"), number = xml.match(/<rsm:ExchangedDocument>\s*<ram:ID>([^<]+)</)[1];
+  const upload = (name, files) => page.setInputFiles("#file", { name, mimeType: "application/pdf", buffer: pdfWith(files) });
+  await upload("twice.pdf", { "xrechnung.xml": `${xml}\n<!-- second copy -->`, "factur-x.xml": xml });
+  const seen = await answers(frame, "twice.pdf");
+  assert.deepEqual([seen.ours, seen.official], ["Accepted", "Accepted"]);
+  assert.match(await frame.textContent("#checked-body"), /Used: factur-x\.xml.*Not used: xrechnung\.xml/);
+  await upload("different.pdf", { "xrechnung.xml": xml.replaceAll(number, "OTHER-1"), "factur-x.xml": xml });
+  await frame.waitForFunction(() => /more than one invoice/.test(document.body.innerText));
+  assert.deepEqual(problems, []);
+  await close();
+});
+
 test("Poland: the official schema and our extra checks", { timeout: 60000 }, async () => {
   const { frame, close } = await open(8152, {}, false);
   await answers(frame, samples[0].about);

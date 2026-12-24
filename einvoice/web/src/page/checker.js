@@ -6,7 +6,7 @@
   const names = { error: "Error", warning: "Warning", information: "Note" };
 
   const state = {
-    sample: null, title: "", about: "", original: "", bytes: null, fromPdf: false,
+    sample: null, title: "", about: "", original: "", bytes: null, fromPdf: false, pdfNote: "",
     country: "de", ours: null, official: null, oursProblem: null, officialProblem: null, language: "en", turn: 0,
   };
   let samples = [], countries = [], recorded = null, facts = null;
@@ -145,7 +145,8 @@
       ...(country?.families?.[family] ?? country?.covers ?? []).map((text) => el("p", {}, text)),
       state.country === "de" && !family && facts?.officialColumn && el("p", {}, `We compared this column with the Java tool on ${facts.officialColumn.files} test files. Verdict and rule ids were the same on ${facts.officialColumn.same} (${showDate(facts.officialColumn.date)}).`),
       state.official?.corrected?.length && el("p", {}, `SaxonJS cannot calculate with the long number inside an IBAN check. We repeated that calculation exactly and removed ${plural(state.official.corrected.length, "false warning")} (${state.official.corrected.map((f) => f.id).join(", ")}).`),
-      state.fromPdf && el("p", {}, "The XML inside the PDF was checked. The PDF file itself was not."));
+      state.fromPdf && el("p", {}, "The XML inside the PDF was checked. The PDF file itself was not."),
+      state.pdfNote && el("p", {}, state.pdfNote));
   }
 
   function drawRecorded() {
@@ -210,14 +211,14 @@
   }
 
   // The editor only holds text. A file is checked byte by byte until someone changes the text.
-  function show({ sample = null, title, about = "", bytes, fromPdf = false }) {
+  function show({ sample = null, title, about = "", bytes, fromPdf = false, pdfNote = "" }) {
     const declared = new TextDecoder("latin1").decode(bytes.subarray(0, 200)).match(/encoding=["']([\w.-]+)["']/)?.[1];
     let text;
     try { text = new TextDecoder(declared ?? "utf-8").decode(bytes); } catch { text = new TextDecoder().decode(bytes); }
     const box = $("xml");
     box.disabled = text.length > editorLimit;
     box.value = box.disabled ? "This file is too large to edit here. Both checkers still read all of it." : text;
-    Object.assign(state, { sample, title, about, fromPdf, original: box.value, ours: null, official: null, oursProblem: null, officialProblem: null });
+    Object.assign(state, { sample, title, about, fromPdf, pdfNote, original: box.value, ours: null, official: null, oursProblem: null, officialProblem: null });
     box.scrollTop = 0;
     draw();
     return checkNow(bytes);
@@ -246,7 +247,7 @@
     $("summary").textContent = "Reading the PDF.";
     const result = await ours.ask("extract", bytes);
     if (result.error) throw new Error(result.error);
-    await show({ ...details, fromPdf: true, bytes: Uint8Array.from(atob(result.xml), (c) => c.charCodeAt(0)) });
+    await show({ ...details, fromPdf: true, pdfNote: result.note, bytes: Uint8Array.from(atob(result.xml), (c) => c.charCodeAt(0)) });
   }
 
   async function openFile(file) {
