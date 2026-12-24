@@ -177,7 +177,13 @@ public static class PropertyWalk
         return current;
     }
 
-    private static InvoiceDescriptor With(Func<InvoiceDescriptor> build, string path, object value)
+    /// <summary>All codes of an invoice that has everything.</summary>
+    public static IEnumerable<(string Path, Type Type)> CodePaths()
+    {
+        return Leaves(Scenarios.Everything(), "", 0).Where(l => (Nullable.GetUnderlyingType(l.Item2.PropertyType) ?? l.Item2.PropertyType).IsEnum).Select(l => (l.Item1, l.Item2.PropertyType)).ToArray();
+    }
+
+    internal static InvoiceDescriptor With(Func<InvoiceDescriptor> build, string path, object value)
     {
         InvoiceDescriptor invoice = build();
         Set(invoice, path, value);
@@ -227,7 +233,7 @@ public static class PropertyWalk
     private static IEnumerable<PropertyInfo> PropertiesOf(Type type)
     {
         return type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-            .Where(p => !Skipped.Contains(p.Name) && Setter(p) != null && (p.GetMethod.IsPublic || p.PropertyType.IsGenericType))
+            .Where(p => !Skipped.Contains(p.Name) && !Dump.IsAlias(p) && Setter(p) != null && (p.GetMethod.IsPublic || p.PropertyType.IsGenericType))
             .OrderBy(p => p.Name, StringComparer.Ordinal);
     }
 

@@ -15,16 +15,16 @@ use every property at once or miss mandatory ones, so most of the old files were
 
 | Output | Files | Byte for byte the same | Different, old file invalid | Different, old file valid | Valid before, invalid now |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| ZUGFeRD 1.0, all profiles | 5,490 | 297 | 5,174 | 19 | 0 |
-| ZUGFeRD 2.0, all profiles | 8,980 | 837 | 8,130 | 13 | 0 |
+| ZUGFeRD 1.0, all profiles | 6,539 | 297 | 6,223 | 19 | 0 |
+| ZUGFeRD 2.0, all profiles | 10,027 | 837 | 9,177 | 13 | 0 |
 | Factur-X / ZUGFeRD 2.3 Minimum | 1,830 | 3 | 1,827 | 0 | 0 |
 | ... Basic WL | 1,830 | 316 | 1,498 | 16 | 0 |
 | ... Basic | 1,830 | 296 | 1,520 | 14 | 0 |
 | ... Comfort (EN 16931) | 1,830 | 66 | 1,763 | 1 | 0 |
-| ... Extended | 1,633 | 1,437 | 190 | 6 | 0 |
+| ... Extended | 2,678 | 2,482 | 190 | 6 | 0 |
 | XRechnung 3.0, CII | 1,830 | 23 | 1,807 | 0 | 0 |
-| XRechnung 3.0, UBL | 1,553 | 9 | 1,352 | 192 | 0 |
-| **Total** | 26,806 | 3,284 | 23,261 | 261 | 0 |
+| XRechnung 3.0, UBL | 2,597 | 9 | 2,396 | 192 | 0 |
+| **Total** | 30,991 | 4,329 | 26,401 | 261 | 0 |
 
 The 261 valid files changed for these reasons, all of them lost or changed data. The numbers are explained below; one
 file can have several.
@@ -48,6 +48,15 @@ If you load a file and save it again, the changes under "Reading" apply too.
 The numbers are used in `tests/Compat/Compat.Tests/KnownDifferences.cs`. That test writes the same
 invoices with both packages and compares the bytes. Where they differ, it applies the rules below to the
 old document. If anything else is left, the test fails.
+
+For invoices that were loaded from a file, the test also looks into that file: a rule only counts if our
+value is in it. `COMPAT_FILES=folder` compares all files of a folder, `COMPAT_REPORT=folder` writes what is
+left. `TheRulesSeeMistakes` changes and removes every value of our output and checks that the rules do not
+hide it.
+
+`UndefinedCodes` sets every code of an invoice to numbers that are no member, `DamagedCodes` loads files in which one code
+is unknown, empty, missing or written differently, and `CodeLookups` tries `Enum.TryParse`, `Enum.IsDefined`, `ToString` and
+the attributes, all on both packages.
 
 ## Factur-X / ZUGFeRD 2.3 and XRechnung, CII
 
@@ -162,16 +171,16 @@ Exemption codes must be in lower case in 2.0, and `UseStrictProfiles()` writes t
 | R1 | a missing or unknown reason code became the first code of the list (41 or AA), which was written on the next save | `null` |
 | R2 | a missing base amount in UBL became 0 | `null`, and the currency comes from the amount |
 | R3 | the SEPA creditor identifier in UBL was read as ID of the seller or payee | only as creditor identifier |
-| R4 | supporting documents in UBL had type code 0 | `ReferenceDocument` (916) |
+| R4 | supporting documents in UBL had type code 0 | `ReferenceDocument` (916). A document of a line without a type has no type code |
 | R5 | name and VAT identifier of the tax representative in UBL were not read | read |
 | R6 | the accounting cost of a UBL line was read as that of the invoice | belongs to the line |
 | R7 | header values in UBL could come from any element with the same name, for example the preceding invoice of a line | only from the header |
-| R8 | a UBL line repeated values of its sub-lines (quantity, unit, prices, exemption) and documents of other lines | only its own values; a line without a quantity has 0 |
+| R8 | a UBL line repeated values of its sub-lines (quantity, unit, prices, exemption) and documents of other lines. A line with a quantity but no unit got the unit of the first line | only its own values; a line without a quantity has 0, one without a unit has none |
 | R9 | `#SKONTO#` and `#VERZUG#` lines of the payment terms in UBL were text; in CII, lines with a mistake such as `PROZENT=2,00` were read in part and written back changed or not at all | exact lines are read as `PaymentTerms` with days, percentage and base amount, in UBL too. The first one has the remaining text as `Description`. Lines with a mistake stay text. Spaces around lines are dropped |
 | R10 | a UBL note was cut at a `#` in the text | cut only at a leading subject code such as `#AAI#` |
 | R11 | the data of U5 and U16 to U28 was not read from UBL | read. A document of type 50 in a credit note is the project |
-| R12 | a missing or unknown code became the first code of its list, which was written on the next save: currency AED, tax type AAA, tax category A, invoice type 71, note codes, accounting account type 0. A numeric code that is in no list was kept as a number, and `0321` became `321` | `null`. `Currency`, `Type` and the scheme of a tax number cannot be `null`, they are `Unknown`, and `Save` throws an `UnsupportedException` until they are set. An identifier or address whose scheme is unknown is written without scheme, or not at all where the scheme is mandatory |
-| R13 | 3,200 codes of the current lists were not known, for example the units `A9` and `MIK`, reference types, note subjects, ID schemes `0246` and `XR01`, item list `CVD`, invoice type 935. Every UBL tax scheme but `VAT` was `Unknown` | known. The new enum members come after the old ones, no number changed. UBL tax schemes other than `VAT` are `FC` (BT-32) |
+| R12 | a missing or unknown code became the first code of its list, which was written on the next save: currency AED, tax type AAA, tax category A, invoice type 71, note codes, accounting account type 0. A number that is no code became the code at that position in the list: unit `7` became `CEL`, `0` became `3B`. `0321` became `321`. In a tax of an advance payment, such a number was read as a tax type or category | `null`. `Currency`, `Type` and the scheme of a tax number cannot be `null`, they are `Unknown`, and `Save` throws an `UnsupportedException` until they are set. An identifier or address whose scheme is unknown is written without scheme, or not at all where the scheme is mandatory. An advance payment without a known tax type or category gives a `MissingDataException`, as before for unknown letters |
+| R13 | 3,200 codes of the current lists were not known, for example the units `A9` and `MIK`, reference types, note subjects, ID schemes `0246` and `XR01`, item list `CVD`, invoice type 935. Every UBL tax scheme but `VAT` was `Unknown` | known. No number of an old enum member changed, the new members have numbers from 10000, see "Codes that are not known". UBL tax schemes other than `VAT` are `FC` (BT-32) |
 | R14 | a CII tax number with the scheme `VAT` became `FC` | `VA` |
 | R15 | the tax currency AED was read as missing, and with it the tax total in that currency | read |
 | R16 | CII files with the identifier of the XRechnung extension had the profile `Unknown`, those of XRechnung CVD could not be loaded, and `Save` replaced both identifiers, in UBL too | `Profile.XRechnung`; `Save` with this profile keeps the identifier |
@@ -182,6 +191,7 @@ Exemption codes must be in lower case in 2.0, and `UseStrictProfiles()` writes t
 | R21 | the exemption reason and code of a UBL line were not read | read |
 | R22 | a UBL sub-line with the same `ID` as another one was dropped | read |
 | R23 | an attachment that is not base64 gave a `FormatException` | `null` |
+| R24 | a numeric code with spaces or line breaks around it was read wrong: invoice type ` 380 ` as a number that is no type, scheme ` 0088 ` as `0090` | read without the spaces |
 
 Everything of R12, R19, R20 and R23 that could not be read is listed in `InvoiceDescriptor.ReadProblems`, with
 path, text and reason. `Load` does not throw for it, so that a switch does not stop your import. Use
@@ -198,6 +208,45 @@ Also:
 - Files are closed after reading or writing, also after an error.
 - Dates, codes and file types no longer depend on the culture of the thread. In Turkish, Arabic or Thai
   settings, 18.0.1 could write wrong dates or fail to recognise codes.
+
+## Codes that are not known
+
+What code for 18.0.1 can rely on, and what is different:
+
+- **A numeric code that is in no list** is kept as in 18.0.1, for example unit `999` or invoice type `9123`. The
+  property has this number, `Enum.IsDefined` is false, `ToString()` gives the digits, and `Save` writes it back.
+  It is also in `ReadProblems`. This is not the case for `0`, for numbers with a leading zero, and for numbers that
+  belong to another member (R12).
+- **Any other unknown code, or none,** is `null` or `Unknown` (R12). In 18.0.1 it was the first member. Code that
+  compares with that member, for example `invoice.Currency == CurrencyCodes.AED` or
+  `invoice.Type == InvoiceType.RequestForPayment`, to find a missing value must compare with `Unknown` or `null`.
+- **Numbers that were no member in 18.0.1 are still none.** `(QuantityCodes)999` is written as `999`. The new members
+  have numbers from 10000.
+- `CurrencyCodes.Unknown` and `InvoiceType.Unknown` are new. A `switch` or a table over all members sees them. They have
+  an `EnumStringValue` attribute like the others, so a table that is built from the attributes still works.
+- **The lists are longer.** `Enum.TryParse` accepts names now that it refused before, for example `ZZZ` for
+  `ReferenceTypeCodes`, and a list in a user interface that is filled from an enum has more entries:
+
+| Enum | Members in 18.0.1 | Now |
+| --- | ---: | ---: |
+| `CurrencyCodes` | 178 | 181 |
+| `DesignatedProductClassificationClassCodes` | 185 | 186 |
+| `ElectronicAddressSchemeIdentifiers` | 97 | 106 |
+| `GlobalIDSchemeIdentifiers` | 235 | 249 |
+| `InvoiceType` | 61 | 63 |
+| `QuantityCodes` | 167 | 2,162 |
+| `ReferenceTypeCodes` | 38 | 818 |
+| `SubjectCodes` | 27 | 401 |
+| `TaxExemptionReasonCodes` | 87 | 106 |
+
+## Members of older versions
+
+18.0.1 has no `AddTradeAllowanceCharge`, `UnitQuantity` and other members of 16.x and 17.x. Resibo has the ones that
+cannot change the meaning of code for 18.0.1. They are marked as obsolete. The
+[guide for the switch](en/switch-from-zugferd-csharp.md#from-version-16-or-17) lists them. A tool that lists or stores all
+properties by reflection, such as a JSON serializer, sees `UnitQuantity` next to `NetQuantity`, with the same value. The
+lists `Notes`, `SellerTaxRegistration`, `BuyerTaxRegistration`, `CreditorBankAccounts`, `DebitorBankAccounts` and
+`ApplicableProductCharacteristics` have a public setter again.
 
 ## Saving to a file
 
@@ -220,8 +269,17 @@ empty or cut off.
 | bold and italic could be embedded with the regular font | the matching style, if installed | wrong widths |
 
 `InvoicePdfProcessor.LoadFromPdf` also finds an invoice that is only in the list of embedded files, and a file
-entry with only a `UF` name or stream. If a PDF holds two different invoices, it throws an
-`UnsupportedException` that names both. Before, it took the first one it found.
+entry with only a `UF` name or stream.
+
+If a PDF holds several different XML files that could be the invoice, 18.0.1 took the first one it found. Now:
+
+- If number, issue date, name of the seller, currency and total with VAT are the same in all of them, it is one
+  invoice in several formats, for example ZUGFeRD 1.0 beside ZUGFeRD 2. A file with invoice lines is taken before one
+  without, then the newest format. File name and `AFRelationship` decide between equals.
+- If one of these values differs or cannot be read, an `UnsupportedException` names the files.
+
+`Resibo.Validation` uses the same rule, so the invoice that was checked is the one that is read. It also tells which
+file was used, `LoadFromPdf` does not.
 
 The source PDF must still bring what PDF/A needs. Fonts that are neither embedded nor installed,
 encryption or forbidden actions in the source are not repaired. `eng/verapdf/check.sh` checks files.

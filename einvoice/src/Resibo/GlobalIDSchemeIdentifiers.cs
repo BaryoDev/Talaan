@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: added the missing codes of the EN 16931 code list 1.3.17.
+// Changed for Resibo: added the missing codes of the EN 16931 code list 1.3.17. New members start at 10000, so that a number that was undefined in ZUGFeRD-csharp 18.0.1 is not one of them.
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
@@ -1442,7 +1442,7 @@ namespace s2industries.ZUGFeRD
         /// Hitachi Rail
         /// </summary>
         [EnumStringValue("0241")]
-        HitachiRail,
+        HitachiRail = 10000,
 
         /// <summary>
         /// OpenPeppol Service Provider Identification Scheme (SPIS)

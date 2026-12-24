@@ -17,7 +17,7 @@
  * under the License.
  */
 // Changed for Resibo: no NullReferenceException for damaged attachments; also finds invoices that are only in the list
-// of embedded files or only have /EF /UF, and refuses files with two different invoices.
+// of embedded files or only have /EF /UF, refuses files with two different invoices, and selects one file if a PDF holds one invoice in several formats.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -102,6 +102,7 @@ namespace s2industries.ZUGFeRD.PDF
 
 
         private static readonly string[] _StandardNames = { "factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml", "zugferd.xml" };
+        private static readonly string[] _Relationships = { "Alternative", "Source", "Data" };
         private static readonly string[] _InvoiceRoots = { "CrossIndustryInvoice", "CrossIndustryDocument", "Invoice", "CreditNote" };
         private const int MAX_NAME_TREE_NODES = 10000;
 
@@ -115,6 +116,7 @@ namespace s2industries.ZUGFeRD.PDF
         private static byte[] _FindInvoice(PdfDocument document)
         {
             List<KeyValuePair<string, PdfStream>> files = new List<KeyValuePair<string, PdfStream>>();
+            Dictionary<PdfStream, string> relationships = new Dictionary<PdfStream, string>();
             foreach (PdfDictionary fileSpecification in _GetFileSpecifications(document))
             {
                 PdfDictionary embeddedFiles = _Resolve(fileSpecification.Elements["/EF"]) as PdfDictionary;
@@ -123,20 +125,22 @@ namespace s2industries.ZUGFeRD.PDF
                 if ((stream != null) && (name != null) && !files.Any(f => ReferenceEquals(f.Value, stream)))
                 {
                     files.Add(new KeyValuePair<string, PdfStream>(name.Substring(name.LastIndexOfAny(new[] { '/', '\\' }) + 1).Trim(), stream));
+                    relationships[stream] = (_Resolve(fileSpecification.Elements["/AFRelationship"]) as PdfName)?.Value.TrimStart('/');
                 }
             }
 
-            List<KeyValuePair<string, byte[]>> invoices = files.Where(f => _StandardNames.Contains(f.Key, StringComparer.OrdinalIgnoreCase))
-                .Select(f => new KeyValuePair<string, byte[]>(f.Key, _Decode(f.Value))).ToList();
+            List<EmbeddedFile> invoices = files.Where(f => _StandardNames.Contains(f.Key, StringComparer.OrdinalIgnoreCase))
+                .Select(f => new EmbeddedFile(f.Key, relationships[f.Value], _Decode(f.Value))).ToList();
             if (invoices.Count == 0)
             {
                 invoices = files.Where(f => f.Key.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
-                    .Select(f => new KeyValuePair<string, byte[]>(f.Key, _Decode(f.Value))).Where(f => _IsInvoice(f.Value)).ToList();
+                    .Select(f => new EmbeddedFile(f.Key, relationships[f.Value], _Decode(f.Value))).Where(f => _IsInvoice(f.Content)).ToList();
             }
 
-            if (invoices.Skip(1).Any(i => !i.Value.SequenceEqual(invoices[0].Value)))
+            if (invoices.Skip(1).Any(i => !i.Content.SequenceEqual(invoices[0].Content)))
             {
-                throw new UnsupportedException($"The PDF holds more than one invoice: {String.Join(", ", invoices.Select(i => i.Key))}.");
+                return _SelectFormat(invoices)?.Content
+                    ?? throw new UnsupportedException($"The PDF holds more than one invoice: {String.Join(", ", invoices.Select(i => i.Name))}.");
             }
 
             if ((invoices.Count == 0) && !document.Internals.Catalog.Elements.ContainsKey("/AF"))
@@ -144,8 +148,59 @@ namespace s2industries.ZUGFeRD.PDF
                 throw new Exception("Could not find PDF Element AF containing ");
             }
 
-            return invoices.Select(i => i.Value).FirstOrDefault();
+            return invoices.Select(i => i.Content).FirstOrDefault();
         } // !_FindInvoice()
+
+
+        private sealed class EmbeddedFile
+        {
+            internal EmbeddedFile(string name, string relationship, byte[] content)
+            {
+                int nameRank = Array.FindIndex(_StandardNames, n => n.Equals(name, StringComparison.OrdinalIgnoreCase));
+                int relationshipRank = Array.IndexOf(_Relationships, relationship);
+                Name = name;
+                Content = content;
+                NameRank = (nameRank < 0) ? _StandardNames.Length : nameRank;
+                RelationshipRank = (relationshipRank < 0) ? _Relationships.Length : relationshipRank;
+            }
+
+            internal string Name { get; }
+            internal byte[] Content { get; }
+            internal int NameRank { get; }
+            internal int RelationshipRank { get; }
+
+            internal bool HasRankOf(EmbeddedFile other)
+            {
+                return (NameRank == other.NameRank) && (RelationshipRank == other.RelationshipRank);
+            }
+        }
+
+
+        /// <summary>
+        /// Some PDFs hold one invoice in several formats, for example ZUGFeRD 1.0 beside ZUGFeRD 2. A file with invoice
+        /// lines is taken before one without, then the newest format, then the standard name and the relationship decide.
+        /// </summary>
+        /// <returns>null if they are different invoices, if that cannot be told, or if nothing puts one first</returns>
+        private static EmbeddedFile _SelectFormat(List<EmbeddedFile> files)
+        {
+            List<KeyValuePair<EmbeddedFile, InvoiceIdentity>> invoices = new List<KeyValuePair<EmbeddedFile, InvoiceIdentity>>();
+            foreach (EmbeddedFile file in files)
+            {
+                if (invoices.Any(i => i.Key.HasRankOf(file) && i.Key.Content.SequenceEqual(file.Content)))
+                {
+                    continue;
+                }
+                InvoiceIdentity identity = InvoiceIdentity.Read(file.Content);
+                if ((identity == null) || (invoices.Any() && (identity.Key != invoices[0].Value.Key)))
+                {
+                    return null;
+                }
+                invoices.Add(new KeyValuePair<EmbeddedFile, InvoiceIdentity>(file, identity));
+            }
+
+            invoices = invoices.OrderByDescending(i => i.Value.HasLines).ThenByDescending(i => i.Value.Age).ThenBy(i => i.Key.NameRank).ThenBy(i => i.Key.RelationshipRank).ToList();
+            return ((invoices[0].Value.HasLines == invoices[1].Value.HasLines) && (invoices[0].Value.Age == invoices[1].Value.Age) && invoices[0].Key.HasRankOf(invoices[1].Key)) ? null : invoices[0].Key;
+        } // !_SelectFormat()
 
 
         private static bool _IsInvoice(byte[] xml)

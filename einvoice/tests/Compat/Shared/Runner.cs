@@ -116,6 +116,42 @@ public static class Runner
         }
     }
 
+    private static readonly (ZUGFeRDVersion, Profile, ZUGFeRDFormats)[] FullFormats =
+    {
+        (ZUGFeRDVersion.Version1, Profile.Extended, ZUGFeRDFormats.CII), (ZUGFeRDVersion.Version20, Profile.Extended, ZUGFeRDFormats.CII),
+        (ZUGFeRDVersion.Version23, Profile.Extended, ZUGFeRDFormats.CII), (ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.UBL)
+    };
+
+    /// <summary>Documents with every code, for CodeWalk.</summary>
+    public static IEnumerable<KeyValuePair<string, byte[]>> FromCodes()
+    {
+        foreach ((ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format) in FullFormats)
+        {
+            yield return new KeyValuePair<string, byte[]>(version + "." + format, Save(Scenarios.Everything(), version, profile, format, null));
+        }
+    }
+
+    /// <summary>Invoices with values that are no codes, in the formats that have all codes.</summary>
+    public static IEnumerable<KeyValuePair<string, byte[]>> FromUndefinedCodes()
+    {
+        foreach (KeyValuePair<string, Func<InvoiceDescriptor>> invoice in CodeWalk.Undefined())
+        {
+            foreach ((ZUGFeRDVersion version, Profile profile, ZUGFeRDFormats format) in FullFormats)
+            {
+                yield return Capture("code|" + invoice.Key + "|" + version + "|" + profile + "|" + format, () => Save(invoice.Value(), version, profile, format, null));
+            }
+        }
+    }
+
+    /// <summary>What the reader returns for each file.</summary>
+    public static IEnumerable<KeyValuePair<string, byte[]>> FromDamagedFiles(IEnumerable<string> files)
+    {
+        foreach (string file in files)
+        {
+            yield return Capture(Path.GetFileName(file) + "|load", () => Encoding.UTF8.GetBytes(Dump.Of(InvoiceDescriptor.Load(file))));
+        }
+    }
+
     /// <summary>Lookups that callers use directly: enum codes, validation, totals.</summary>
     public static IEnumerable<KeyValuePair<string, byte[]>> FromHelpers()
     {

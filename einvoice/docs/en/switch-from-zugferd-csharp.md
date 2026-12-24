@@ -17,8 +17,7 @@ released packages for every target framework. In most projects one line changes.
 
 Rebuild. The code stays as it is, including `using s2industries.ZUGFeRD;`. To go back, undo the change.
 
-If you use a version before 18.0.1, first update to 18.0.1 and fix what the compiler reports. Then
-switch.
+If you use version 16 or 17, see [From version 16 or 17](#from-version-16-or-17).
 
 ## PDF package
 
@@ -47,6 +46,52 @@ both.
 <!-- the project file -->
 <PackageReference Include="Resibo" />
 ```
+
+## From version 16 or 17
+
+`Resibo` has the public members of 18.0.0 and 18.0.1. Many changes of 17.x and 18 are breaking, with `ZUGFeRD-csharp`
+too. We compiled a call of every public member of 16.0.0 to 17.5.0 against `Resibo`. You can switch directly.
+
+These old members work again, with a compiler warning that names the new one:
+
+- `AddTradeAllowanceCharge`, `AddSpecifiedTradeAllowanceCharge`, `GetTradeAllowanceCharges`,
+  `GetSpecifiedTradeAllowanceCharges`
+- `AddTradeLineItem` with the unit before the price (17.3 to 17.5). Without a price it throws an `ArgumentNullException`.
+- `TradeLineItem.UnitQuantity`, `SetOrderReferencedDocument` with two values, `SetTotals` with `decimal?` as first value,
+  `InvoiceValidator.Validate` and `ValidateAndPrint` without a version
+
+The compiler reports the rest. An alias would be ambiguous there, or would let an incomplete invoice through:
+
+| Until | Before | Now |
+| --- | --- | --- |
+| 17.2 | `SubjectCodes.Unknown`, `QuantityCodes.Unknown` and so on | `null`. Only `CurrencyCodes` and `InvoiceType` have `Unknown` |
+| 17.2 | `CountryCodes c = party.Country;` and other codes that are now nullable | `CountryCodes? c = party.Country;` |
+| 17.5 | `line.NetUnitPrice = price;` with a `decimal?` | `line.NetUnitPrice = price.Value;` |
+| 17.2 | `AddTradeLineItem("Wood", "round", QuantityCodes.MTR, 1, null, 9.9m, 2)` by position, or without unit or price | `AddTradeLineItem("Wood", 9.9m, QuantityCodes.MTR, "round", 1, billedQuantity: 2)` |
+| 17.2 | `AddApplicableTradeTax(100m, 19m, 19m, TaxTypes.VAT)` without category or with a `TaxCategoryCodes?` | `AddApplicableTradeTax(100m, 19m, 19m, TaxTypes.VAT, TaxCategoryCodes.S)` |
+| 16.1 | `AddApplicableTradeTax(100m, 19m, TaxTypes.VAT)` without tax amount | as above, with the tax amount as third value |
+| 17.4 | `AddTradeCharge(...)` with a `TaxCategoryCodes?` | pass a value, not `null` |
+| 17.2 | type `TradeAllowanceCharge` | `AbstractTradeAllowanceCharge`, or `TradeAllowance` and `TradeCharge` |
+| 17.4 | `line.AddTradeAllowance(..., chargePercentage: 5m, ...)` | `allowancePercentage: 5m` |
+| 16.1 | `line.AddAdditionalReferencedDocument("4711", ReferenceTypeCodes.IV, date)` | `line.AddAdditionalReferencedDocument("4711", AdditionalReferencedDocumentTypeCode.ReferenceDocument, ReferenceTypeCodes.IV, date)` |
+| 16.1 | `invoice.ReceivableSpecifiedTradeAccountingAccounts` | `invoice.GetReceivableSpecifiedTradeAccountingAccounts()` |
+| 17.0 | `country.EnumToString()`, `country.FromString("DE")` | `country.ToString()`, `Enum.TryParse("DE", out CountryCodes country)`; only `1A` is `CountryCodes._1A` |
+| 17.0 | `scheme.EnumToString()` of `GlobalIDSchemeIdentifiers` | the `EnumStringValue` attribute of the member |
+| 17.4 | `PaymentMeansTypeCodes.CreditTransfer`, `DebitTransfer`, `NotDefined`, `AutomatedClearingHouseCredit`, `AutomatedClearingHouseDebit`, `ACH...` | `CreditTransferNonSEPA`, `DebitTransferNonSEPA`, `InstrumentNotDefined`, `AchCredit`, `AchDebit`, `Ach...` |
+| 17.4 | `ElectronicAddressSchemeIdentifiers.EM`, `LeitwegID`, `GermanLeitwegID`, `AS`, `AU`, `AN`, `AQ` | `ElectronicMailSmtp`, `LeitwegId`, `LeitwegId` (0204 instead of 9958), `As2Exchange`, `FileTransferProtocol`, `OdetteFileTransferProtocol`, `X400AddressForMailText` |
+| 17.2 | `AllowanceReasonCodes` with names such as `VolumeDiscount` | the names of the official list UNTDID 5189. Some old names stood for another code: `VolumeDiscount` was 100, special rebate |
+| 17.2 | `InvoiceType.Cancellation`, `GlobalIDSchemeIdentifiers.ODETTE` | `ReversalOfDebit` (457), `Odette` |
+| 16.1 | `QuantityCodes.HAR`, `KTM`, `D64`; `InvoiceType.CorrectionOld` | `H18`, `KMT`, `XOK`; `Correction` (384) |
+| 17.5 | `TaxExemptionReasonCodes.VATEX_132_2`; withdrawn currencies such as `CurrencyCodes.DEM` or `HRK` | removed, they are in no current list |
+
+Other members with a long name were renamed too. The code is in the `EnumStringValue` attribute of the new member.
+
+The compiler does not see two changes:
+
+- `Save(file)` without a version wrote ZUGFeRD 1.0 until 17.3. Since 17.4 it writes ZUGFeRD 2.3. Name the version.
+- Until 17.2, `(int)InvoiceType.Invoice` was 380. Since 17.3, the number of a member is not its code, and numbers of other
+  enums changed between versions too. If your database holds such numbers, convert them with the old version first. Store
+  the code or the name.
 
 ## Another package still needs ZUGFeRD-csharp
 

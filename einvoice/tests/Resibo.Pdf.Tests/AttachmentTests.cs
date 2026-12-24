@@ -76,6 +76,116 @@ public class AttachmentTests
         Assert.AreEqual("A1", InvoicePdfProcessor.LoadFromPdf(Pdf(catalog, (FACTUR_X, Invoice("A1")), (FACTUR_X, Invoice("A1")))).InvoiceNo);
     }
 
+    private static byte[] Invoice(ZUGFeRDVersion version, ZUGFeRDFormats format = ZUGFeRDFormats.CII, Action<InvoiceDescriptor>? change = null, string comment = "", Profile profile = Profile.Extended)
+    {
+        InvoiceDescriptor invoice = InvoiceDescriptor.CreateInvoice("A1", new DateTime(2026, 1, 31), CurrencyCodes.EUR);
+        invoice.SetSeller("Muster  GmbH", "80333", "München", "Weg 1", CountryCodes.DE);
+        invoice.SetBuyer("Kunde AG", "10115", "Berlin", "Weg 2", CountryCodes.DE);
+        invoice.Seller.SpecifiedLegalOrganization = new LegalOrganization() { TradingBusinessName = "Muster GmbH" };
+        invoice.SetTotals(100m, 0m, 0m, 100m, 19m, 119m, 0m, 119m);
+        invoice.OrderNo = version + " " + format + comment; // tells which file was read
+        change?.Invoke(invoice);
+        MemoryStream stream = new MemoryStream();
+        invoice.Save(stream, version, format == ZUGFeRDFormats.UBL ? Profile.XRechnung : profile, format);
+        return stream.ToArray();
+    }
+
+    private static string Specification(string name, string? relationship = null)
+    {
+        return $"/F({name})/UF({name})/EF<</F @>>" + (relationship == null ? "" : "/AFRelationship/" + relationship);
+    }
+
+    private static string? Read(params (string, byte[])[] attachments)
+    {
+        // the order of the files must not matter
+        string catalog = "/AF[" + String.Join(" ", attachments.Select((_, i) => (4 + 2 * i) + " 0 R")) + "]";
+        string?[] found = new[] { attachments, Enumerable.Reverse(attachments).ToArray() }.Select(a =>
+        {
+            try
+            {
+                return InvoicePdfProcessor.LoadFromPdf(Pdf(catalog, a)).OrderNo;
+            }
+            catch (UnsupportedException exception)
+            {
+                StringAssert.StartsWith(exception.Message, "The PDF holds more than one invoice: ");
+                return "refused";
+            }
+        }).ToArray();
+        Assert.AreEqual(found[0], found[1]);
+        return found[0];
+    }
+
+    /// <summary>One invoice in several formats, as some programs do for old readers. The same rule as in Resibo.Validation.</summary>
+    [TestMethod]
+    public void TheNewestFormatOfOneInvoiceIsTaken()
+    {
+        (string, byte[]) v1 = (Specification("ZUGFeRD-invoice.xml", "Alternative"), Invoice(ZUGFeRDVersion.Version1));
+        (string, byte[]) v20 = (Specification("zugferd-invoice.xml", "Alternative"), Invoice(ZUGFeRDVersion.Version20));
+        (string, byte[]) v23 = (Specification("factur-x.xml"), Invoice(ZUGFeRDVersion.Version23));
+        Assert.AreEqual("Version23 CII", Read(v1, v23));
+        Assert.AreEqual("Version20 CII", Read(v1, v20));
+        Assert.AreEqual("Version23 CII", Read(v1, v20, v23));
+        Assert.AreEqual("Version23 CII", Read(v1, v1, v23));
+        // the format is stronger than the name
+        Assert.AreEqual("Version23 CII", Read((Specification("factur-x.xml", "Alternative"), v1.Item2), (Specification("zugferd.xml"), v23.Item2)));
+    }
+
+    [TestMethod]
+    public void AFileWithInvoiceLinesComesFirst()
+    {
+        static void Line(InvoiceDescriptor invoice) => invoice.AddTradeLineItem("1", "Holz", 100m, QuantityCodes.C62, billedQuantity: 1, lineTotalAmount: 100m, taxType: TaxTypes.VAT, categoryCode: TaxCategoryCodes.S, taxPercent: 19m);
+
+        (string, byte[]) full = (Specification("xrechnung.xml", "Data"), Invoice(ZUGFeRDVersion.Version23, ZUGFeRDFormats.UBL, Line));
+        (string, byte[]) old = (Specification("ZUGFeRD-invoice.xml"), Invoice(ZUGFeRDVersion.Version1, change: Line));
+        (string, byte[]) oldWithout = (Specification("ZUGFeRD-invoice.xml"), Invoice(ZUGFeRDVersion.Version1));
+        foreach (Profile profile in new[] { Profile.Minimum, Profile.BasicWL })
+        {
+            (string, byte[]) small = (Specification("factur-x.xml", "Alternative"), Invoice(ZUGFeRDVersion.Version23, change: Line, comment: " small", profile: profile));
+            Assert.AreEqual("Version23 UBL", Read(small, full));
+            Assert.AreEqual("Version1 CII", Read(small, old));
+            Assert.AreEqual("Version23 UBL", Read(small, old, full));
+            Assert.AreEqual("Version23 CII small", Read(small, oldWithout));
+            Assert.AreEqual("refused", Read((small.Item1, Invoice(ZUGFeRDVersion.Version23, change: i => i.GrandTotalAmount = 120m, profile: profile)), full));
+        }
+    }
+
+    [TestMethod]
+    public void NameAndRelationshipBreakATie()
+    {
+        byte[] cii = Invoice(ZUGFeRDVersion.Version23), ubl = Invoice(ZUGFeRDVersion.Version23, ZUGFeRDFormats.UBL), other = Invoice(ZUGFeRDVersion.Version23, comment: " other");
+        Assert.AreEqual("Version23 CII", Read((Specification("factur-x.xml"), cii), (Specification("xrechnung.xml", "Alternative"), ubl)));
+        Assert.AreEqual("Version23 UBL", Read((Specification("zugferd.xml"), cii), (Specification("xrechnung.xml"), ubl)));
+        Assert.AreEqual("Version23 CII", Read((Specification("factur-x.xml", "Alternative"), cii), (Specification("factur-x.xml", "Data"), other)));
+        Assert.AreEqual("Version23 CII other", Read((Specification("factur-x.xml", "Supplement"), cii), (Specification("factur-x.xml", "Source"), other)));
+        Assert.AreEqual("refused", Read((Specification("factur-x.xml", "Data"), cii), (Specification("factur-x.xml", "Data"), other)));
+        // without a standard name
+        Assert.AreEqual("Version23 CII", Read((Specification("old.xml"), Invoice(ZUGFeRDVersion.Version1)), (Specification("new.xml"), cii)));
+    }
+
+    [TestMethod]
+    public void OneDifferentValueMakesItAnotherInvoice()
+    {
+        byte[] v23 = Invoice(ZUGFeRDVersion.Version23);
+        foreach (Action<InvoiceDescriptor> change in new Action<InvoiceDescriptor>[]
+                 {
+                     i => i.InvoiceNo = "A2", i => i.InvoiceDate = new DateTime(2026, 2, 1), i => i.Seller.Name = "MUSTER GmbH", i => i.Currency = CurrencyCodes.CHF, i => i.GrandTotalAmount = 119.01m
+                 })
+        {
+            Assert.AreEqual("refused", Read((Specification("ZUGFeRD-invoice.xml"), Invoice(ZUGFeRDVersion.Version1, change: change)), (Specification("factur-x.xml"), v23)));
+        }
+
+        // values that cannot be read, or damaged xml
+        string text = Encoding.UTF8.GetString(Invoice(ZUGFeRDVersion.Version1));
+        const string total = "GrandTotalAmount currencyID=\"EUR\">119.00<";
+        StringAssert.Contains(text, total);
+        Assert.AreEqual("Version23 CII", Read((Specification("ZUGFeRD-invoice.xml"), Encoding.UTF8.GetBytes(text.Replace(total, total.Replace("119.00", "119")))), (Specification("factur-x.xml"), v23)));
+        foreach (string wrong in new[] { text.Replace(total, total.Replace("119.00", "119,00")), text.Replace(total, total.Replace("119.00", "")), text.Replace("format=\"102\"", "format=\"610\""), text[..^10] })
+        {
+            Assert.AreNotEqual(text, wrong);
+            Assert.AreEqual("refused", Read((Specification("ZUGFeRD-invoice.xml"), Encoding.UTF8.GetBytes(wrong)), (Specification("factur-x.xml"), v23)));
+        }
+    }
+
     [TestMethod]
     public void AStandardNameWins()
     {

@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: ApplicableProductCharacteristics can be set, as in 17.2; see also ObsoleteMembers.cs.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,7 +32,7 @@ namespace s2industries.ZUGFeRD
     /// Please note that you might use the object that is returned from InvoiceDescriptor.AddTradeLineItem(...) and use it
     /// to e.g. add an allowance charge using lineItem.AddTradeAllowance(...)
     /// </summary>
-    public class TradeLineItem
+    public partial class TradeLineItem
     {
         /// <summary>
         /// The identification of articles based on a registered scheme
@@ -320,7 +321,7 @@ namespace s2industries.ZUGFeRD
         ///
         /// BG-32
         /// </summary>
-        public List<ApplicableProductCharacteristic> ApplicableProductCharacteristics { get; internal set; } = new List<ApplicableProductCharacteristic>();
+        public List<ApplicableProductCharacteristic> ApplicableProductCharacteristics { get; set; } = new List<ApplicableProductCharacteristic>();
 
 
         /// <summary>

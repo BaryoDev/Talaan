@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: added the missing codes of the EN 16931 code list 1.3.17.
+// Changed for Resibo: added the missing codes of the EN 16931 code list 1.3.17. New members start at 10000, so that a number that was undefined in ZUGFeRD-csharp 18.0.1 is not one of them.
 
 using System;
 using System.Collections.Generic;
@@ -1006,7 +1006,7 @@ namespace s2industries.ZUGFeRD
         /// stere
         /// A unit of volume for stacked firewood: one cubic metre of stacked logs including the air gaps (German: Ster, Raummeter).
         /// </summary>
-        G26,
+        G26 = 10000,
 
         /// <summary>
         /// cord (128 ft3)

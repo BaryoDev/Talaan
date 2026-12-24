@@ -64,7 +64,7 @@ public static class RandomInvoice
         foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).OrderBy(p => p.Name, StringComparer.Ordinal))
         {
             MethodInfo setter = property.GetSetMethod(true) ?? property.DeclaringType.GetProperty(property.Name).GetSetMethod(true);
-            if (setter == null || property.Name is "ChargeIndicator" or "ReadProblems" or "ThirdPartyPayments")
+            if (setter == null || property.Name is "ChargeIndicator" or "ReadProblems" or "ThirdPartyPayments" || Dump.IsAlias(property))
             {
                 continue;
             }

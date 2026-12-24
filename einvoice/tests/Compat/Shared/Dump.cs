@@ -57,9 +57,16 @@ public static class Dump
         result.Append(path).Append(" : ").Append(value.GetType().Name).Append('\n');
         foreach (PropertyInfo property in value.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.Name != "ReadProblems" && p.Name != "ThirdPartyPayments") // only in Resibo
+            .Where(p => !IsAlias(p))
             .OrderBy(p => p.Name, StringComparer.Ordinal))
         {
             Write(result, path + "." + property.Name, property.GetValue(value), depth + 1);
         }
+    }
+
+    /// <summary>A second name of a value, see ObsoleteMembers.cs of Resibo. 18.0.1 has no obsolete property.</summary>
+    internal static bool IsAlias(PropertyInfo property)
+    {
+        return Attribute.IsDefined(property, typeof(ObsoleteAttribute));
     }
 }

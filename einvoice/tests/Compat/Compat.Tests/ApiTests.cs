@@ -80,7 +80,11 @@ public class ApiTests
             }
             foreach (PropertyDefinition property in type.Properties.Where(p => IsVisible(p.GetMethod) || IsVisible(p.SetMethod)))
             {
-                result.Add("property " + property.FullName + " get:" + IsVisible(property.GetMethod) + " set:" + IsVisible(property.SetMethod) + Attributes(property));
+                // one entry each, so that a new setter is an addition and a lost one is missing
+                foreach (MethodDefinition accessor in new[] { property.GetMethod, property.SetMethod }.Where(IsVisible))
+                {
+                    result.Add("property " + property.FullName + (accessor == property.GetMethod ? " get" : " set") + Attributes(property));
+                }
             }
             foreach (MethodDefinition method in type.Methods.Where(IsVisible))
             {

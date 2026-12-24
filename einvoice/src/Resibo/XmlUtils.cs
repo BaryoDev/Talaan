@@ -167,13 +167,14 @@ namespace s2industries.ZUGFeRD
 
         /// <summary>
         /// Reads a code. Returns null if there is none, and also if the code is not known. That one is reported.
+        /// An unknown numeric code is reported too, but keeps its number, see EnumExtensions.StringToNullableEnum().
         /// </summary>
         internal static T? NodeAsCode<T>(XmlNode node, string xpath, XmlNamespaceManager nsmgr = null) where T : struct, Enum
         {
             XmlNode selectedNode = _SelectNode(node, xpath, nsmgr);
             string text = selectedNode?.InnerText;
             T? retval = EnumExtensions.StringToNullableEnum<T>(text);
-            if (!retval.HasValue && !String.IsNullOrWhiteSpace(text))
+            if (!String.IsNullOrWhiteSpace(text) && (!retval.HasValue || !Enum.IsDefined(typeof(T), retval.Value)))
             {
                 ReadContext.AddProblem(selectedNode, text, "Unknown code");
             }
@@ -204,21 +205,6 @@ namespace s2industries.ZUGFeRD
                 ? TaxRegistrationSchemeID.VA
                 : NodeAsMandatoryCode(node, xpath, nsmgr, TaxRegistrationSchemeID.Unknown);
         } // !NodeAsTaxRegistrationScheme()
-
-
-        /// <summary>
-        /// Reads the scheme of an electronic address. Withdrawn codes such as 9958 keep their number, so that the address is not lost.
-        /// </summary>
-        internal static ElectronicAddressSchemeIdentifiers? NodeAsElectronicAddressScheme(XmlNode node, string xpath, XmlNamespaceManager nsmgr)
-        {
-            ElectronicAddressSchemeIdentifiers? retval = NodeAsCode<ElectronicAddressSchemeIdentifiers>(node, xpath, nsmgr);
-            string text = _SelectNode(node, xpath, nsmgr)?.InnerText.Trim();
-            if (!retval.HasValue && (text?.Length == 4) && (text[0] != '0') && text.All(c => (c >= '0') && (c <= '9')))
-            {
-                return (ElectronicAddressSchemeIdentifiers)Int32.Parse(text, CultureInfo.InvariantCulture);
-            }
-            return retval;
-        } // !NodeAsElectronicAddressScheme()
 
 
         /// <summary>

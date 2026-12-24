@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: service charges as document level charges for the formats that do not know the group; ReadProblems and strict loading.
+// Changed for Resibo: service charges as document level charges for the formats that do not know the group; ReadProblems and strict loading; lists can be set, as in 16.x.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,7 +27,7 @@ namespace s2industries.ZUGFeRD
     /// <summary>
     /// Represents a ZUGFeRD / Factur-X invoice
     /// </summary>
-    public class InvoiceDescriptor
+    public partial class InvoiceDescriptor
     {
         /// <summary>
         /// Invoice Number
@@ -177,7 +177,7 @@ namespace s2industries.ZUGFeRD
         ///
         /// BT-48
         /// </summary>        
-        public List<TaxRegistration> BuyerTaxRegistration { get; internal set; } = new List<TaxRegistration>();
+        public List<TaxRegistration> BuyerTaxRegistration { get; set; } = new List<TaxRegistration>();
 
         /// <summary>
         /// Buyer electronic address
@@ -202,7 +202,7 @@ namespace s2industries.ZUGFeRD
         ///
         /// BT-31
         /// </summary>        
-        public List<TaxRegistration> SellerTaxRegistration { get; internal set; } = new List<TaxRegistration>();
+        public List<TaxRegistration> SellerTaxRegistration { get; set; } = new List<TaxRegistration>();
 
         /// <summary>
         /// Seller electronic address
@@ -301,7 +301,7 @@ namespace s2industries.ZUGFeRD
         ///
         /// BG-1
         /// </summary>        
-        public List<Note> Notes { get; internal set; } = new List<Note>();
+        public List<Note> Notes { get; set; } = new List<Note>();
 
         /// <summary>
         /// Description: Identifies the context of a business process where the transaction is taking place,
@@ -502,14 +502,14 @@ namespace s2industries.ZUGFeRD
         ///
         /// BG-17
         /// </summary>        
-        public List<BankAccount> CreditorBankAccounts { get; internal set; } = new List<BankAccount>();
+        public List<BankAccount> CreditorBankAccounts { get; set; } = new List<BankAccount>();
 
         /// <summary>
         /// Buyer bank information
         ///
         /// BG-16
         /// </summary>        
-        public List<BankAccount> DebitorBankAccounts { get; internal set; } = new List<BankAccount>();
+        public List<BankAccount> DebitorBankAccounts { get; set; } = new List<BankAccount>();
 
         /// <summary>
         /// Payment instructions

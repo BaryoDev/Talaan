@@ -1474,7 +1474,7 @@ namespace s2industries.ZUGFeRD
             {
                 foreach (Note note in notes)
                 {
-                    bool hasSubject = note.SubjectCode.HasValue && !String.IsNullOrWhiteSpace(note.Content);
+                    bool hasSubject = note.SubjectCode.HasValue && Enum.IsDefined(typeof(SubjectCodes), note.SubjectCode.Value) && !String.IsNullOrWhiteSpace(note.Content);
                     writer.WriteOptionalElementString("cbc", "Note", hasSubject ? $"#{note.SubjectCode.Value.EnumToString()}#{note.Content}" : note.Content); // BT-21, BT-22
                 }
             }
@@ -1523,6 +1523,10 @@ namespace s2industries.ZUGFeRD
                 case InvoiceType.ForwardersCreditNote: // 532
                     return false;
                 default:
+                    if (!Enum.IsDefined(typeof(InvoiceType), type))
+                    {
+                        throw new NotImplementedException($"Invoice type {type} not implemented in UBL writer.");
+                    }
                     return true;
             }
         } // !_IsInvoiceAccordingToUBLSpecification()

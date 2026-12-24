@@ -134,7 +134,7 @@ namespace s2industries.ZUGFeRD
                 string id = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:AccountingSupplierParty/cac:Party/cbc:EndpointID", nsmgr);
                 string schemeID = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:AccountingSupplierParty/cac:Party/cbc:EndpointID/@schemeID", nsmgr);
 
-                var eas = XmlUtils.NodeAsElectronicAddressScheme(doc.DocumentElement, "/*/cac:AccountingSupplierParty/cac:Party/cbc:EndpointID/@schemeID", nsmgr);
+                var eas = XmlUtils.NodeAsCode<ElectronicAddressSchemeIdentifiers>(doc.DocumentElement, "/*/cac:AccountingSupplierParty/cac:Party/cbc:EndpointID/@schemeID", nsmgr);
 
                 if (eas.HasValue)
                 {
@@ -169,7 +169,7 @@ namespace s2industries.ZUGFeRD
                 string id = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:AccountingCustomerParty/cac:Party/cbc:EndpointID", nsmgr);
                 string schemeID = XmlUtils.NodeAsString(doc.DocumentElement, "/*/cac:AccountingCustomerParty/cac:Party/cbc:EndpointID/@schemeID", nsmgr);
 
-                var eas = XmlUtils.NodeAsElectronicAddressScheme(doc.DocumentElement, "/*/cac:AccountingCustomerParty/cac:Party/cbc:EndpointID/@schemeID", nsmgr);
+                var eas = XmlUtils.NodeAsCode<ElectronicAddressSchemeIdentifiers>(doc.DocumentElement, "/*/cac:AccountingCustomerParty/cac:Party/cbc:EndpointID/@schemeID", nsmgr);
 
                 if (eas.HasValue)
                 {
@@ -310,7 +310,7 @@ namespace s2industries.ZUGFeRD
             // BT-6: AED ist ein gültiger Code, kein Ersatz für eine fehlende Angabe.
             retval.TaxCurrency = XmlUtils.NodeAsCode<CurrencyCodes>(doc.DocumentElement, "/*/cbc:TaxCurrencyCode", nsmgr);
 
-            foreach (XmlNode node in doc.SelectNodes("/*/cac:PrepaidPayment", nsmgr)) // BG-DEX-09
+            foreach (XmlNode node in doc.SelectNodes("/*/cac:PrepaidPayment[cbc:PaidAmount or cbc:ID or cbc:InstructionID]", nsmgr)) // BG-DEX-09
             {
                 retval.ThirdPartyPayments.Add(new ThirdPartyPayment()
                 {

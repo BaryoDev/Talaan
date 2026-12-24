@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: numeric codes are not mistaken for the position of an enum member, Unknown is neither read nor written.
+// Changed for Resibo: numeric codes are not mistaken for the position of an enum member and keep their number if they are in no list, Unknown is neither read nor written.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -156,7 +156,24 @@ namespace s2industries.ZUGFeRD
         internal static T? StringToNullableEnum<T>(this string value) where T : struct, Enum
         {
             value = value?.Trim();
-            return (!String.IsNullOrEmpty(value) && Codes<T>.Values.TryGetValue(value, out T result)) ? result : (T?)null;
+            if (String.IsNullOrEmpty(value))
+            {
+                return null;
+            }
+
+            if (Codes<T>.Values.TryGetValue(value, out T result))
+            {
+                return result;
+            }
+
+            // A numeric code that is in no list stays visible as a number without a name, and is written back the same.
+            // Not if the number belongs to another member, or if it would be written differently (0321).
+            if (Int32.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && (number > 0)
+                && (number.ToString(CultureInfo.InvariantCulture) == value) && (Enum.GetUnderlyingType(typeof(T)) == typeof(int)) && !Enum.IsDefined(typeof(T), number))
+            {
+                return (T)Enum.ToObject(typeof(T), number);
+            }
+            return null;
         } // !StringToNullableEnum()
 
 

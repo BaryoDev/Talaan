@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+// Changed for Resibo: see ObsoleteMembers.cs.
 using System;
 using System.Linq;
 using System.Text;
@@ -30,7 +31,7 @@ namespace s2industries.ZUGFeRD
     ///
     /// Output syntax copied from Konik library (https://konik.io/)
     /// </summary>
-    public class InvoiceValidator
+    public partial class InvoiceValidator
     {
         public static void ValidateAndPrint(InvoiceDescriptor descriptor, ZUGFeRDVersion version, string filename = null)
         {

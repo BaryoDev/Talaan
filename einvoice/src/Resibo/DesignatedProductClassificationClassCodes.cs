@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-// Changed for Resibo: added CVD.
+// Changed for Resibo: added CVD. New members start at 10000, so that a number that was undefined in ZUGFeRD-csharp 18.0.1 is not one of them.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -967,6 +967,6 @@ namespace s2industries.ZUGFeRD
         /// <summary>
         /// Clean Vehicles Directive, only for XRechnung CVD
         /// </summary>
-        CVD
+        CVD = 10000
     }
 }

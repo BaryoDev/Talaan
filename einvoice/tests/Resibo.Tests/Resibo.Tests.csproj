@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- See ObsoleteMembersTests: code for ZUGFeRD-csharp 18.0.1 must not reach the obsolete members. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS0618</WarningsAsErrors>
     <!-- Style warnings of the test analyzers in the inherited tests. -->
     <NoWarn>$(NoWarn);MSTEST0001;MSTEST0017;MSTEST0032;MSTEST0037;CS8600;CS8602;CS8604;CS8625;CS0219;CS0168</NoWarn>
   </PropertyGroup>

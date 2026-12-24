@@ -20,7 +20,7 @@ using System.Linq;
 namespace s2industries.ZUGFeRD
 {
     /// <summary>
-    /// A value of an invoice file that could not be read. The property is empty, 0 or Unknown then.
+    /// A value of an invoice file that could not be read. The property is empty, 0 or Unknown then. A numeric code that is in no list keeps its number.
     /// </summary>
     public sealed class ReadProblem
     {

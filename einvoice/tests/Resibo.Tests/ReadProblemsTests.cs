@@ -79,9 +79,9 @@ public class ReadProblemsTests
     [DataRow(ZUGFeRDFormats.UBL)]
     public void AnUnknownInvoiceTypeIsNotReplaced(ZUGFeRDFormats format)
     {
-        InvoiceDescriptor invoice = Load(Replace(Xml("standard", format), @">380</", ">999</"));
+        InvoiceDescriptor invoice = Load(Replace(Xml("standard", format), @">380</", ">ZZ9</"));
         Assert.AreEqual(InvoiceType.Unknown, invoice.Type);
-        Assert.AreEqual("999", invoice.ReadProblems.Single().RawText);
+        Assert.AreEqual("ZZ9", invoice.ReadProblems.Single().RawText);
         Assert.ThrowsExactly<UnsupportedException>(() => Save(invoice, Profile.XRechnung, format));
     }
 
@@ -270,6 +270,70 @@ public class ReadProblemsTests
         line.AddTradeAllowance(CurrencyCodes.EUR, 12m, 1m, "two");
         Assert.AreEqual(0, Values(Save(invoice, Profile.Basic), "GrossPriceProductTradePrice").Length);
         Assert.AreEqual(2, Values(Save(invoice, Profile.Extended), "AppliedTradeAllowanceCharge").Length);
+    }
+
+    [TestMethod]
+    public void AnEmptyPaymentOfThirdPartiesIsNone()
+    {
+        string xml = Xml("standard", ZUGFeRDFormats.UBL);
+        int position = xml.IndexOf("<cac:TaxTotal>", StringComparison.Ordinal);
+        InvoiceDescriptor invoice = Load(xml.Insert(position, "<cac:PrepaidPayment></cac:PrepaidPayment>"));
+        Assert.AreEqual(0, invoice.ThirdPartyPayments.Count);
+    }
+
+    /// <summary>As in ZUGFeRD-csharp 18.0.1: callers see such a code with Enum.IsDefined, ToString or a cast, and it is not lost.</summary>
+    [TestMethod]
+    public void AnUnknownNumericCodeKeepsItsNumber()
+    {
+        string xml = Xml("standard", ZUGFeRDFormats.CII);
+        StringAssert.Contains(xml, "<ram:TypeCode>380</ram:TypeCode>");
+        InvoiceDescriptor invoice = Load(xml.Replace("<ram:TypeCode>380</ram:TypeCode>", "<ram:TypeCode>9123</ram:TypeCode>").Replace("unitCode=\"H87\"", "unitCode=\"999\""));
+
+        Assert.IsFalse(Enum.IsDefined(typeof(InvoiceType), invoice.Type));
+        Assert.AreEqual(9123, (int)invoice.Type);
+        Assert.AreEqual("9123", invoice.Type.ToString());
+        Assert.IsTrue(invoice.ReadProblems.Any(p => p.RawText == "9123"));
+        QuantityCodes unit = invoice.TradeLineItems.Select(l => l.UnitCode).First(u => u.HasValue && !Enum.IsDefined(typeof(QuantityCodes), u.Value)).Value;
+        Assert.AreEqual("999", unit.ToString());
+
+        string saved = Save(invoice);
+        StringAssert.Contains(saved, "<ram:TypeCode>9123</ram:TypeCode>");
+        StringAssert.Contains(saved, "unitCode=\"999\"");
+        Assert.ThrowsExactly<NotImplementedException>(() => Save(invoice, Profile.XRechnung, ZUGFeRDFormats.UBL));
+    }
+
+    /// <summary>The position of a member is no code: 7 was read as unit CEL, 0 as 3B, and 0321 became 321.</summary>
+    [TestMethod]
+    [DataRow("7")]
+    [DataRow("0")]
+    [DataRow("0321")]
+    [DataRow("-5")]
+    [DataRow("+5")]
+    [DataRow("1.5")]
+    public void ANumberThatIsNoCodeIsNoOtherCode(string code)
+    {
+        InvoiceDescriptor invoice = Load(Xml("standard", ZUGFeRDFormats.CII).Replace("unitCode=\"H87\"", "unitCode=\"" + code + "\""));
+        Assert.IsTrue(invoice.TradeLineItems.Any(l => l.UnitCode == null));
+        Assert.IsTrue(invoice.ReadProblems.Any(p => p.RawText == code));
+    }
+
+    /// <summary>A program that uses (QuantityCodes)999 for "unknown" must not get one of the new codes.</summary>
+    [TestMethod]
+    public void NewMembersDoNotTakeNumbersThatWereFree()
+    {
+        // enum, number of members in ZUGFeRD-csharp 18.0.1
+        foreach ((Type type, int members) in new[]
+                 {
+                     (typeof(CurrencyCodes), 178), (typeof(DesignatedProductClassificationClassCodes), 185), (typeof(ElectronicAddressSchemeIdentifiers), 97),
+                     (typeof(GlobalIDSchemeIdentifiers), 235), (typeof(InvoiceType), 61), (typeof(QuantityCodes), 167), (typeof(ReferenceTypeCodes), 38),
+                     (typeof(SubjectCodes), 27), (typeof(TaxExemptionReasonCodes), 87)
+                 })
+        {
+            int[] numbers = Enum.GetValues(type).Cast<object>().Select(Convert.ToInt32).ToArray();
+            Assert.IsTrue(numbers.Length > members, type.Name);
+            Assert.AreEqual(members, numbers.Count(n => n < 10000), type.Name);
+            Assert.IsTrue(numbers.All(n => n <= short.MaxValue), type.Name);
+        }
     }
 
     [TestMethod]

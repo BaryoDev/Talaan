@@ -138,7 +138,12 @@ namespace s2industries.ZUGFeRD
                     (paymentTerms.BaseAmount.HasValue ? $" auf {_formatDecimal(paymentTerms.BaseAmount)}" : "");
             }
 
-            return $"#{paymentTerms.PaymentTermsType.Value.EnumToString().ToUpperInvariant()}#TAGE={paymentTerms.DueDays}#PROZENT={_formatDecimal(paymentTerms.Percentage)}" +
+            if (paymentTerms.PaymentTermsType != PaymentTermsType.Skonto)
+            {
+                return null; // a number that is no member of the enum
+            }
+
+            return $"#SKONTO#TAGE={paymentTerms.DueDays}#PROZENT={_formatDecimal(paymentTerms.Percentage)}" +
                 (paymentTerms.BaseAmount.HasValue ? $"#BASISBETRAG={_formatDecimal(paymentTerms.BaseAmount)}" : "") + "#";
         } // !_GetStructuredPaymentTerm()
 
