@@ -1,28 +1,5 @@
 [
  {
-  "id": "package-name",
-  "title": "What should the package be called?",
-  "why": "{{NAME}} is only a working name, because two invoicing products already use it. You asked for an English or universal name. The names below are free on NuGet. A web search found no product called EveryInvoice. Nobody has done a trademark search.",
-  "choices": [
-   {
-    "id": "everyinvoice",
-    "label": "EveryInvoice",
-    "detail": "The goal in one word: the right answer on every invoice.",
-    "recommended": true
-   },
-   {
-    "id": "invoiceparity",
-    "label": "InvoiceParity",
-    "detail": "Parity means: same result as the official checker. Not searched on the web yet."
-   },
-   {
-    "id": "other",
-    "label": "Another name",
-    "detail": "Write it in the note."
-   }
-  ]
- },
- {
   "id": "home",
   "title": "Where should the code live?",
   "why": "It is in its own folder on a branch of the Talaan repository now. Nothing in it depends on Talaan, so it can move in one step.",
