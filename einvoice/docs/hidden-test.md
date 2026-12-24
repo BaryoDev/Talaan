@@ -40,4 +40,36 @@ SHA-256 of the lists, recorded on 24 December 2026, before the first grade. They
 
 ## Result
 
-Not graded yet.
+### First grade, 24 December 2026, commit d8978bb
+
+| Files | Result |
+|---|---|
+| Result stated in the official test | 1,787 of 1,787 |
+| Same verdict, whole invoices | 2,089 of 2,089 |
+| Same verdict, rule snippets | 2,152 of 2,152 |
+| Same schema result | 3,943 of 3,943 |
+| Same error rule numbers, same warning rule numbers | 3,943 of 3,943 each |
+| Invoice taken out of a PDF | 175 of 175 |
+
+Official files per group, all with the same verdict: EN 16931 78, Germany 56, Factur-X 43, Peppol 20, Poland 17, France 13,
+Belgium 12. The rest are samples and variants.
+
+Not scored: 11 cases where the official tool fails, 87 whose content is also among the open files, and 4 PDFs that hold
+two invoices, which this build refuses.
+
+| Real projects | Hidden | Name exposed |
+|---|---|---|
+| Compile after the switch | 9 of 11 | 1 of 2 |
+| All their tests pass | 4 of 6 | 1 of 2 |
+| Tests that pass | 1,290 of 1,293 | 374 of 453 |
+| Outputs compared | 115 | 4 |
+| ... identical | 101 | 0 |
+| ... differ only as documented | 7 | 4 |
+| ... differ in another way | 5 | 0 |
+| ... missing, the project does not compile | 2 | 0 |
+
+With ZUGFeRD-csharp 18.0.1 in place of our package, the same 3 projects do not compile, 1 of the 3 tests fails too, and
+4 of the 5 other outputs differ too. Two failed tests and one output come from our package.
+
+This build had a known mistake that the hidden files did not show: with a comment at one place inside the profile id
+of an invoice, it could say "valid" where the official checker rejects. A generated file found it.

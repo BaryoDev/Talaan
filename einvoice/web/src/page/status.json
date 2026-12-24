@@ -1,7 +1,27 @@
 {
  "updated": "2026-12-24",
- "summary": "German rules are checked, now including ZUGFeRD and Factur-X. Poland, France and Belgium work in the library. The hidden test is running, there is no score yet.",
+ "summary": "First hidden test: the checker matched the official result on every scored file. The one-line switch is not perfect yet: 9 of 11 hidden projects compile.",
  "numbers": [
+  {
+   "value": "3,943 of 3,943",
+   "label": "hidden documents with the same rule numbers as the official tools. 2,089 are whole invoices and all have the same verdict.",
+   "note": "Graded once, by a separate agent, on the build before the fix below. 98 cases were left out: 11 where the official tool fails, 87 that also exist among our open files."
+  },
+  {
+   "value": "9 of 11",
+   "label": "hidden real projects that compile after changing one line.",
+   "note": "The other 2 also fail with the last version of the old library, because they use an even older one."
+  },
+  {
+   "value": "1,290 of 1,293",
+   "label": "tests of the hidden projects that pass after the switch.",
+   "note": "1 of the 3 failures also happens with the old library. 2 happen only with ours."
+  },
+  {
+   "value": "108 of 115",
+   "label": "compared files from the hidden projects that are identical (101) or differ only as we documented (7).",
+   "note": "5 differ in another way, 4 of them with the last old version too. 2 could not be made, because the project does not compile."
+  },
   {
    "value": "339 of 339",
    "label": "open German test files where our library gives the same verdict and the same rule findings as the official Java checker.",
@@ -49,14 +69,14 @@
  ],
  "notProven": [
   "Known mistake, found on 24 December: if a comment stands inside the profile id of the invoice, at one certain place, our library can say \"valid\" where the official checker rejects. Real invoices will rarely look like this. We are fixing it.",
-  "All files above are open or generated. A separate agent holds a hidden set of official files, real invoices and real projects. That test is running now. There is no score yet.",
+  "France has only 13 hidden official files, Belgium 12 and Poland 17. The broken examples there are mostly made by our grader. So the result for these countries is weaker than for Germany.",
   "Poland's file checks follow the ministry's documents, but nobody has compared them with KSeF itself.",
   "Use on Windows and on the old .NET Framework."
  ],
  "next": [
   "Fix the mistake with the profile id, and repeat the one million comparison with that build.",
-  "Show the result of the hidden test here.",
-  "Put the newest library into this page."
+  "Fix how the replacement handles unknown codes, and help projects that come from older versions.",
+  "Run the hidden test again on the new build, and put that library into this page."
  ],
  "officialColumn": {
   "files": 555,
